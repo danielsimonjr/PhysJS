@@ -1,0 +1,47 @@
+{
+  "usage": "createImu(world, mount)",
+  "definition": "`createImu(world, mount)` initializes an inertial measurement unit on `mount.body` in a 3-D world by recording the local mount pose and seeding finite-difference velocity and angular-velocity history at `world.time`.",
+  "details": [
+    "`world` must be a 3-D world (`world.dims === 3`), else a `RangeError` is thrown.",
+    "`mount` accepts `{ body, offset?, rotation? }` with `offset` in body metres (default `[0, 0, 0]`) and `rotation` as a `[w, x, y, z]` unit quaternion from instrument to body coordinates (default `[1, 0, 0, 0]`, half-angle convention). Unknown mount keys throw a `TypeError`.",
+    "Captures `world.time`, `getLinearVelocity(world, mount.body)` (m/s), and `getAngularVelocity(world, mount.body)` (rad/s) as the initial baseline for the next `readImu` call.",
+    "Because `Imu` stores its previous velocity and timestamp in plain fields outside the world snapshot, recreate the IMU after calling `restore(world, ...)` or use `createSensorManager` with `snapshotSensors` / `restoreSensors`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createImu, createWorld, readImu, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Seed an IMU on a moving 3-D dynamic body and inspect its initial timestamp and baseline velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0, 0] });\nconst imu = createImu(world, { body });\nassert.equal(imu.time, 0);\nassert.deepEqual(imu.velocity, [2, 0, 0]);\nassert.deepEqual(imu.spin, [0, 0, 0]);\nconsole.log(imu.time, imu.velocity);",
+      "executed": true,
+      "output": "0 [2,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Mount an IMU with an offset and a `+pi/2` rad `[w, x, y, z]` rotation about `+Z`, so the `10` m/s² world `+Y` specific force reads along instrument `+X`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'static' });\nconst q = [Math.cos(Math.PI / 4), 0, 0, Math.sin(Math.PI / 4)];\nconst imu = createImu(world, { body, offset: [0, 0.5, 0], rotation: q });\nstep(world, 0.1);\nconst sample = readImu(imu);\nassert.ok(Math.abs(sample.accelerometer[0] - 10) < 1e-12);\nassert.ok(Math.abs(sample.accelerometer[1]) < 1e-12);\nassert.ok(Math.abs(sample.accelerometer[2]) < 1e-12);\nconsole.log(sample.accelerometer.map((v) => Number(v.toFixed(4))));",
+      "executed": true,
+      "output": "[10,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Creating an IMU mid-simulation seeds `imu.time` from the current `world.time`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 0.25);\nconst imu = createImu(world, { body });\nassert.ok(Math.abs(imu.time - 0.25) < 1e-12);\nconsole.log(imu.time.toFixed(2));",
+      "executed": true,
+      "output": "0.25"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a 2-D world or an unknown mount field throws `RangeError` or `TypeError` respectively.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst b2 = addBody(w2, { type: 'dynamic', mass: 1 });\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b3 = addBody(w3, { type: 'dynamic', mass: 1 });\nlet e1 = '';\ntry {\n  createImu(w2, { body: b2 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  createImu(w3, { body: b3, extra: 1 });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: Instruments require a 3D world');\nassert.ok(e2.startsWith('TypeError: mount has no field \"extra\"'));\nconsole.log(e1);\nconsole.log(e2.split(';')[0]);",
+      "executed": true,
+      "output": "RangeError: Instruments require a 3D world\nTypeError: mount has no field \"extra\""
+    }
+  ],
+  "seeAlsoText": "See [`readImu`](readImu.md) to sample specific force and angular velocity, [`instrumentPose`](instrumentPose.md) for mount composition, and [`createSensorManager`](../acquisition/createSensorManager.md) for clocked noisy IMU acquisition.",
+  "seeAlso": [
+    "readImu",
+    "instrumentPose",
+    "createSensorManager"
+  ]
+}

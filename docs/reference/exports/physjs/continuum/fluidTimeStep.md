@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L205)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/fluid.ts#L205)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Acoustic and viscous timestep estimate. Strong external forces may require a sho
 import { fluidTimeStep } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function fluidTimeStep(s: Fluid): number
@@ -37,6 +39,6 @@ function fluidTimeStep(s: Fluid): number
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/fluid.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L205)
+- Source [`functions/src/continuum/fluid.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/fluid.ts#L205)
 
 <!-- END GENERATED -->

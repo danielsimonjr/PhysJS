@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02.ts#L549)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac02.ts#L549)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Native PAC02 length fits in metres. The supplied axle tilt is clipped to the fit
 import { pac02RelaxationLengths } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function pac02RelaxationLengths(tire: Pac02Model, radius: number, normalLoad: number, camber?: number): { longitudinal: number; lateral: number; }
@@ -37,6 +39,6 @@ function pac02RelaxationLengths(tire: Pac02Model, radius: number, normalLoad: nu
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02.ts#L549)
+- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac02.ts#L549)
 
 <!-- END GENERATED -->

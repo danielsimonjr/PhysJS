@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:332`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-bushing.ts#L332)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:332`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L332)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Read total elastic and viscous bushing loads at a state without advancing it.
 import { spatialBeamBushingForces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialBeamBushingForces(s: Model, u?: Float64Array<ArrayBufferLike>, q?: Float64Array<ArrayBufferLike>, v?: Float64Array<ArrayBufferLike>): SpatialBeamBushingResult[]
@@ -37,6 +39,6 @@ function spatialBeamBushingForces(s: Model, u?: Float64Array<ArrayBufferLike>, q
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-bushing.ts#L332`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-bushing.ts#L332)
+- Source [`functions/src/continuum/beam-bushing.ts#L332`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L332)
 
 <!-- END GENERATED -->

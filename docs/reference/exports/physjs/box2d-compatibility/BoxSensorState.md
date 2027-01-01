@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-sensors.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-sensors.ts#L51)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-sensors.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-sensors.ts#L51)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Retained directional overlaps and candidate ordering for sensorTiming 'box'.
 import type { BoxSensorState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxSensorState
@@ -55,17 +57,17 @@ interface BoxSensorState
 <a id="member-launchbounds"></a>
 - `readonly launchBounds?: ReadonlyMap<ColliderHandle, Aabb>` — Recorded shape launch boxes, including unpadded endpoints after a free sweep. Keyed by each native dynamic shape's first collider. Older checkpoints reconstruct speculative launch boxes from the current body poses.
 <a id="member-discovery"></a>
-- `readonly discovery: { readonly trees: { root: number; readonly free: number[]; readonly nodes: Map<number, { parent: number; bounds: Aabb; enlarged?: boolean; children?: [number, number]; collider?: ColliderHandle; }>...` — Target proxy traversal for callbacks and the bounded sensor hit buffer.
+- `readonly discovery: { readonly trees: { root: number; readonly free: number[]; readonly nodes: Map<number, { parent: number; bounds: Aabb; enlarged?: boolean; children?: [number, number]; collider?: ColliderHandle; }>; }[]; readonly moves: ColliderHandle[]; }` — Target proxy traversal for callbacks and the bounded sensor hit buffer.
 
 ## See Also
 
-[`BoxSensorEvent`](BoxSensorEvent.md) · [`BoxSweepState`](BoxSweepState.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md)
+[`BoxSensorEvent`](BoxSensorEvent.md) · [`BoxSweepState`](BoxSweepState.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`Box3DMixCallback`](Box3DMixCallback.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-sensors.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-sensors.ts#L51)
+- Source [`functions/src/box-sensors.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-sensors.ts#L51)
 
 <!-- END GENERATED -->

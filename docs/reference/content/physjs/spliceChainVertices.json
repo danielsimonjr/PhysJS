@@ -1,0 +1,66 @@
+{
+  "usage": "spliceChainVertices(world, handle, start, deleteCount, inserted?)",
+  "definition": "`spliceChainVertices(world, handle, start, deleteCount, inserted?)` removes `deleteCount` vertices of a chain from index `start` and inserts the vertices of the array `inserted` there.",
+  "details": [
+    "The inserted points are `[x, y]` in body coordinates, in metres.",
+    "A vertex that stays keeps the collider handle of the segment that starts at it. An inserted vertex uses the handle of a removed vertex when one is available.",
+    "A new segment gets the material and the interaction settings of the segment before it. At index 0 it gets the settings of the first segment.",
+    "The closed flag, the corner policy and the end neighbours stay.",
+    "Segments that do not change keep their contact data, and bodies that rest on them do not wake for that reason.",
+    "The new chain must be valid, as in `addChain`. If it is not valid, the call throws and the chain does not change.",
+    "A negative index, a value that is not an integer, or a range past the last vertex throws a `RangeError`. This is different from `Array.prototype.splice`, which counts a negative index from the end and limits the range.",
+    "A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, getChain, getChainMaterial, getChainSegments, setChainMaterial, spliceChainVertices } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Insert the vertex `[1, 1]` before index 2. The chain then has 5 vertices.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nspliceChainVertices(world, chain, 2, 0, [[1, 1]]);\nconst { vertices } = getChain(world, chain);\nassert.deepEqual(vertices, [[4, 0], [2, 0], [1, 1], [0, 0], [-2, 0]]);\nconsole.log(vertices);",
+      "executed": true,
+      "output": "[[4,0],[2,0],[1,1],[0,0],[-2,0]]"
+    },
+    {
+      "section": "Scope",
+      "description": "Delete the last vertex. 3 vertices remain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nspliceChainVertices(world, chain, 3, 1);\nconst { vertices } = getChain(world, chain);\nassert.deepEqual(vertices, [[4, 0], [2, 0], [0, 0]]);\nconsole.log(vertices);",
+      "executed": true,
+      "output": "[[4,0],[2,0],[0,0]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The replacement of a vertex keeps all segment handles.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst before = getChainSegments(world, chain);\nspliceChainVertices(world, chain, 1, 1, [[2, 0.5]]);\nconst after = getChainSegments(world, chain);\nassert.deepEqual(after, before);\nassert.deepEqual(after, [1, 2, 3]);\nconsole.log(after);",
+      "executed": true,
+      "output": "[1,2,3]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A new segment gets the friction of the segment before it: 0.9.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nsetChainMaterial(world, chain, { friction: 0.9 }, 1);\nspliceChainVertices(world, chain, 2, 0, [[1, 1]]);\nconst { friction } = getChainMaterial(world, chain, 2);\nassert.equal(friction, 0.9);\nconsole.log(friction);",
+      "executed": true,
+      "output": "0.9"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative index throws. The chain keeps its 4 vertices.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nlet message = '';\ntry {\n  spliceChainVertices(world, chain, -1, 1);\n} catch (error) {\n  message = error.message;\n}\nconst count = getChain(world, chain).vertices.length;\nassert.equal(message, 'invalid chain splice range');\nassert.equal(count, 4);\nconsole.log(message, count);",
+      "executed": true,
+      "output": "invalid chain splice range 4"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A chain handle carries no world identity. The handle from world `a` edits the unrelated chain of world `b`. The vertex counts are 2 and 4.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nspliceChainVertices(b, ha, 0, 0, [[5, 0]]);\nconst counts = [getChain(a, ha).vertices.length, getChain(b, hb).vertices.length];\nassert.deepEqual(counts, [2, 4]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,4]"
+    }
+  ],
+  "seeAlsoText": "See [`setChainVertices`](setChainVertices.md) to replace all vertices, [`getChain`](getChain.md), [`getChainSegments`](getChainSegments.md), and [`addChain`](addChain.md).",
+  "seeAlso": [
+    "setChainVertices",
+    "getChain",
+    "getChainSegments",
+    "addChain"
+  ]
+}

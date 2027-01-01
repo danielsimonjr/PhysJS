@@ -32,6 +32,7 @@ export type SurfaceOptions = Omit<
   | 'ghostAfter'
   | 'oneSided'
   | 'cornerPolicy'
+  | 'userData'
 >;
 /** Settings for a chain of connected segments. */
 export interface ChainOptions extends SurfaceOptions {

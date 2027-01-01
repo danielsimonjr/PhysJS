@@ -1,0 +1,47 @@
+{
+  "usage": "loadScenario(text, format?)",
+  "definition": "`loadScenario(text, format?)` parses a serialized JSON (default) or YAML scenario string and builds a validated `LoadedScenario` with all named references resolved.",
+  "details": [
+    "`format` defaults to `'json'` and accepts `'json'` or `'yaml'`; any other value throws a `RangeError` (`'expected json or yaml'`).",
+    "When `format === 'json'`, parses `text` with `JSON.parse(text, portable)` and builds directly; `null` values in the JSON document are rejected with a `TypeError` (`'scenario values must be defined, non-null and finite'`).",
+    "When `format === 'yaml'`, parses `text` using the YAML `core` schema with `resolveKnownTags: false` and `maxAliasCount: 0` (rejecting YAML aliases, parser errors, and warnings) before delegating to `createScenario`.",
+    "Rotations encoded in the document follow PhysJS conventions: 2-D angles in radians (`[angle]`) and 3-D `[w, x, y, z]` unit quaternions."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getPosition, loadScenario, serializeScenario } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a JSON scenario string with default `format = 'json'` and verify the created body position.",
+      "input": "const json = JSON.stringify({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{ id: 'ball', body: { type: 'dynamic', mass: 1.5 } }],\n  instances: [{ id: 'b1', asset: 'ball', position: [2, 3] }],\n});\nconst scene = loadScenario(json);\nconst pos = getPosition(scene.world, scene.bodies.get('b1'));\nassert.deepEqual(pos, [2, 3]);\nassert.equal(scene.bodies.size, 1);\nconsole.log(scene.bodies.size, pos);",
+      "executed": true,
+      "output": "1 [2,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "Load a YAML-formatted scenario document by passing `'yaml'` as the second argument.",
+      "input": "const yaml = [\n  'version: 1',\n  'world:',\n  '  dims: 2',\n  '  gravity: [0, -10]',\n  'assets:',\n  '  - id: box',\n  '    body:',\n  '      type: dynamic',\n  '      mass: 3',\n  'instances:',\n  '  - id: box1',\n  '    asset: box',\n  '    position: [1, 4]',\n].join('\\n');\nconst scene = loadScenario(yaml, 'yaml');\nconst pos = getPosition(scene.world, scene.bodies.get('box1'));\nassert.deepEqual(pos, [1, 4]);\nassert.equal(scene.scenario.world.gravity[1], -10);\nconsole.log(pos, scene.scenario.world.gravity[1]);",
+      "executed": true,
+      "output": "[1,4] -10"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-tripping a scenario through `serializeScenario` and `loadScenario` reproduces identical normalized documents in both JSON and YAML.",
+      "input": "const spec = {\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{ id: 'block', body: { type: 'static' } }],\n  instances: [{ id: 'g', asset: 'block', position: [0, -1] }],\n};\nconst fromJson = loadScenario(serializeScenario(spec, 'json'), 'json');\nconst fromYaml = loadScenario(serializeScenario(spec, 'yaml'), 'yaml');\nassert.deepEqual(fromJson.scenario, fromYaml.scenario);\nassert.deepEqual(getPosition(fromJson.world, fromJson.bodies.get('g')), [0, -1]);\nassert.deepEqual(getPosition(fromYaml.world, fromYaml.bodies.get('g')), [0, -1]);\nconsole.log(JSON.stringify(fromJson.scenario) === JSON.stringify(fromYaml.scenario));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unsupported format throws a `RangeError`, and a JSON `null` value throws a `TypeError`.",
+      "input": "let badFormat = false;\nlet hasNull = false;\ntry {\n  loadScenario('{}', 'toml');\n} catch (err) {\n  badFormat = err instanceof RangeError;\n}\ntry {\n  loadScenario('{\"version\":1,\"world\":{\"dims\":2},\"assets\":null,\"instances\":[]}');\n} catch (err) {\n  hasNull = err instanceof TypeError;\n}\nassert.equal(badFormat, true);\nassert.equal(hasNull, true);\nconsole.log(badFormat, hasNull);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`createScenario`](createScenario.md) to build from an in-memory object, [`serializeScenario`](serializeScenario.md) to emit JSON/YAML, and [`restoreScenario`](restoreScenario.md) for binary checkpoints.",
+  "seeAlso": [
+    "createScenario",
+    "serializeScenario",
+    "restoreScenario"
+  ]
+}

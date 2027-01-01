@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:508`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/solver.ts#L508)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The material value of a contact, combined from its colliders by the field's rule
 import type { ContactMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
@@ -40,7 +42,18 @@ type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly graphKey?: string;
         readonly sources: readonly ContactManifold[];
         readonly recycled?: readonly CachedImpulse[];
-        readonly features?: readonly (string | undef...
+        readonly features?: readonly (string | undefined)[];
+        readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
+        readonly restOffset: number;
+        readonly interleave: boolean;
+        readonly moving?: true;
+        /** Solve Coulomb friction per point, without a separate twist limit. */
+        readonly pointFriction?: true;
+      };
+  /** Additional world surface velocity of A relative to B, in m/s. Only the
+   * tangent component contributes, alongside collider-local conveyor speeds. */
+  readonly relativeSurfaceVelocity?: readonly number[];
+};
 ```
 
 ## See Also
@@ -52,6 +65,6 @@ type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/solver.ts#L489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+- Source [`functions/src/dynamics/solver.ts#L508`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/solver.ts#L508)
 
 <!-- END GENERATED -->

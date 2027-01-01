@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:215`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L215)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:215`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L215)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Unregister the joint and report whether the joint was active.
 import { removeSoftClusterJoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function removeSoftClusterJoint(joint: SoftClusterJoint): boolean
@@ -37,6 +39,6 @@ function removeSoftClusterJoint(joint: SoftClusterJoint): boolean
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-joint.ts#L215`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L215)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L215`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L215)
 
 <!-- END GENERATED -->

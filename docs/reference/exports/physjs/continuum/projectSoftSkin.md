@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-skin-query.ts:129`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-skin-query.ts#L129)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-skin-query.ts:129`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-skin-query.ts#L129)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Nearest point on the surviving skin, including its host weights and velocity.
 import { projectSoftSkin } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function projectSoftSkin(skin: SoftSkin, point: NumericInput): SoftSkinProjection | undefined
@@ -37,6 +39,6 @@ function projectSoftSkin(skin: SoftSkin, point: NumericInput): SoftSkinProjectio
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-skin-query.ts#L129`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-skin-query.ts#L129)
+- Source [`functions/src/continuum/soft-skin-query.ts#L129`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-skin-query.ts#L129)
 
 <!-- END GENERATED -->

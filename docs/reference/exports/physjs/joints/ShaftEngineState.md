@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-engine.ts:223`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-engine.ts#L223)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-engine.ts:223`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/shaft-engine.ts#L223)
 
 **Usage**
 
@@ -22,7 +22,9 @@ type ShaftEngineState
 import type { ShaftEngineState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ShaftEngineState = ReturnType<typeof engineState>;
@@ -37,6 +39,6 @@ type ShaftEngineState = ReturnType<typeof engineState>;
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-engine.ts#L223`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-engine.ts#L223)
+- Source [`functions/src/joints/shaft-engine.ts#L223`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/shaft-engine.ts#L223)
 
 <!-- END GENERATED -->

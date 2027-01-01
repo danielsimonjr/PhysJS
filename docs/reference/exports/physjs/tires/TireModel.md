@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tires.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L28)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tires.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tires.ts#L28)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Model parameters for tire response.
 import type { TireModel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type TireModel =
@@ -40,7 +42,13 @@ type TireModel =
             readonly model: 'pacejka';
             /** Magic Formula C and E factors for the two pure-slip curves. */
             readonly longitudinalShape?: number;
-            readonly longitudin...
+            readonly longitudinalCurvature?: number;
+            readonly lateralShape?: number;
+            readonly lateralCurvature?: number;
+            /** Small-slip pneumatic trail in metres, default zero. */
+            readonly trail?: number;
+          }
+      ));
 ```
 
 ## See Also
@@ -52,6 +60,6 @@ type TireModel =
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tires.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L28)
+- Source [`functions/src/tires.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tires.ts#L28)
 
 <!-- END GENERATED -->

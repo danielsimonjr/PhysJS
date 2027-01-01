@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/coupling.ts#L140)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/coupling.ts#L140)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance FMUs from the initial pose, then integrate their loads over one rigid st
 import { stepFmiWorld } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepFmiWorld(world: World, dt: number, links: readonly Fmi3Coupling[], advance?: typeof step): { loads: { body: BodyHandle; force: number[]; torque: number[]; }[]; time: number; steps: number; terminateSimulation: boolean; }[]
@@ -37,6 +39,6 @@ function stepFmiWorld(world: World, dt: number, links: readonly Fmi3Coupling[], 
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/coupling.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/coupling.ts#L140)
+- Source [`functions/src/fmi/coupling.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/coupling.ts#L140)
 
 <!-- END GENERATED -->

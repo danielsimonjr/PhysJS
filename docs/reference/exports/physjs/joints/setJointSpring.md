@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L556)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:651`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L651)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 setJointSpring(world, handle, settings)
 ```
 
-Replace the axial or frame springs, preserving any independent velocity drive.
+Replace the axial, frame or spring-joint settings, preserving any independent velocity drive.
 
 ## Import
 
@@ -22,7 +22,9 @@ Replace the axial or frame springs, preserving any independent velocity drive.
 import { setJointSpring } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setJointSpring(world: World, handle: JointHandle, settings?: JointSpring): void
@@ -30,13 +32,13 @@ function setJointSpring(world: World, handle: JointHandle, settings?: JointSprin
 
 ## See Also
 
-[`addJoint`](addJoint.md) · [`getJoint`](getJoint.md) · [`getJointAxisCoordinate`](getJointAxisCoordinate.md) · [`getJointCoordinate`](getJointCoordinate.md) · [`getJointReaction`](getJointReaction.md) · [`getPogoState`](getPogoState.md)
+[`addJoint`](addJoint.md) · [`getBodyJoints`](getBodyJoints.md) · [`getCylindricalState`](getCylindricalState.md) · [`getJoint`](getJoint.md) · [`getJointAxisCoordinate`](getJointAxisCoordinate.md) · [`getJointCoordinate`](getJointCoordinate.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L556)
+- Source [`functions/src/joints/joints.ts#L651`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L651)
 
 <!-- END GENERATED -->

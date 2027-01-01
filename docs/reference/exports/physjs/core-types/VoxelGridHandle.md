@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:124`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L124)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:143`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L143)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Signed integer grid coordinates are relative to a body-local origin.
 import type { VoxelGridHandle } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
@@ -37,6 +39,6 @@ type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L124`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L124)
+- Source [`core/src/types/collider.ts#L143`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L143)
 
 <!-- END GENERATED -->

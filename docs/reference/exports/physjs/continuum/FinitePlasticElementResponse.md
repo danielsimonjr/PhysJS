@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:107`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L107)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/finite-plastic.ts#L114)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Trial response at the center and all quadrature points of a brick or ten-node ce
 import type { FinitePlasticElementResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface FinitePlasticElementResponse
@@ -62,6 +64,12 @@ interface FinitePlasticElementResponse
 - `readonly equivalentPlasticStrain: number` — *Unverified: no doc comment*
 <a id="member-deviatoricplasticwork"></a>
 - `readonly deviatoricPlasticWork?: number` — Non-associated flow stores the accumulated q Δλ per reference volume in Pa.
+<a id="member-capplasticstrain"></a>
+- `readonly capPlasticStrain?: number` — Accumulated compressive cap plastic volumetric compaction strain (>= 0).
+<a id="member-capplasticwork"></a>
+- `readonly capPlasticWork?: number` — Accumulated elliptical cap plastic dissipation density in Pa.
+<a id="member-tensionplasticstrain"></a>
+- `readonly tensionPlasticStrain?: number` — Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0).
 
 ## See Also
 
@@ -72,6 +80,6 @@ interface FinitePlasticElementResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L107`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L107)
+- Source [`functions/src/continuum/finite-plastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/finite-plastic.ts#L114)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L43)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L43)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Serialized geometry of a soft mesh.
 import type { ScenarioSoftMesh } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ScenarioSoftMesh =
@@ -46,7 +48,44 @@ type ScenarioSoftMesh =
       readonly vertices: readonly NumericInput[];
       readonly triangles: readonly NumericInput[];
     }
-  | ...
+  | {
+      readonly type: 'rope';
+      readonly start: NumericInput;
+      readonly end: NumericInput;
+      readonly particles: number;
+    }
+  | {
+      readonly type: 'grid';
+      readonly center: NumericInput;
+      readonly halfExtents: NumericInput;
+      readonly counts: NumericInput;
+    }
+  | {
+      readonly type: 'clothAnisotropic';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+      readonly warp: SoftSpring;
+      readonly weft: SoftSpring;
+      readonly shear: SoftSpring;
+    }
+  | {
+      readonly type: 'cloth';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+    }
+  | {
+      readonly type: 'disk';
+      readonly center: NumericInput;
+      readonly radius: number;
+      readonly particles: number;
+    }
+  | ({ readonly type: 'mesh'; readonly shapeMatching?: SoftSpring | false } & SoftMesh);
 ```
 
 ## See Also
@@ -58,6 +97,6 @@ type ScenarioSoftMesh =
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L43)
+- Source [`functions/src/soft-scenario.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L43)
 
 <!-- END GENERATED -->

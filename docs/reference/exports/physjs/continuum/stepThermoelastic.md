@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L556)
 
 **Usage**
 
 ```ts
-stepThermoelastic(s, t, dt, expansion, options)
+stepThermoelastic(model, dt, options)
 ```
 
-One-way backward Euler step. Commit both states only after both solves converge.
+Advance coupled thermoelasticity by `dt` seconds. Accepts either a bundled `Thermoelastic` / `SparseThermoelastic` model (reading its stored `coupling` and `absoluteTemperature` by default) or separate `(structure, thermal, dt, expansion, options?)`. Supports one-way staggered stepping (default) and Aitken-accelerated two-way Gough–Joule coupling, committing both mechanical and thermal states atomically only after full convergence.
 
 ## Import
 
@@ -22,21 +22,24 @@ One-way backward Euler step. Commit both states only after both solves converge.
 import { stepThermoelastic } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function stepThermoelastic(s: Mechanical, t: Field, dt: number, expansion: ThermalExpansion, options?: { readonly thermal?: SparseSolverOptions; readonly structure?: SparseSolverOptions; }): { linear: SparseSolveReport; thermal: ThermalReport; thermalLoad: Float64Array<ArrayBufferLike>; }
+function stepThermoelastic(model: Thermoelastic | SparseThermoelastic, dt: number, options?: ThermoelasticStepOptions): ThermoelasticStepReport
+function stepThermoelastic(s: Mechanical, t: Field, dt: number, expansion: ThermalExpansion, options?: ThermoelasticStepOptions): ThermoelasticStepReport
 ```
 
 ## See Also
 
-[`solveThermoelastic`](solveThermoelastic.md) · [`ThermalExpansion`](ThermalExpansion.md) · [`thermalExpansionLoad`](thermalExpansionLoad.md) · [`thermoelasticStress`](thermoelasticStress.md)
+[`createSparseThermoelastic`](createSparseThermoelastic.md) · [`createThermoelastic`](createThermoelastic.md) · [`solveThermoelastic`](solveThermoelastic.md) · [`SparseThermoelastic`](SparseThermoelastic.md) · [`ThermalExpansion`](ThermalExpansion.md) · [`thermalExpansionLoad`](thermalExpansionLoad.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
+- Source [`functions/src/continuum/thermoelastic.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L556)
 
 <!-- END GENERATED -->

@@ -1,6 +1,8 @@
 /** Passive hydraulic ports. One signed flow and one pressure drop per connection. */
 import { lusolve } from '@danielsimonjr/mathts-functions';
 import { fields, scalar } from './continuum/common';
+import type { LineResponse } from './hydraulic-hose-network';
+import { mixtureRate, type MixtureStorage } from './hydraulic-mixture';
 
 interface ThrottleOptions {
   /** Orifice diameter in m at full opening. Default 0.006. */
@@ -134,12 +136,22 @@ export interface ChamberEquation {
   /** Off-diagonal term retained after eliminating a delivery hose. */
   peer?: { node: number; reference: number; conductance: number };
   relief: { threshold: number; conductance: number } | undefined;
+  /** Air and vapor volumes that store oil in addition to the linear compliance. */
+  mixtures?: readonly MixtureStorage[];
+}
+
+/** A delivery hose eliminated between two nodes, with flows that depend nonlinearly on both. */
+export interface LineElement {
+  inlet: number;
+  outlet: number;
+  respond(inlet: number, outlet: number): LineResponse;
 }
 
 export function solveLinks(
   nodes: ChamberEquation[],
   edges: Edge[],
-  hasRail = false
+  hasRail = false,
+  line?: LineElement
 ): {
   p: number[];
   inflows: number[];
@@ -155,11 +167,12 @@ export function solveLinks(
   function evaluate(p: number[]) {
     const jacobian = nodes.map(() => new Array<number>(nodes.length).fill(0));
     const inflows = p.map(() => 0);
-    const terms = nodes.map(({ base, factor, head, valve, drain, relief, peer }, i) => {
+    const terms = nodes.map(({ base, factor, head, valve, drain, relief, mixtures, peer }, i) => {
       const pressure = p[i]!,
         dp = pressure - head;
       const open = relief && pressure > relief.threshold;
       const vent = open ? relief.conductance : 0;
+      const gas = (mixtures ?? []).map((m) => mixtureRate(m, pressure));
       const derivative = slope(dp, valve);
       jacobian[i]![i] = 1 / factor + derivative + vent;
       const directional = flow(dp, valve);
@@ -170,6 +183,11 @@ export function solveLinks(
         (Math.abs(pressure) + Math.abs(base)) / factor +
         derivative * (Math.abs(pressure) + Math.abs(head)) +
         vent * Math.abs(pressure);
+      for (const m of gas) {
+        jacobian[i]![i]! += m.slope;
+        residual += m.flow;
+        scale += m.scale;
+      }
       if (peer) {
         const other = p[peer.node]!;
         jacobian[i]![peer.node]! -= peer.conductance;
@@ -185,6 +203,18 @@ export function solveLinks(
       }
       return { residual, scale };
     });
+    if (line) {
+      const { inlet: a, outlet: b } = line;
+      const r = line.respond(p[a]!, p[b]!);
+      terms[a]!.residual += r.inletFlow;
+      terms[b]!.residual -= r.outletFlow;
+      terms[a]!.scale += r.scale;
+      terms[b]!.scale += r.scale;
+      jacobian[a]![a]! += r.inletSlope;
+      jacobian[b]![b]! += r.outletSlope;
+      jacobian[a]![b]! -= r.cross;
+      jacobian[b]![a]! -= r.cross;
+    }
     const links = edges.map(({ a, b, port }) => {
       const pressureDrop = p[a]! - p[b]!,
         q = flow(pressureDrop, port);

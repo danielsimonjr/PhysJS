@@ -1,0 +1,47 @@
+{
+  "usage": "ros2DriverInputs(time, input, frameId?)",
+  "definition": "`ros2DriverInputs(time, input, frameId?)` encodes Chrono vehicle driver controls (`{ steering, throttle, braking, clutch }`) at simulation `time` into an encapsulated XCDR1 `chrono_ros_interfaces/msg/DriverInputs` `Ros2Message`.",
+  "details": [
+    "`frameId` defaults to `''` (empty string), matching `chrono_ros_interfaces/DriverInputs` which permits an empty `std_msgs/Header.frame_id` (unlike `stamped` sensor messages, it uses `w.text(frameId)` directly and only rejects embedded NUL characters or non-strings with a `TypeError`).",
+    "Validates control bounds: `steering` must be finite in `[-1, 1]`, and `throttle`, `braking`, and `clutch` must each be finite in `[0, 1]`; any out-of-range or non-finite value throws `RangeError('invalid ROS driver input')`.",
+    "Encodes the header timestamp (`sec`, `nsec`), CDR-aligned `frameId` string, and four little-endian `float64` values `[steering, throttle, braking, clutch]`.",
+    "Pair with `readRos2DriverInputs` to decode the payload or `ros2VehicleInput` to convert directly to a PhysJS `VehicleInput`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2DriverInputs, ros2DriverInputs } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode steering, throttle, braking, and clutch commands with default empty `frameId` and round-trip through `readRos2DriverInputs`.",
+      "input": "const msg = ros2DriverInputs(1.5, { steering: -0.25, throttle: 0.8, braking: 0, clutch: 0.1 });\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/DriverInputs');\nassert.equal(msg.stamp, 1500000000n);\nconst decoded = readRos2DriverInputs(msg.data);\nassert.equal(decoded.frameId, '');\nassert.equal(decoded.stamp, 1500000000n);\nassert.equal(decoded.steering, -0.25);\nassert.equal(decoded.throttle, 0.8);\nassert.equal(decoded.braking, 0);\nassert.equal(decoded.clutch, 0.1);\nconsole.log(decoded.frameId, decoded.steering, decoded.throttle, decoded.braking, decoded.clutch);",
+      "executed": true,
+      "output": "-0.25 0.8 0 0.1"
+    },
+    {
+      "section": "Scope",
+      "description": "Attach an explicit `frameId` string to the header and verify exact alignment of the four `float64` control fields.",
+      "input": "const msg = ros2DriverInputs(2.0, { steering: 1, throttle: 0, braking: 0.5, clutch: 1 }, 'driver_station');\nconst decoded = readRos2DriverInputs(msg.data);\nassert.equal(decoded.frameId, 'driver_station');\nassert.equal(decoded.steering, 1);\nassert.equal(decoded.braking, 0.5);\nassert.equal(decoded.clutch, 1);\nconsole.log(decoded.frameId, decoded.steering, decoded.braking, decoded.clutch);",
+      "executed": true,
+      "output": "driver_station 1 0.5 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Boundary values (`steering = -1` or `1`, `throttle/braking/clutch = 0` or `1`) are accepted without clamping.",
+      "input": "const lo = readRos2DriverInputs(ros2DriverInputs(0, { steering: -1, throttle: 0, braking: 0, clutch: 0 }).data);\nconst hi = readRos2DriverInputs(ros2DriverInputs(0, { steering: 1, throttle: 1, braking: 1, clutch: 1 }).data);\nassert.equal(lo.steering, -1);\nassert.equal(hi.steering, 1);\nassert.equal(hi.throttle, 1);\nassert.equal(hi.braking, 1);\nassert.equal(hi.clutch, 1);\nconsole.log(lo.steering, hi.steering, hi.throttle);",
+      "executed": true,
+      "output": "-1 1 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range steering (`|steering| > 1`) or a negative throttle throws a `RangeError`.",
+      "input": "let badSteer = false;\nlet badThrottle = false;\ntry {\n  ros2DriverInputs(0, { steering: 1.5, throttle: 0, braking: 0, clutch: 0 });\n} catch (err) {\n  badSteer = err instanceof RangeError;\n}\ntry {\n  ros2DriverInputs(0, { steering: 0, throttle: -0.1, braking: 0, clutch: 0 });\n} catch (err) {\n  badThrottle = err instanceof RangeError;\n}\nassert.equal(badSteer, true);\nassert.equal(badThrottle, true);\nconsole.log(badSteer, badThrottle);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2DriverInputs`](readRos2DriverInputs.md), [`ros2VehicleInput`](ros2VehicleInput.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "readRos2DriverInputs",
+    "ros2VehicleInput",
+    "encodeRos2Mcap"
+  ]
+}

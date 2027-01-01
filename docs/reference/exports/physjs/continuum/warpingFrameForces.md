@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:659`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L659)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:659`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L659)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Local nodal resultants (force, moment, bimoment) with consistent self-weight and
 import { warpingFrameForces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function warpingFrameForces(frame: Model): Float64Array[]
@@ -37,6 +39,6 @@ function warpingFrameForces(frame: Model): Float64Array[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L659`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L659)
+- Source [`functions/src/continuum/warping-frame.ts#L659`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L659)
 
 <!-- END GENERATED -->

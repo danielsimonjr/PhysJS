@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L71)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:72`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L72)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Plastic strain and hardening at one tetrahedral material point.
 import type { TetraPlasticHistory } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TetraPlasticHistory
@@ -38,6 +40,12 @@ interface TetraPlasticHistory
 - `equivalentPlasticStrain: number` — *Unverified: no doc comment*
 <a id="member-deviatoricplasticwork"></a>
 - `readonly deviatoricPlasticWork?: number` — Non-associated flow stores the accumulated q Δλ per reference volume in Pa.
+<a id="member-capplasticstrain"></a>
+- `readonly capPlasticStrain?: number` — Accumulated compressive cap plastic volumetric compaction strain (>= 0).
+<a id="member-capplasticwork"></a>
+- `readonly capPlasticWork?: number` — Accumulated elliptical cap plastic dissipation density in Pa.
+<a id="member-tensionplasticstrain"></a>
+- `readonly tensionPlasticStrain?: number` — Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0).
 
 ## See Also
 
@@ -48,6 +56,6 @@ interface TetraPlasticHistory
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L71)
+- Source [`functions/src/continuum/plastic.ts#L72`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L72)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-frame.ts#L114)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:124`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable-frame.ts#L124)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Read reactions after a successful equilibrium solve or step, in frame order.
 import { ancfCableFrameReactions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[]
@@ -37,6 +39,6 @@ function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable-frame.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-frame.ts#L114)
+- Source [`functions/src/continuum/ancf-cable-frame.ts#L124`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable-frame.ts#L124)
 
 <!-- END GENERATED -->

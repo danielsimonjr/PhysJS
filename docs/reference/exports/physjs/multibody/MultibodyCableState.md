@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-cable.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-cable.ts#L26)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-cable.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-cable.ts#L26)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Cable slack, span lengths and pulley geometry at the current pose.
 import type { MultibodyCableState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface MultibodyCableState
@@ -39,7 +41,7 @@ interface MultibodyCableState
 <a id="member-tension"></a>
 - `readonly tension: number` — *Unverified: no doc comment*
 <a id="member-points"></a>
-- `readonly points: { readonly position: number[]; readonly velocity: number[]; readonly impulse: number[]; readonly force: number[]; readonly angularImpulse: number[]; readonly torque: number[]; readonly pulley?: Pul...` — Endpoint A, guides in order, endpoint B. Motion is current, loads refer to the last successful step. Vectors use world axes.
+- `readonly points: { readonly position: number[]; readonly velocity: number[]; readonly impulse: number[]; readonly force: number[]; readonly angularImpulse: number[]; readonly torque: number[]; readonly pulley?: PulleyArc & { readonly entryImpulse: number[]; readonly exitImpulse: number[]; readonly entryForce: number[]; readonly exitForce: number[]; }; }[]` — Endpoint A, guides in order, endpoint B. Motion is current, loads refer to the last successful step. Vectors use world axes.
 
 ## See Also
 
@@ -50,6 +52,6 @@ interface MultibodyCableState
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-cable.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-cable.ts#L26)
+- Source [`functions/src/multibody/scene-cable.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-cable.ts#L26)
 
 <!-- END GENERATED -->

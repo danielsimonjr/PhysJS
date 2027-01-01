@@ -1,0 +1,48 @@
+{
+  "usage": "createScenario(scenario)",
+  "definition": "`createScenario(scenario)` validates a declarative version-1 `Scenario` object, normalizes typed array vectors into plain JSON-portable copies, and instantiates a fresh `World` and all named bodies, chains, voxel grids, joints, controllers, hydraulics, shell tires, soft bodies, skins, clusters, soils, fluid coupling, and reduced mechanisms into a `LoadedScenario`.",
+  "details": [
+    "Requires `scenario.version === 1` (throws `RangeError` otherwise), rejects unknown keys on the root object, assets, instances, and sub-records, and rejects `initialBodyCapacity` inside `scenario.world` with a `TypeError`.",
+    "Runs a portable JSON clone (`JSON.parse(JSON.stringify(scenario, portable))`) first: typed arrays (`Float64Array`, `Float32Array`, etc., excluding `DataView`) are converted to plain number arrays, `Float32Array` cell skin vertices automatically gain `precision: 'float32'`, and `null`, `undefined`, or non-finite numbers throw a `TypeError`. Mutating the caller's input after `createScenario` does not affect `scene.scenario`.",
+    "Validates every declared asset (including unused assets) on a scratch world before instantiating `instances`. Instance `position`, `rotation` (`[angle]` in radians in 2-D, `[w, x, y, z]` unit quaternions in 3-D), `linearVelocity`, `angularVelocity`, `axisLocks`, `persistentLoad`, `kinematicTarget`, `additionalMass`, and `solver` override asset defaults.",
+    "Returns a `LoadedScenario` containing `world`, named handle maps (`bodies`, `chains`, `voxelGrids`, `joints`, `controllers`, `hydraulics`, `shellTires`, `softBodies`, `softSkins`, `softClusters`, `softClusterJoints`, `soils`), optional `hydraulicRail`, `fluid`, and `reduced`, and the normalized `scenario` document."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Instantiate a 2-D scenario with a reusable box asset, a static ground, and a falling dynamic instance.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -10] },\n  assets: [\n    { id: 'groundAsset', body: { type: 'static' }, colliders: [{ shape: { type: 'rectangle', halfExtents: [10, 0.5] }, density: 1 }] },\n    { id: 'crateAsset', body: { type: 'dynamic', mass: 2 }, colliders: [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 }] },\n  ],\n  instances: [\n    { id: 'ground', asset: 'groundAsset', position: [0, 0] },\n    { id: 'crate', asset: 'crateAsset', position: [0, 5] },\n  ],\n});\nassert.equal(scene.bodies.size, 2);\nstep(scene.world, 0.1);\nconst pos = getPosition(scene.world, scene.bodies.get('crate'));\nassert.ok(Math.abs(pos[1] - 4.9) < 1e-12);\nconsole.log(scene.bodies.size, Number(pos[1].toFixed(4)));",
+      "executed": true,
+      "output": "2 4.9"
+    },
+    {
+      "section": "Scope",
+      "description": "Create a 3-D scenario using typed-array vectors, a `[w, x, y, z]` unit quaternion rotation, and a named distance joint between instances.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, -9.81, 0] },\n  assets: [\n    { id: 'anchor', body: { type: 'static' } },\n    { id: 'bob', body: { type: 'dynamic', mass: 1 } },\n  ],\n  instances: [\n    { id: 'pivot', asset: 'anchor', position: new Float64Array([0, 4, 0]) },\n    { id: 'weight', asset: 'bob', position: new Float64Array([2, 4, 0]), rotation: [Math.SQRT1_2, 0, Math.SQRT1_2, 0] },\n  ],\n  joints: [\n    { id: 'rod', type: 'distance', bodyA: 'pivot', bodyB: 'weight', anchorA: [0, 4, 0], anchorB: [2, 4, 0], restLength: 2 },\n  ],\n});\nassert.equal(scene.joints.size, 1);\nassert.ok(Array.isArray(scene.scenario.instances[0].position));\nassert.deepEqual(scene.scenario.instances[0].position, [0, 4, 0]);\nassert.equal(scene.bodies.size, 2);\nconsole.log(scene.bodies.size, scene.joints.size, scene.scenario.instances[0].position);",
+      "executed": true,
+      "output": "2 1 [0,4,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`createScenario` retains an independent normalized copy of the scenario document, isolated from later caller mutations.",
+      "input": "const spec = {\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{ id: 'puck', body: { type: 'dynamic', mass: 1 } }],\n  instances: [{ id: 'p1', asset: 'puck', position: [1, 2] }],\n};\nconst scene = createScenario(spec);\nspec.instances[0].position[0] = 99;\nassert.deepEqual(scene.scenario.instances[0].position, [1, 2]);\nassert.deepEqual(getPosition(scene.world, scene.bodies.get('p1')), [1, 2]);\nconsole.log(scene.scenario.instances[0].position, getPosition(scene.world, scene.bodies.get('p1')));",
+      "executed": true,
+      "output": "[1,2] [1,2]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unsupported `version` throws a `RangeError`, and a non-finite value throws a `TypeError`.",
+      "input": "let badVersion = false;\nlet nonFinite = false;\ntry {\n  createScenario({ version: 2, world: { dims: 2 }, assets: [], instances: [] });\n} catch (err) {\n  badVersion = err instanceof RangeError;\n}\ntry {\n  createScenario({\n    version: 1,\n    world: { dims: 2, gravity: [0, Number.NaN] },\n    assets: [],\n    instances: [],\n  });\n} catch (err) {\n  nonFinite = err instanceof TypeError;\n}\nassert.equal(badVersion, true);\nassert.equal(nonFinite, true);\nconsole.log(badVersion, nonFinite);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`loadScenario`](loadScenario.md) to parse JSON/YAML strings, [`serializeScenario`](serializeScenario.md) to encode validated scenarios, and [`snapshotScenario`](snapshotScenario.md) for runtime checkpoints.",
+  "seeAlso": [
+    "loadScenario",
+    "serializeScenario",
+    "snapshotScenario",
+    "restoreScenario"
+  ]
+}

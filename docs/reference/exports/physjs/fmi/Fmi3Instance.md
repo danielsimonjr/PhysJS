@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L13)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/instance.ts#L13)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Synchronous Reference FMUs co-simulation WIT binding.
 import type { Fmi3Instance } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3Instance
@@ -124,6 +126,6 @@ interface Fmi3Instance
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/instance.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L13)
+- Source [`functions/src/fmi/instance.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/instance.ts#L13)
 
 <!-- END GENERATED -->

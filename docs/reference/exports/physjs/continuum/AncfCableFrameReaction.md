@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-frame.ts#L28)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable-frame.ts#L30)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Loads exerted on the cable, in world coordinates.
 import type { AncfCableFrameReaction } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfCableFrameReaction
@@ -42,6 +44,8 @@ interface AncfCableFrameReaction
 - `readonly slopeForce: number[]` — Generalized force in N m, conjugate to slope.
 <a id="member-torque"></a>
 - `readonly torque: number[]` — Couple in N m about the node, slope × slopeForce.
+<a id="member-twisttorque"></a>
+- `readonly twistTorque: number` — Axial twisting reaction torque in N m (nonzero only for twist frames on 7-DOF cables).
 
 ## See Also
 
@@ -52,6 +56,6 @@ interface AncfCableFrameReaction
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable-frame.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-frame.ts#L28)
+- Source [`functions/src/continuum/ancf-cable-frame.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable-frame.ts#L30)
 
 <!-- END GENERATED -->

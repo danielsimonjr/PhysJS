@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:337`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/torque-converter.ts#L337)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:337`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L337)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Attach a converter to existing continuous-angle bearings.
 import { addTorqueConverter } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addTorqueConverter(world: World, spec: TorqueConverterDescriptor<JointHandle>): void
@@ -37,6 +39,6 @@ function addTorqueConverter(world: World, spec: TorqueConverterDescriptor<JointH
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/torque-converter.ts#L337`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/torque-converter.ts#L337)
+- Source [`functions/src/joints/torque-converter.ts#L337`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L337)
 
 <!-- END GENERATED -->

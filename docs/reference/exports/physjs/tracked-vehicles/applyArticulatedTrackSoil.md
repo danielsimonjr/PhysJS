@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1540`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1540)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1540`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L1540)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Queue the soil wrench on each actual shoe before step(). Submit all tracks on th
 import { applyArticulatedTrackSoil } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyArticulatedTrackSoil(world: World, soil: Soil, tracks: readonly ArticulatedTrack[], dt: number): ArticulatedTrackSoilReaction[]
@@ -37,6 +39,6 @@ function applyArticulatedTrackSoil(world: World, soil: Soil, tracks: readonly Ar
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L1540`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1540)
+- Source [`functions/src/articulated-track.ts#L1540`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L1540)
 
 <!-- END GENERATED -->

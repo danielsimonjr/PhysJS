@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-rail.ts#L66)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:91`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L91)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Effective flow and power at final pressure. When the inlet integrates valve expo
 import type { HydraulicRailReport } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HydraulicRailReport
@@ -62,6 +64,10 @@ interface HydraulicRailReport
 - `spoolRate: number` — End spool derivative and effective pressure rate in 1/s and Pa/s.
 <a id="member-pressurerate"></a>
 - `pressureRate: number` — *Unverified: no doc comment*
+<a id="member-cavitating"></a>
+- `cavitating?: boolean` — Present when rail cavitation is configured: whether final rail pressure is below vaporPressure.
+<a id="member-thermal"></a>
+- `thermal?: HydraulicThermalReport` — Present when rail thermal options are configured: fluid temperature and heat balance.
 
 ## See Also
 
@@ -72,6 +78,6 @@ interface HydraulicRailReport
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-rail.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-rail.ts#L66)
+- Source [`functions/src/hydraulic-rail.ts#L91`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L91)
 
 <!-- END GENERATED -->

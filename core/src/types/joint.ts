@@ -31,6 +31,22 @@ export interface JointAxisControl {
 /** Per-axis control settings for a joint. */
 export type JointAxisControls = Readonly<Partial<Record<JointAxis, JointAxisControl>>>;
 
+/** Non-destructive joint event thresholds stored on a joint. */
+export interface JointEventThresholds {
+  /** Inclusive reaction force threshold in newtons (>= 0). Omit to disable. */
+  readonly forceThreshold?: number;
+  /** Inclusive reaction torque threshold in newton-metres (>= 0). Omit to disable. */
+  readonly torqueThreshold?: number;
+}
+
+/** Soft constraint spring tuning stored on a joint. */
+export interface JointConstraintTuning {
+  /** Constraint spring frequency in Hz (>= 0). */
+  readonly hertz: number;
+  /** Dimensionless damping ratio (>= 0). Defaults to 2 when omitted. */
+  readonly dampingRatio?: number;
+}
+
 /** What `addJoint` takes. */
 export interface JointDescriptor {
   /** Joint type: one of `JOINT_TYPES`. */
@@ -47,6 +63,15 @@ export interface JointDescriptor {
   readonly collideConnected?: boolean;
   /** Whether the joint participates in stepping and body-pair exclusion. Defaults to true. */
   readonly enabled?: boolean;
+  /** Inclusive reaction force threshold in newtons (>= 0) for emitting `jointThreshold` events. */
+  readonly forceThreshold?: number;
+  /** Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events. */
+  readonly torqueThreshold?: number;
+  /** Soft constraint spring frequency in Hz (>= 0) used when no per-step `jointResponse` overrides it.
+   * Matches `hooks.jointResponse`: `0` disables stiffness in ordinary unordered steps and acts as rigid in ordered Box2D/Box3D graphs. */
+  readonly constraintHertz?: number;
+  /** Soft constraint damping ratio (>= 0). Requires `constraintHertz`. */
+  readonly constraintDampingRatio?: number;
   /** Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'. */
   readonly springModel?: 'explicit' | 'force' | 'acceleration';
   /** Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero. */
@@ -156,6 +181,8 @@ export interface JointDescriptor {
   readonly breakForce?: number;
   /** Remove this joint after a step exceeding this reaction couple, N m. */
   readonly breakTorque?: number;
+  /** Optional application metadata associated with this joint. */
+  readonly userData?: unknown;
 }
 
 interface JointReaction {
@@ -266,6 +293,14 @@ export interface JointRecord {
   readonly collideConnected: boolean;
   /** Omitted when enabled; false while paused via setJointEnabled. */
   readonly enabled?: boolean;
+  /** Inclusive reaction force threshold in newtons (>= 0) for emitting `jointThreshold` events. */
+  readonly forceThreshold?: number;
+  /** Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events. */
+  readonly torqueThreshold?: number;
+  /** Soft constraint spring frequency in Hz (>= 0). */
+  readonly constraintHertz?: number;
+  /** Soft constraint damping ratio (>= 0). */
+  readonly constraintDampingRatio?: number;
   /** Integration model for spring joints. Omitted for explicit force loads. */
   readonly springModel?: 'force' | 'acceleration';
   /** Spring, elastic rope or wheel stiffness in N/m. */

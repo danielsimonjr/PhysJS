@@ -1,0 +1,150 @@
+{
+  "usage": "createQueryIndex(world)",
+  "definition": "`createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answers scene queries against that snapshot until `refresh()` re-captures it.",
+  "details": [
+    "The capture is a full copy of the body and collider stores (`structuredClone`) together with the clock values `time` and `steps`. Solver caches and application state are not copied. Every captured record of an enabled collider is deeply frozen, and a filter `predicate` receives that frozen record. Visitor callbacks receive hits or handles, not records.",
+    "The returned object is frozen. Its capture facts are read-only: `revision` starts at 1 and increases by one per `refresh()`, `time` (in seconds) and `steps` record the state of the source world at capture, and `size` counts the enabled colliders on enabled bodies (tree leaves plus half-spaces).",
+    "Bounded colliders enter a bounding-volume tree built by a median split on the axis with the widest spread of box centres; equal centres on that axis are ordered by handle. Half-space colliders are unbounded, so a separate list holds them and every query considers them without a tree test.",
+    "Ray, point, box, overlap, mover and cast queries first reject tree branches by bounding box, then pass the remaining colliders, in ascending handle order, to the same scene-query functions that the world uses. `projectPoint` and `projectPointAndGetFeature` visit the nearer branches first and skip a branch that is farther away than the best projection. The results match the direct calls on the captured scene.",
+    "Seven methods take a body handle first. `overlapBody`, `castBody` and `castBodyAll` use the shapes of a captured body as the probe and search the tree. `raycastBody`, `shapeCastBody`, `projectPointOnBody` and `collideMoverBody` test only the colliders of one captured body. A handle that names no live body in the capture throws `RangeError: body handle <h> is not a live body in this world`.",
+    "Queries report captured handles and captured geometry until `refresh()`, which replaces the capture of the same source world in one operation. Pose and geometry edits, enable changes, and added or removed bodies become visible only after a refresh. Until then a result can name a handle that is no longer live in the source world. A handle holds no world identity: used with another world, it can name an unrelated live collider or body.",
+    "Query filters run on the captured records. A `predicate` runs only for colliders that survive the bounding-box tests, so it can run fewer times, and in a different order, than in a direct query. A direct query on a world with 8 or more colliders also skips colliders by their bounding boxes. `excludeBody` and `excludeCollider` are compared by number and are not checked for liveness.",
+    "The index carries 23 query methods, each with the arguments of the scene function of the same name without `world`: `raycast`, `raycastAll`, `visitRayHits`, `projectPoint`, `projectPointAndGetFeature`, `pointQuery`, `visitPointHits`, `queryAabb`, `visitAabb`, `overlap`, `visitOverlaps`, `collideMover`, `castMover`, `shapeCast`, `shapeCastAll`, `visitShapeHits`, `overlapBody`, `castBody`, `castBodyAll`, `raycastBody`, `shapeCastBody`, `projectPointOnBody`, `collideMoverBody`.",
+    "`stopAtPenetration: false` applies to the index methods `shapeCast`, `shapeCastAll`, `visitShapeHits`, `castBody` and `castBodyAll`, as in the direct calls. It ignores an initial overlap when the probe is stationary, or moves away from or along the surface, but not when the probe goes deeper. `shapeCastBody` does not read this option. Use `slide: true` there. `castMover` always uses the `slide` rule."
+  ],
+  "exampleImports": "import assert from \"node:assert/strict\";\nimport { addBody, addCollider, createQueryIndex, createWorld, getCollider, queryAabb, raycast, raycastBody, removeCollider, setColliderEnabled, setPosition, shapeCast, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create the index and read its capture facts: revision 1, the clocks of the source world at capture (0 s, 0 steps) and the enabled collider count, 1.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nassert.equal(index.revision, 1);\nassert.equal(index.time, 0);\nassert.equal(index.steps, 0);\nassert.equal(index.size, 1);\nconsole.log(JSON.stringify([index.revision, index.time, index.steps, index.size]));",
+      "output": "[1,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Query the capture directly: a ray that starts 2 m from the centre of a circle of radius 0.5 m travels 1.5 m to its surface, and the centre point is inside collider 1.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nconst distance = index.raycast([2, 0], [-1, 0])?.distance;\nconst inside = index.pointQuery([0, 0]);\nassert.equal(distance, 1.5);\nassert.deepEqual(inside, [1]);\nconsole.log(JSON.stringify([distance, inside]));",
+      "output": "[1.5,[1]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The capture is fixed: the world moves and steps to 0.1 s, but the index still finds the body at its captured position and reports time 0 and 0 steps.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nsetPosition(world, body, [9, 0, 0]);\nstep(world, 0.1);\nconst atOrigin = index.pointQuery([0, 0, 0]);\nconst atTarget = index.pointQuery([9, 0, 0]);\nassert.deepEqual(atOrigin, [1]);\nassert.deepEqual(atTarget, []);\nassert.equal(index.time, 0);\nassert.equal(index.steps, 0);\nassert.equal(world.time, 0.1);\nconsole.log(JSON.stringify([atOrigin, atTarget, index.time, index.steps, world.time]));",
+      "output": "[[1],[],0,0,0.1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`refresh()` re-captures the source world: `revision` becomes 2, and the clocks (0.1 s, 1 step) and the geometry change to the current world state.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nsetPosition(world, body, [9, 0, 0]);\nstep(world, 0.1);\nindex.refresh();\nconst atTarget = index.pointQuery([9, 0, 0]);\nassert.equal(index.revision, 2);\nassert.equal(index.time, 0.1);\nassert.equal(index.steps, 1);\nassert.deepEqual(atTarget, [1]);\nassert.equal(world.time, 0.1);\nconsole.log(JSON.stringify([index.revision, index.time, index.steps, atTarget, world.time]));",
+      "output": "[2,0.1,1,[1],0.1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`size` counts enabled colliders only: of two colliders at the origin, the disabled one is not counted and is not found, so the index reports size 1 and handle 1.",
+      "input": "const world = createWorld({ dims: 2 });\nconst ball = { type: 'circle', radius: 0.5 };\nconst body = addBody(world, { type: 'static' });\naddCollider(world, body, { shape: ball, density: 1 });\nconst b = addCollider(world, body, { shape: ball, density: 1 });\nsetColliderEnabled(world, b, false);\nconst index = createQueryIndex(world);\nconst hits = index.pointQuery([0, 0]);\nassert.equal(index.size, 1);\nassert.deepEqual(hits, [1]);\nconsole.log(JSON.stringify([index.size, hits]));",
+      "output": "[1,[1]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Query one captured body. Two balls of radius 1 m are 5 m apart. A ray against the second ball only hits it after 4 m, the same as the direct call. A cast of the first ball toward the second one stops after 3 m.",
+      "input": "const world = createWorld({ dims: 2 });\nconst shape = { type: 'circle', radius: 1 };\nconst first = addBody(world, { type: 'static' });\nconst second = addBody(world, { type: 'static', position: [5, 0] });\nfor (const body of [first, second]) addCollider(world, body, { shape, density: 1 });\nconst index = createQueryIndex(world);\nconst ray = index.raycastBody(second, [0, 0], [1, 0]);\nconst cast = index.castBody(first, [10, 0]);\nassert.deepEqual(ray, raycastBody(world, second, [0, 0], [1, 0]));\nassert.ok(Math.abs(ray.distance - 4) < 1e-9);\nassert.ok(Math.abs(cast.distance - 3) < 1e-6);\nconsole.log(ray.distance.toFixed(4), cast.distance.toFixed(4));",
+      "output": "4.0000 3.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Cast from an overlap with `stopAtPenetration`. The probe overlaps collider 1 and moves away from it. The default gives a hit at 0 m. `false` gives collider 2 after 2 m, the same as the direct call. A motion deeper into collider 1 still gives 0 m. `shapeCastAll` and `visitShapeHits` find 2 colliders by default and 1 with `false`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [behind, ahead] = [-0.5, 4].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst index = createQueryIndex(world);\nconst away = { stopAtPenetration: false };\nconst stop = index.shapeCast(shape, [0, 0], [10, 0]);\nconst pass = index.shapeCast(shape, [0, 0], [10, 0], away);\nconst deeper = index.shapeCast(shape, [0, 0], [-10, 0], away);\nconst counts = [index.shapeCastAll(shape, [0, 0], [10, 0]).length, index.shapeCastAll(shape, [0, 0], [10, 0], away).length];\nconst visits = [{}, away].map((options) => index.visitShapeHits(shape, [0, 0], [10, 0], () => 1, options).visited);\nassert.deepEqual(visits, [2, 1]);\nassert.deepEqual([stop.collider, stop.distance], [behind, 0]);\nassert.deepEqual(pass, shapeCast(world, shape, [0, 0], [10, 0], away));\nassert.equal(pass.collider, ahead);\nassert.ok(Math.abs(pass.distance - 2) < 1e-6);\nassert.deepEqual([deeper.collider, deeper.distance], [behind, 0]);\nassert.deepEqual([behind, ahead], [1, 2]);\nassert.deepEqual(counts, [2, 1]);\nconsole.log(stop.distance, pass.collider, pass.distance.toFixed(4), deeper.distance, counts.join('/'), visits.join('/'));",
+      "executed": true,
+      "output": "0 2 2.0000 0 2/1 2/1"
+    },
+    {
+      "section": "Scope",
+      "description": "A body cast has the same option. The ball at 0 m overlaps the ball behind it and moves 10 m to the right. The default stops at 0 m, and `stopAtPenetration: false` lets it travel 2 m to the ball ahead. `castBodyAll` gives 2 hits by default and 1 with `false`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [mover] = [0, -0.5, 4].map((x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  addCollider(world, body, { shape, density: 1 });\n  return body;\n});\nconst index = createQueryIndex(world);\nconst stop = index.castBody(mover, [10, 0]);\nconst pass = index.castBody(mover, [10, 0], { stopAtPenetration: false });\nconst counts = [{}, { stopAtPenetration: false }].map((options) => index.castBodyAll(mover, [10, 0], options).length);\nassert.deepEqual(counts, [2, 1]);\nassert.equal(stop.distance, 0);\nassert.ok(Math.abs(pass.distance - 2) < 1e-6);\nconsole.log(stop.distance, pass.distance.toFixed(4), counts.join('/'));",
+      "executed": true,
+      "output": "0 2.0000 2/1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The indexed queries equal the direct scene queries on the captured scene: `queryAabb` returns the same handles and `raycast` returns the same hit on collider 1.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [1, 0] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.4 }, density: 1 });\nconst index = createQueryIndex(world);\nconst indexed = index.queryAabb([0, 0], [2, 1]);\nconst direct = queryAabb(world, [0, 0], [2, 1]);\nconst hit = index.raycast([2, 0], [-1, 0]);\nassert.deepEqual(indexed, [1]);\nassert.deepEqual(direct, [1]);\nassert.equal(hit?.collider, 1);\nassert.deepEqual(hit, raycast(world, [2, 0], [-1, 0]));\nconsole.log(JSON.stringify([indexed, direct, hit?.collider]));",
+      "output": "[[1],[1],1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The index and the records it hands to a filter `predicate` are frozen: the predicate receives snapshot data, never a live record of the world.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 0.4 }, density: 1 });\nconst index = createQueryIndex(world);\nconst frozen = { index: Object.isFrozen(index), collider: false };\nindex.pointQuery([0, 0], {\n  predicate: (handle, collider) => {\n    frozen.collider = Object.isFrozen(collider);\n    assert.notEqual(collider, getCollider(world, h));\n    return true;\n  },\n});\nassert.deepEqual(frozen, { index: true, collider: true });\nconsole.log(JSON.stringify(frozen));",
+      "output": "{\"index\":true,\"collider\":true}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty index still validates its inputs: the standard scene-query errors are thrown even when there is no collider to test.",
+      "input": "const index = createQueryIndex(createWorld({ dims: 3 }));\nconst errors = [];\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n  }\n};\nattempt(() => index.raycast([1, 1, 1], [0, 0, 0]));\nattempt(() => index.raycast([1, 1, 1], [1, 0, 0], -1));\nattempt(() => index.queryAabb([2, 2, 2], [1, 1, 1]));\nattempt(() => index.projectPoint([0, 0, 0], { solid: 'yes' }));\nattempt(() => index.shapeCast({ type: 'sphere', radius: 0.5 }, [1, 1, 1], [0, 0, 0], { skin: -1 }));\nassert.deepEqual(errors, [\n  'RangeError: direction must not be the zero vector',\n  'RangeError: maxDistance must be a number > 0 (Infinity allowed); got -1',\n  'RangeError: min must not exceed max',\n  'TypeError: solid must be boolean',\n  'RangeError: skin must be finite and nonnegative',\n]);\nconsole.log(errors.join('\\n'));",
+      "output": "RangeError: direction must not be the zero vector\nRangeError: maxDistance must be a number > 0 (Infinity allowed); got -1\nRangeError: min must not exceed max\nTypeError: solid must be boolean\nRangeError: skin must be finite and nonnegative",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider disabled after the capture stays queryable until `refresh()`: the point query returns [1] before the refresh and nothing after it, when the size is 0.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nsetColliderEnabled(world, h, false);\nconst before = index.pointQuery([0, 0]);\nindex.refresh();\nconst after = index.pointQuery([0, 0]);\nassert.deepEqual(before, [1]);\nassert.deepEqual(after, []);\nassert.equal(index.size, 0);\nconsole.log(JSON.stringify(before) + ' ' + JSON.stringify(after) + ' size=' + index.size);",
+      "output": "[1] [] size=0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An index that is not refreshed can name a removed collider: the query still returns handle 1, but the source world no longer has a record for it.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst index = createQueryIndex(world);\nremoveCollider(world, h);\nconst hits = index.pointQuery([0, 0]);\nconst removed = getCollider(world, h) === undefined;\nassert.deepEqual(hits, [1]);\nassert.equal(removed, true);\nconsole.log(JSON.stringify({ hits, removed }));",
+      "output": "{\"hits\":[1],\"removed\":true}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body that was added after the capture is not in the index. The body handle 1 throws until `refresh()`. The ray then hits the ball after 4 m.",
+      "input": "const world = createWorld({ dims: 2 });\naddBody(world, { type: 'static' });\nconst index = createQueryIndex(world);\nconst late = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, late, { shape: { type: 'circle', radius: 1 }, density: 1 });\nlet message = '';\ntry {\n  index.raycastBody(late, [0, 0], [1, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nindex.refresh();\nconst { distance } = index.raycastBody(late, [0, 0], [1, 0]);\nassert.equal(message, 'RangeError: body handle 1 is not a live body in this world');\nassert.ok(Math.abs(distance - 4) < 1e-9);\nconsole.log(message);\nconsole.log(distance.toFixed(4));",
+      "output": "RangeError: body handle 1 is not a live body in this world\n4.0000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`shapeCastBody` does not read `stopAtPenetration`. The probe moves away from the overlapped body, but the hit at 0 m stays. `slide: true` removes it. See [PhysJS #282](https://github.com/danielsimonjr/PhysJS/issues/282).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst body = addBody(world, { type: 'static', position: [-0.5, 0] });\naddCollider(world, body, { shape, density: 1 });\nconst index = createQueryIndex(world);\nconst option = index.shapeCastBody(body, shape, [0, 0], [10, 0], { stopAtPenetration: false });\nconst slide = index.shapeCastBody(body, shape, [0, 0], [10, 0], { slide: true });\nassert.equal(option.distance, 0);\nassert.equal(slide, undefined);\nconsole.log(option.distance, slide === undefined);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle in a result carries no world identity. The collider handle 1 from the index of one world also names the unrelated first collider of another world, which has a radius of 9 m.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst other = createWorld({ dims: 2 });\naddCollider(other, addBody(other, { type: 'static' }), { shape: { type: 'circle', radius: 9 }, density: 1 });\nconst [handle] = createQueryIndex(world).pointQuery([0, 0]);\nconst { radius } = getCollider(other, handle).shape;\nassert.equal(handle, 1);\nassert.equal(radius, 9);\nconsole.log(handle, radius);",
+      "executed": true,
+      "output": "1 9"
+    }
+  ],
+  "seeAlsoText": "See [`createWorld`](createWorld.md) for the world to capture, [`raycast`](raycast.md) and [`raycastAll`](raycastAll.md) for the matching direct ray queries, [`pointQuery`](pointQuery.md) for the colliders that contain a point, [`queryAabb`](queryAabb.md) for the colliders whose bounds overlap a box, and [`shapeCast`](shapeCast.md) and [`projectPoint`](projectPoint.md) for casting and projection.",
+  "seeAlso": [
+    {
+      "name": "createWorld"
+    },
+    "raycast",
+    {
+      "name": "raycastAll"
+    },
+    {
+      "name": "pointQuery"
+    },
+    "queryAabb",
+    {
+      "name": "projectPoint"
+    },
+    {
+      "name": "shapeCast"
+    }
+  ]
+}

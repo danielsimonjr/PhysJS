@@ -19,6 +19,8 @@ export interface BodyMassProperties {
   readonly effectiveWorldInverseInertia: number[][];
   /** Pseudoinverse on the mobile angular subspace, in kg m². */
   readonly effectiveAngularInertia: number[][];
+  /** Authored symmetrized 3x3 inertia tensor (in body coordinates) when supplied via 3x3 or singular input. */
+  readonly rawInertiaTensor?: number[][];
 }
 
 function response(world: World, body: BodyHandle) {
@@ -52,6 +54,7 @@ export function getBodyMassProperties(world: World, body: BodyHandle): BodyMassP
   // The projected tensor is symmetric. Mirror one triangle to remove rotation roundoff.
   for (let i = 1; i < rows.length; i++) for (let j = 0; j < i; j++) rows[i]![j] = rows[j]![i]!;
   const value = rows[0]![0]!;
+  const raw = world.bodies.rawInertia?.get(body);
   return {
     mass,
     inverseMass,
@@ -63,6 +66,13 @@ export function getBodyMassProperties(world: World, body: BodyHandle): BodyMassP
       world.dims === 2
         ? [[value > 0 ? 1 / value : 0]]
         : invertResponse(rows.flat(), axes.length).mass,
+    ...(raw !== undefined && {
+      rawInertiaTensor: [
+        [raw[0]!, raw[1]!, raw[2]!],
+        [raw[3]!, raw[4]!, raw[5]!],
+        [raw[6]!, raw[7]!, raw[8]!],
+      ],
+    }),
   };
 }
 

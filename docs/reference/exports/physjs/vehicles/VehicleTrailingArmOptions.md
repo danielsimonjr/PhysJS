@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-trailing.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-trailing.ts#L20)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-trailing.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-trailing.ts#L20)
 
 **Usage**
 
@@ -22,7 +22,9 @@ All points are offsets from the initial rear hub in metres, in [outboard, up, fo
 import type { VehicleTrailingArmOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VehicleTrailingArmOptions
@@ -52,6 +54,6 @@ interface VehicleTrailingArmOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-trailing.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-trailing.ts#L20)
+- Source [`functions/src/vehicle-trailing.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-trailing.ts#L20)
 
 <!-- END GENERATED -->

@@ -48,3 +48,23 @@ export function readRos2ChangeState(data: Uint8Array): boolean {
   if (data[4] !== 0 && data[4] !== 1) throw new TypeError('invalid change state response');
   return data[4] === 1;
 }
+
+/** Encode a lifecycle_msgs/srv/GetState response carrying `lifecycle_msgs/msg/State`. */
+export function ros2StateResponse(id: number, label: string): Uint8Array {
+  if (!Number.isInteger(id) || id < 0 || id > 255) throw new RangeError('invalid state id');
+  const out = new Writer(true);
+  out.byte(id);
+  out.text(label);
+  return out.finish();
+}
+
+/** Decode a lifecycle_msgs/srv/ChangeState request carrying `lifecycle_msgs/msg/Transition`. */
+export function readRos2ChangeStateRequest(data: Uint8Array): { id: number; label: string } {
+  return readRos2State(data);
+}
+
+/** Encode a lifecycle_msgs/srv/ChangeState response boolean. */
+export function ros2ChangeStateResponse(success: boolean): Uint8Array {
+  if (typeof success !== 'boolean') throw new TypeError('expected boolean change state result');
+  return Uint8Array.of(0, 1, 0, 0, success ? 1 : 0);
+}

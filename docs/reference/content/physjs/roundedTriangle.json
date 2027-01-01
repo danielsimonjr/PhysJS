@@ -1,0 +1,97 @@
+{
+  "usage": "roundedTriangle(vertices, borderRadius)",
+  "definition": "`roundedTriangle(vertices, borderRadius)` sweeps a sphere of radius `borderRadius` in metres over a zero-thickness triangle core and returns the `roundedTriangle` shape descriptor, with `vertices` translated so the centre of volume of the swept two-sided solid sits at the local origin. The function does not rotate the triangle.",
+  "details": [
+    "`vertices` takes exactly three points of three finite numbers each (m); each row may be a `number[]` or a typed array such as `Float64Array`, but the outer list must be a plain array. `borderRadius` is a positive finite number (m): the radius of the sphere swept over the core. The vertices can be in either winding order, because the solid has two sides.",
+    "A non-number component throws `TypeError: roundedTriangle.vertices[i][k] must be a number; got ...`. A non-finite component throws `RangeError: roundedTriangle.vertices[i][k] must be a finite number; got NaN`. A non-positive or non-finite radius throws `RangeError: roundedTriangle.borderRadius must be a finite number > 0; got 0`. Fewer than three points throws `TypeError: roundedTriangle.vertices must be an array of at least 3 points; got ...`. More than three points pass the parameter checks and fail the kernel check with `RangeError: roundedTriangle requires exactly three vertices`.",
+    "The return value is `{ type: 'roundedTriangle', borderRadius, vertices }`. Each output vertex is a new `number[]` equal to `v - vertices[0] - centroidFromFirst`, in the input order. The translation keeps the offsets between vertices, to within rounding. The centroid is measured relative to the first vertex, so a core far from the origin (1e8 m) keeps its edge lengths. The input is not mutated.",
+    "The swept solid is the core grown by `borderRadius` on both sides: the slab on each face is `r` thick, each of the three edges sweeps a semicircular rim of radius `r`, and the spherical vertex patches together make one full sphere of radius `r`. At density 1 the mass is the volume `2*A*r + (pi/2)*P*r^2 + (4*pi/3)*r^3` for core area `A` and perimeter `P`. Reordering the vertices does not change the solid.",
+    "By default `addCollider` integrates the two-sided swept volume, so mass is proportional to `density` and grows with `borderRadius`. `massModel: 'core'` treats the collider as a surface: `mass` is 0, `inertia` is [0, 0, 0] and `contributesMass` is false, so the body must get its mass from another source. `principalCompound` rejects a list that has only this core-only part with `RangeError: compound needs finite positive mass`.",
+    "A collinear core, or a core with two coincident points, passes the parameter checks but fails with `RangeError: rounded core has a degenerate face`. Three coincident points throw `RangeError: invalid rounded core size`. A radius so large that the moment integrals overflow throws `RangeError: invalid rounded hull mass properties`.",
+    "The returned vertices satisfy the centring rule that `addCollider` applies to a `roundedTriangle` by default. Raw input vertices throw `RangeError: roundedTriangle must be centred on its centroid; it is at [...]` unless the raw triangle is already centred. `massModel: 'core'` skips this check.",
+    "Centring does not align the axes. On a dynamic body with the default mass frame, `addCollider` also throws a `RangeError` when the local axes are not principal inertia axes, as for a scalene right triangle. Use `principalCompound` with `addColliders`, or a body with `massFrame: 'automatic'`, for such a triangle.",
+    "The function is 3-D. `roundedConvexHull` builds the sphere-swept hull of a cloud of four or more points, and `roundedPolygon` builds the disc-swept 2-D polygon; both centre their vertices in the same way. The zero-thickness `triangle` descriptor is a surface: its collider reports `mass` 0 and `contributesMass` false whatever the density, and it has no centring rule. The queries `raycast`, `projectPoint`, `pointQuery` and `overlap` measure the swept surface of a rounded triangle."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, getMass, raycast, roundedTriangle } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A symmetric equilateral core returns a `roundedTriangle` descriptor whose pairwise vertex offsets match the input triangle.",
+      "input": "const raw = [[1, 0, 0], [-0.5, 0, -Math.sqrt(3) / 2], [-0.5, 0, Math.sqrt(3) / 2]];\nconst tri = roundedTriangle(raw, 0.5);\nlet drift = 0;\nfor (let i = 0; i < 3; i++)\n  for (let j = 0; j < 3; j++)\n    for (let k = 0; k < 3; k++)\n      drift = Math.max(drift, Math.abs(tri.vertices[j][k] - tri.vertices[i][k] - (raw[j][k] - raw[i][k])));\nassert.equal(tri.type, 'roundedTriangle');\nassert.equal(tri.borderRadius, 0.5);\nassert.equal(tri.vertices.length, 3);\nassert.ok(drift < 1e-12);\nconsole.log(JSON.stringify([tri.type, tri.borderRadius, tri.vertices.length, drift < 1e-12]));",
+      "output": "[\"roundedTriangle\",0.5,3,true]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The collider integrates the two-sided swept volume. Rays from 4 m on each side of the plate both hit the swept surface after 3.5 m.",
+      "input": "const tri = roundedTriangle([[1, 0, 0], [-0.5, 0, -Math.sqrt(3) / 2], [-0.5, 0, Math.sqrt(3) / 2]], 0.5);\nconst w = createWorld({ dims: 3 });\nconst h = addCollider(w, addBody(w, { type: 'static' }), { shape: tri, density: 1 });\nconst c = getCollider(w, h);\nconst r = 0.5, area = (3 * Math.sqrt(3)) / 4, perimeter = 3 * Math.sqrt(3);\nconst swept = 2 * area * r + (Math.PI / 2) * perimeter * r ** 2 + ((4 * Math.PI) / 3) * r ** 3;\nconst down = raycast(w, [0, 4, 0], [0, -1, 0]).distance;\nconst up = raycast(w, [0, -4, 0], [0, 1, 0]).distance;\nassert.ok(Math.abs(c.mass - swept) < 1e-9);\nassert.ok(Math.abs(down - 3.5) < 1e-6);\nassert.ok(Math.abs(up - 3.5) < 1e-6);\nconsole.log(JSON.stringify([Math.abs(c.mass - swept) < 1e-9, Math.abs(down - 3.5) < 1e-6, Math.abs(up - 3.5) < 1e-6]));",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The centring is measured from the first vertex, so a core written at 1e8 m keeps its edge lengths of 3 m and 4 m and lands near the local origin.",
+      "input": "const far = roundedTriangle([[1e8, 0, 0], [1e8 + 3, 0, 0], [1e8, 4, 0]], 0.3);\nconst x = far.vertices[1][0] - far.vertices[0][0];\nconst y = far.vertices[2][1] - far.vertices[0][1];\nconst near = far.vertices.every((v) => v.every((c) => Math.abs(c) < 4));\nassert.ok(Math.abs(x - 3) < 1e-9);\nassert.ok(Math.abs(y - 4) < 1e-9);\nassert.equal(near, true);\nconsole.log(JSON.stringify([Math.abs(x - 3) < 1e-9, Math.abs(y - 4) < 1e-9, near]));",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The rounded solid carries mass; the zero-thickness `triangle` descriptor is a surface whose collider reports zero mass and does not contribute mass.",
+      "input": "const raw = [[1, 0, 0], [-0.5, 0, -Math.sqrt(3) / 2], [-0.5, 0, Math.sqrt(3) / 2]];\nconst tri = roundedTriangle(raw, 0.5);\nconst w = createWorld({ dims: 3 });\nconst h1 = addCollider(w, addBody(w, { type: 'static' }), { shape: { type: 'triangle', vertices: raw }, density: 1 });\nconst h2 = addCollider(w, addBody(w, { type: 'static' }), { shape: tri, density: 1 });\nconst flat = getCollider(w, h1);\nconst solid = getCollider(w, h2);\nassert.equal(flat.mass, 0);\nassert.equal(flat.contributesMass, false);\nassert.ok(solid.mass > 0);\nconsole.log(JSON.stringify([tri.type, flat.mass === 0, flat.contributesMass === false, solid.mass > 0]));",
+      "output": "[\"roundedTriangle\",true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `massModel: 'core'` the collider reports zero mass and does not contribute mass, and the body keeps its explicit mass of 9 kg.",
+      "input": "const tri = roundedTriangle([[0, 0, 0], [3, 0, 0], [0, 2, 0]], 0.25);\nconst w = createWorld({ dims: 3 });\nconst b = addBody(w, { type: 'dynamic', mass: 9 });\nconst h = addCollider(w, b, { shape: tri, density: 1, massModel: 'core' });\nconst c = getCollider(w, h);\nassert.equal(c.mass, 0);\nassert.equal(c.contributesMass, false);\nassert.equal(getMass(w, b), 9);\nconsole.log(JSON.stringify([c.mass === 0, c.contributesMass === false, getMass(w, b) === 9]));",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The centring rule: addCollider rejects the raw input vertices and accepts the returned vertices.",
+      "input": "const raw = [[0, 0, 0], [3, 0, 0], [0, 2, 0]];\nconst tri = roundedTriangle(raw, 0.25);\nconst w = createWorld({ dims: 3 });\nconst b = addBody(w, { type: 'static' });\nlet rejected = '';\ntry {\n  addCollider(w, b, { shape: { ...tri, vertices: raw }, density: 1 });\n} catch (e) {\n  rejected = e.name + ': ' + e.message;\n}\nconst h = addCollider(w, b, { shape: tri, density: 1 });\nconst offCentre = rejected.startsWith('RangeError: roundedTriangle must be centred on its centroid');\nconst { mass } = getCollider(w, h);\nassert.equal(offCentre, true);\nassert.ok(mass > 0);\nconsole.log(JSON.stringify([offCentre, mass > 0]));",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The vertex set defines the solid: colliders built from the returned triangle and from its reordered vertices have the same inertia.",
+      "input": "const tri = roundedTriangle([[1, 0, 0], [-0.5, 0, -Math.sqrt(3) / 2], [-0.5, 0, Math.sqrt(3) / 2]], 0.5);\nconst w = createWorld({ dims: 3 });\nconst h1 = addCollider(w, addBody(w, { type: 'static' }), { shape: tri, density: 1 });\nconst h2 = addCollider(w, addBody(w, { type: 'static' }), { shape: { ...tri, vertices: [tri.vertices[2], tri.vertices[1], tri.vertices[0]] }, density: 1 });\nconst i1 = getCollider(w, h1).inertia;\nconst i2 = getCollider(w, h2).inertia;\nconst same = i1.map((x, k) => Math.abs(x - i2[k]) < 1e-6);\nassert.deepEqual(same, [true, true, true]);\nconsole.log(JSON.stringify(same));",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The vertex count is checked twice: at least three points by the parameter rule, exactly three by the kernel.",
+      "input": "const messages = [];\nconst attempt = (vertices) => {\n  try {\n    roundedTriangle(vertices, 0.25);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0, 0], [3, 0, 0]]);\nattempt([[0, 0, 0], [3, 0, 0], [0, 2, 0], [1, 1, 1]]);\nassert.deepEqual(messages, [\n  'TypeError: roundedTriangle.vertices must be an array of at least 3 points; got [0,0,0,3,0,0]',\n  'RangeError: roundedTriangle requires exactly three vertices',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "TypeError: roundedTriangle.vertices must be an array of at least 3 points; got [0,0,0,3,0,0]\nRangeError: roundedTriangle requires exactly three vertices",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-finite component and a non-positive radius each fail their own rule.",
+      "input": "const messages = [];\nconst attempt = (vertices, borderRadius) => {\n  try {\n    roundedTriangle(vertices, borderRadius);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0, 0], [1, 0, 0], [0, NaN, 0]], 0.2);\nattempt([[0, 0, 0], [3, 0, 0], [0, 2, 0]], 0);\nassert.deepEqual(messages, [\n  'RangeError: roundedTriangle.vertices[2][1] must be a finite number; got NaN',\n  'RangeError: roundedTriangle.borderRadius must be a finite number > 0; got 0',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "RangeError: roundedTriangle.vertices[2][1] must be a finite number; got NaN\nRangeError: roundedTriangle.borderRadius must be a finite number > 0; got 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Collinear or coincident points do not make a valid core: the mesh build rejects them after the parameter checks.",
+      "input": "const messages = [];\nconst attempt = (vertices) => {\n  try {\n    roundedTriangle(vertices, 0.25);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0, 0], [1, 0, 0], [2, 0, 0]]);\nattempt([[0, 0, 0], [0, 0, 0], [0, 2, 0]]);\nattempt([[5, 0, 0], [5, 0, 0], [5, 0, 0]]);\nassert.deepEqual(messages, [\n  'RangeError: rounded core has a degenerate face',\n  'RangeError: rounded core has a degenerate face',\n  'RangeError: invalid rounded core size',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "RangeError: rounded core has a degenerate face\nRangeError: rounded core has a degenerate face\nRangeError: invalid rounded core size",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A radius so large that the moment integrals overflow rejects the triangle before a collider is built.",
+      "input": "let message = 'accepted';\ntry {\n  roundedTriangle([[0, 0, 0], [3, 0, 0], [0, 2, 0]], 1e200);\n} catch (e) {\n  message = e.name + ': ' + e.message;\n}\nassert.equal(message, 'RangeError: invalid rounded hull mass properties');\nconsole.log(message);",
+      "output": "RangeError: invalid rounded hull mass properties",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`roundedConvexHull`](roundedConvexHull.md) for the sphere-swept hull of a cloud of four or more points, [`roundedPolygon`](roundedPolygon.md) for the disc-swept 2-D polygon, [`validateShape`](validateShape.md) for standalone shape checks, [`addCollider`](addCollider.md) for insertion, and [`raycast`](raycast.md) for queries against the swept surface.",
+  "seeAlso": ["roundedConvexHull", "roundedPolygon", "validateShape", "addCollider", "raycast"]
+}

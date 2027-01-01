@@ -8,16 +8,16 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`applyScenarioHydraulic`](applyScenarioHydraulic.md) | function | Queue one named actuator load and retain its pressure and spool state. |
-| [`createScenario`](createScenario.md) | function | Normalize typed vectors and keep an independent copy of the initial conditions. |
-| [`getScenarioChain`](getScenarioChain.md) | function | Resolve an instance-local chain ID, rejecting unknown or removed bindings. |
-| [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) | function | Resolve a named grid after cell, neighbor or material edits. |
+| [`applyScenarioHydraulic`](applyScenarioHydraulic.md) | function | `applyScenarioHydraulic(scene, id, command, dt)` advances one standalone named hydraulic actuator in `scene` for valve command `command` ove |
+| [`createScenario`](createScenario.md) | function | `createScenario(scenario)` validates a declarative version-1 `Scenario` object, normalizes typed array vectors into plain JSON-portable copi |
+| [`getScenarioChain`](getScenarioChain.md) | function | `getScenarioChain(scene, instance, id)` resolves the live `ChainHandle` for a named one-sided planar chain `id` declared on `instance` in `s |
+| [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) | function | `getScenarioVoxelGrid(scene, instance, id)` resolves the live `VoxelGridHandle` for a named voxel grid `id` declared on `instance` in `scene |
 | [`LoadedController`](LoadedController.md) | type | Runtime state is separate from the initial document. Advance explicitly before stepping the world. |
 | [`LoadedHydraulic`](LoadedHydraulic.md) | interface | Actuator attachment and mutable hydraulic state in a loaded scene. |
 | [`LoadedScenario`](LoadedScenario.md) | interface | Runtime objects created from a scenario. |
 | [`LoadedSoil`](LoadedSoil.md) | interface | Soil instance restored from a scenario. |
-| [`loadScenario`](loadScenario.md) | function | Parse a single document and resolve its named references. |
-| [`restoreScenario`](restoreScenario.md) | function | Resume a trusted checkpoint into a fresh world and independent controller buffers. |
+| [`loadScenario`](loadScenario.md) | function | `loadScenario(text, format?)` parses a serialized JSON (default) or YAML scenario string and builds a validated `LoadedScenario` with all na |
+| [`restoreScenario`](restoreScenario.md) | function | `restoreScenario(data)` decodes a binary `PHYSJS-SCENARIO` checkpoint produced by `snapshotScenario` (as an `ArrayBuffer` or `Uint8Array`) i |
 | [`Scenario`](Scenario.md) | interface | Portable description of the simulation scene. |
 | [`ScenarioAsset`](ScenarioAsset.md) | interface | Reusable asset in a scenario description. |
 | [`ScenarioChain`](ScenarioChain.md) | interface | One named, one-sided planar chain in the asset's local coordinates. |
@@ -30,9 +30,9 @@
 | [`ScenarioSoftSkin`](ScenarioSoftSkin.md) | interface | Surface binding saved with a soft body. |
 | [`ScenarioSoil`](ScenarioSoil.md) | interface | Serialized soil configuration. |
 | [`ScenarioSoilLoad`](ScenarioSoilLoad.md) | type | Select instance-local pads or a body's complete evolving collider set. |
-| [`ScenarioVoxelGrid`](ScenarioVoxelGrid.md) | interface | A sparse editable grid in asset-local coordinates. |
+| [`ScenarioVoxelGrid`](ScenarioVoxelGrid.md) | interface | `interface ScenarioVoxelGrid` describes one voxel grid of a scenario asset. Each instance of the asset gets its own grid. |
 | [`ScenarioVoxelLink`](ScenarioVoxelLink.md) | interface | Join grids after their instance poses have been resolved. |
-| [`serializeScenario`](serializeScenario.md) | function | Encode validated initial conditions, including unused assets. |
-| [`snapshotScenario`](snapshotScenario.md) | function | Record the initial document, world and every named controller in one binary envelope. The initial document and named body and chain bindings |
+| [`serializeScenario`](serializeScenario.md) | function | `serializeScenario(scenario, format?)` validates a `Scenario` object (including unused assets) and encodes its portable initial conditions a |
+| [`snapshotScenario`](snapshotScenario.md) | function | `snapshotScenario(scene)` serializes the initial `Scenario` document, binary `World` snapshot, and all live named scenario subsystem states  |
 
 <!-- END GENERATED -->

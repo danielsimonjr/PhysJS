@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cut.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cut.ts#L32)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cut.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cut.ts#L32)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Structural components as particle indices. Cuts preserve all original handles an
 import { softPieces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function softPieces(s: SoftBody): number[][]
@@ -37,6 +39,6 @@ function softPieces(s: SoftBody): number[][]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cut.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cut.ts#L32)
+- Source [`functions/src/continuum/soft-cut.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cut.ts#L32)
 
 <!-- END GENERATED -->

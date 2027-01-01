@@ -1,0 +1,47 @@
+{
+  "usage": "scenarioCollisionSkins(scene)",
+  "definition": "`scenarioCollisionSkins(scene)` validates the soft-skin bindings of `scene` and returns the array of `SoftSkin` instances marked with `collision: true` in `scene.scenario.softSkins`.",
+  "details": [
+    "Calls `checkSkinBindings(scene)` first to verify that `scene.softSkins` still matches the registered skin map in size, key order, `SoftSkin` object identity, and owning `SoftBody` reference; throws a `RangeError` (`'checkpoint skin bindings changed'`) if `scene.softSkins` was tampered with.",
+    "Iterates over the registered skins in declaration order and collects every `SoftSkin` whose `collision` flag was set to `true` (default `false`). At most one collision skin may be registered per soft body (duplicate collision skins on one soft body throw a `RangeError` during `createScenario`).",
+    "Used automatically by `stepScenarioSoftBodies` whenever `surfaceContacts` is enabled without an explicit `skins` array.",
+    "Returns an empty array `[]` when the scenario declares no soft skins or none with `collision: true`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, scenarioCollisionSkins } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Select the collision-enabled skin from a 2-D soft-body scenario that has both a collision skin and a visual-only skin.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'strip',\n    mesh: { type: 'rope', start: [0, 0], end: [2, 0], particles: 3 },\n    mass: 3,\n  }],\n  softSkins: [\n    { id: 'visual', body: 'strip', binding: { mode: 'direct', particles: [0, 1, 2], indices: [0, 1, 1, 2] } },\n    { id: 'contact', body: 'strip', collision: true, binding: { mode: 'direct', particles: [0, 1, 2], indices: [0, 1, 1, 2] } },\n  ],\n});\nconst skins = scenarioCollisionSkins(scene);\nassert.equal(skins.length, 1);\nassert.equal(skins[0], scene.softSkins.get('contact'));\nconsole.log(skins.length, skins[0] === scene.softSkins.get('contact'));",
+      "executed": true,
+      "output": "1 true"
+    },
+    {
+      "section": "Scope",
+      "description": "When a scenario has no collision-flagged skins (or no skins at all), `scenarioCollisionSkins` returns an empty array.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'cord',\n    mesh: { type: 'rope', start: [0, 0], end: [1, 0], particles: 2 },\n    mass: 1,\n  }],\n  softSkins: [\n    { id: 'renderOnly', body: 'cord', binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n  ],\n});\nconst skins = scenarioCollisionSkins(scene);\nassert.deepEqual(skins, []);\nassert.equal(skins.length, 0);\nconsole.log(skins.length);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Collision skins are returned in declaration order and each returned `SoftSkin` references its owning `SoftBody` in `scene.softBodies`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [\n    { id: 'a', mesh: { type: 'rope', start: [0, 0], end: [1, 0], particles: 2 }, mass: 1 },\n    { id: 'b', mesh: { type: 'rope', start: [0, 2], end: [1, 2], particles: 2 }, mass: 1 },\n  ],\n  softSkins: [\n    { id: 'sa', body: 'a', collision: true, binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n    { id: 'sb', body: 'b', collision: true, binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n  ],\n});\nconst skins = scenarioCollisionSkins(scene);\nassert.equal(skins.length, 2);\nassert.equal(skins[0].body, scene.softBodies.get('a'));\nassert.equal(skins[1].body, scene.softBodies.get('b'));\nconsole.log(skins.length, skins[0].body === scene.softBodies.get('a'), skins[1].body === scene.softBodies.get('b'));",
+      "executed": true,
+      "output": "2 true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Declaring two collision skins on the same soft body is rejected with a `RangeError` during `createScenario`.",
+      "input": "let dupThrew = false;\ntry {\n  createScenario({\n    version: 1,\n    world: { dims: 2, gravity: [0, 0] },\n    assets: [],\n    instances: [],\n    softBodies: [{ id: 'a', mesh: { type: 'rope', start: [0, 0], end: [1, 0], particles: 2 }, mass: 1 }],\n    softSkins: [\n      { id: 's1', body: 'a', collision: true, binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n      { id: 's2', body: 'a', collision: true, binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n    ],\n  });\n} catch (err) {\n  dupThrew = err instanceof RangeError;\n}\nassert.equal(dupThrew, true);\nconsole.log(dupThrew);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), [`bindSoftSkin`](../continuum/bindSoftSkin.md), and [`createScenario`](../scenarios/createScenario.md).",
+  "seeAlso": [
+    "stepScenarioSoftBodies",
+    "bindSoftSkin",
+    "createScenario"
+  ]
+}

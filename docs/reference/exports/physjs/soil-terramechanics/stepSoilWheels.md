@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:794`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L794)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:889`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil.ts#L889)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance the terrain once for all rotating cylinder treads. An optional validator
 import { stepSoilWheels } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepSoilWheels(soil: Soil, wheels: readonly SoilWheel[], dt: number, validate?: (contacts: readonly SoilContact[]) => void): SoilContact[]
@@ -37,6 +39,6 @@ function stepSoilWheels(soil: Soil, wheels: readonly SoilWheel[], dt: number, va
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L794`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L794)
+- Source [`functions/src/soil.ts#L889`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil.ts#L889)
 
 <!-- END GENERATED -->

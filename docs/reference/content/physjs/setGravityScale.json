@@ -1,0 +1,56 @@
+{
+  "usage": "setGravityScale(world, body, scale)",
+  "definition": "`setGravityScale(world, body, scale)` sets the factor by which the gravity of the world acts on one body. The default is 1.",
+  "details": [
+    "0 removes the gravity for the body. A negative value makes it rise. The value can be each finite number.",
+    "The factor does not change the mass, the inertia or the loads.",
+    "Buoyancy from `applyBuoyancy` uses the gravity of the world without this factor.",
+    "The factor has an effect on dynamic bodies only.",
+    "The body wakes. A value that is not finite throws a `RangeError`, and a value that is not a number throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyForce, createWorld, getLinearVelocity, setGravityScale, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "With a factor of 0 the body does not fall.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetGravityScale(world, body, 0);\nstep(world, 1);\nconst v = getLinearVelocity(world, body).map((x) => x + 0);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A factor of -0.5 gives 5 m/s upward after 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetGravityScale(world, body, -0.5);\nstep(world, 1);\nconst v = getLinearVelocity(world, body).map((x) => x + 0);\nassert.deepEqual(v, [0, 5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A factor of 0.25 is equal to a constant upward force of 0.75 of the weight. Both bodies fall at -2.5 m/s after 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst scaled = addBody(world, { type: 'dynamic', mass: 2 });\nconst lifted = addBody(world, { type: 'dynamic', mass: 2, position: [9, 0] });\nsetGravityScale(world, scaled, 0.25);\napplyForce(world, lifted, [0, 0.75 * 2 * 10]);\nstep(world, 1);\nconst v = [getLinearVelocity(world, scaled)[1], getLinearVelocity(world, lifted)[1]];\nassert.deepEqual(v, [-2.5, -2.5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[-2.5,-2.5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A kinematic body accepts the factor but does not fall. Its velocity stays 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst lift = addBody(world, { type: 'kinematic-velocity' });\nsetGravityScale(world, lift, 5);\nstep(world, 1);\nconst v = getLinearVelocity(world, lift);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` removes the gravity of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, -10] });\nconst b = createWorld({ dims: 2, gravity: [0, -10] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetGravityScale(b, fromA, 0);\nstep(a, 1);\nstep(b, 1);\nconst v = [getLinearVelocity(a, fromA)[1], getLinearVelocity(b, other)[1]].map((x) => x + 0);\nassert.deepEqual(v, [-10, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[-10,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setGravity`](setGravity.md) for the world, [`addBody`](addBody.md) for the first value, and [`applyBuoyancy`](applyBuoyancy.md).",
+  "seeAlso": [
+    "setGravity",
+    "addBody",
+    "applyBuoyancy"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "usage": "readRos2State(data)",
+  "definition": "`readRos2State(data)` decodes an encapsulated XCDR1 `lifecycle_msgs/srv/GetState` response (`lifecycle_msgs/msg/State`) into `{ id, label }`, supporting both little-endian and big-endian CDR headers and optional DDS 4-byte alignment padding.",
+  "details": [
+    "Validates the 4-byte XCDR1 header via `cdr(data)` and checks `data.length >= 13` (`TypeError('short lifecycle state')`).",
+    "Reads `id = data[4]` and string length `n = getUint32(8, data[1] === 1)` (including NUL terminator). Always requires `data[2] === 0` and `data[3] <= 3`. Allows exact length `12 + n`, or padded length `12 + n + data[3]` when `data.length % 4 === 0`; throws `TypeError('invalid lifecycle response length')` otherwise.",
+    "Requires `n > 0` (`n === 0` already fails the length check), trailing NUL byte `data[11 + n] === 0`, no interior NUL bytes in `data.subarray(12, 11 + n)`, and valid UTF-8 (`TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`); throws `TypeError('invalid lifecycle label')` (or UTF-8 `TypeError`) otherwise.",
+    "Respects `data.byteOffset` and `data.byteLength` on subarray views."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2State, ros2StateResponse } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `lifecycle_msgs/srv/GetState` response created with `ros2StateResponse`.",
+      "input": "const bytes = ros2StateResponse(3, 'active');\nconst state = readRos2State(bytes);\nassert.equal(state.id, 3);\nassert.equal(state.label, 'active');\nconsole.log(state);",
+      "executed": true,
+      "output": "{\"id\":3,\"label\":\"active\"}"
+    },
+    {
+      "section": "Scope",
+      "description": "Decodes responses carrying declared DDS 4-byte alignment padding in encapsulation byte `data[3]`.",
+      "input": "const raw = ros2StateResponse(2, 'inactive');\nconst pad = (4 - (raw.length % 4)) % 4;\nconst padded = new Uint8Array(raw.length + pad);\npadded.set(raw);\npadded[3] = pad;\nconst state = readRos2State(padded);\nassert.equal(padded.length % 4, 0);\nassert.deepEqual(state, { id: 2, label: 'inactive' });\nconsole.log(pad, state);",
+      "executed": true,
+      "output": "3 {\"id\":2,\"label\":\"inactive\"}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Because `lifecycle_msgs/msg/State` and `lifecycle_msgs/msg/Transition` share identical fields (`uint8 id`, `string label`), `readRos2State` decodes `ros2ChangeState` payloads identically.",
+      "input": "import { ros2ChangeState } from '@danielsimonjr/physjs';\nconst state = readRos2State(ros2ChangeState(1, 'unconfigured'));\nassert.equal(state.id, 1);\nassert.equal(state.label, 'unconfigured');\nconsole.log(state.id, state.label);",
+      "executed": true,
+      "output": "1 unconfigured"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Short buffers and missing NUL terminators throw a `TypeError`.",
+      "input": "let shortErr = false;\nlet badNul = false;\ntry {\n  readRos2State(new Uint8Array([0, 1, 0, 0, 1]));\n} catch (err) {\n  shortErr = err instanceof TypeError;\n}\nconst corrupted = new Uint8Array(ros2StateResponse(1, 'ok'));\ncorrupted[corrupted.length - 1] = 65;\ntry {\n  readRos2State(corrupted);\n} catch (err) {\n  badNul = err instanceof TypeError;\n}\nassert.equal(shortErr, true);\nassert.equal(badNul, true);\nconsole.log(shortErr, badNul);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2GetState`](ros2GetState.md), [`ros2ChangeState`](ros2ChangeState.md), and [`readRos2ChangeState`](readRos2ChangeState.md).",
+  "seeAlso": [
+    "ros2GetState",
+    "ros2ChangeState",
+    "readRos2ChangeState"
+  ]
+}

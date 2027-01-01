@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:308`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L308)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:308`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/description.ts#L308)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Resolve states by value reference in the order of ModelStructure.
 import { parseFmi3ModelExchangeDescription } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function parseFmi3ModelExchangeDescription(root: FmiXmlNode): Fmi3ExchangeDescription
@@ -37,6 +39,6 @@ function parseFmi3ModelExchangeDescription(root: FmiXmlNode): Fmi3ExchangeDescri
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/description.ts#L308`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L308)
+- Source [`functions/src/fmi/description.ts#L308`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/description.ts#L308)
 
 <!-- END GENERATED -->

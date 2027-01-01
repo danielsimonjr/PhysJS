@@ -216,7 +216,13 @@ function renderBlocks(toks, resolveLink) {
         case 'p':
           return '<p>' + inline(t.text, resolveLink) + '</p>';
         case 'code':
-          return '<pre><code>' + escapeHtml(t.text) + '</code></pre>';
+          return (
+            '<pre><code' +
+            (t.lang ? ' class="language-' + escapeHtml(t.lang) + '"' : '') +
+            '>' +
+            escapeHtml(t.text) +
+            '</code></pre>'
+          );
         case 'list':
           return (
             '<ul>' +
@@ -564,7 +570,7 @@ function renderSymbol(md, mdRel, outRel, siteName) {
     breadcrumb = parts
       .map((p, i) => {
         const m = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-        if (!m) return '<span>' + escapeHtml(p) + '</span>';
+        if (!m) return escapeHtml(p);
         if (i === 1) {
           const apiHref = posix.relative(posix.dirname(outRel), 'api/index.html');
           return (
@@ -577,7 +583,7 @@ function renderSymbol(md, mdRel, outRel, siteName) {
         }
         return '<a href="' + escapeHtml(resolveLink(m[2])) + '">' + escapeHtml(m[1]) + '</a>';
       })
-      .join(' / ');
+      .join(' &rsaquo; ');
   }
 
   const firstSection = body.findIndex((t) => t.type === 'h' && t.level === 2);
@@ -597,7 +603,7 @@ function renderSymbol(md, mdRel, outRel, siteName) {
       }
       continue;
     }
-    if (t.type === 'p' && /^\*\*(Package|Kind):\*\*/.test(t.text)) {
+    if (t.type === 'p' && /^\*\*(Package|Kind|Surfaces|Optional dispatch):\*\*/.test(t.text)) {
       metaLines.push(t);
       continue;
     }
@@ -627,7 +633,60 @@ function renderSymbol(md, mdRel, outRel, siteName) {
 
   const rendered = sections.map((s) => {
     let html = '';
-    if (s.title === 'Public Members') {
+    let collapsible = false;
+    let open = false;
+
+    if (s.title === 'Import') {
+      const out = [];
+      for (let i = 0; i < s.toks.length; i++) {
+        const t = s.toks[i];
+        if (t.type === 'h' && t.level === 3 && /^other imports$/i.test(t.text)) {
+          const code = s.toks[i + 1];
+          if (code?.type === 'code') {
+            i++;
+            const count = code.text
+              .split(/\r?\n/)
+              .map((l) => l.trim())
+              .filter(Boolean).length;
+            out.push(
+              '<details><summary>Other imports (' +
+                count +
+                ')</summary><pre><code class="language-ts">' +
+                escapeHtml(code.text) +
+                '</code></pre></details>'
+            );
+          }
+          continue;
+        }
+        out.push(renderBlocks([t], resolveLink));
+      }
+      html = out.join('\n');
+    } else if (s.title === 'Details') {
+      const out = [];
+      for (let i = 0; i < s.toks.length; i++) {
+        const t = s.toks[i];
+        if (t.type === 'h' && t.level === 3 && /^typescript signatures$/i.test(t.text)) {
+          const code = s.toks[i + 1];
+          if (code?.type === 'code') {
+            i++;
+            const count = code.text
+              .split(/\r?\n/)
+              .map((l) => l.trim())
+              .filter(Boolean).length;
+            out.push(
+              '<details><summary>TypeScript signatures (' +
+                count +
+                ')</summary><pre><code class="language-ts">' +
+                escapeHtml(code.text) +
+                '</code></pre></details>'
+            );
+          }
+          continue;
+        }
+        out.push(renderBlocks([t], resolveLink));
+      }
+      html = out.join('\n');
+    } else if (s.title === 'Public Members') {
       const items = [];
       let anchor = null;
       for (const t of s.toks) {
@@ -659,9 +718,7 @@ function renderSymbol(md, mdRel, outRel, siteName) {
       for (let i = 0; i < s.toks.length; i++) {
         const t = s.toks[i];
         if (t.type === 'h' && t.level === 3) {
-          out.push(
-            '<h3 id="example-' + slug(t.text) + '">' + inline(t.text, resolveLink) + '</h3>'
-          );
+          out.push('<h3 id="' + slug(t.text) + '">' + inline(t.text, resolveLink) + '</h3>');
           continue;
         }
         const inM = t.type === 'p' && t.text.match(/^\*\*In\[(\d+)\]:=\*\*$/);
@@ -693,42 +750,65 @@ function renderSymbol(md, mdRel, outRel, siteName) {
       }
       html = out.join('\n');
     } else if (s.title === 'See Also') {
-      const list = s.toks.find((t) => t.type === 'p');
-      const links = list ? list.text.split(' · ') : [];
-      html =
-        '<ul class="related">' +
-        links.map((l) => '<li>' + inline(l, resolveLink) + '</li>').join('\n') +
-        '</ul>';
+      const out = [];
+      for (const t of s.toks) {
+        if (
+          t.type === 'p' &&
+          (t.text.includes(' · ') || /^\[`[^`]+`\]\([^)]+\)$/.test(t.text.trim()))
+        ) {
+          const links = t.text.split(' · ');
+          out.push(
+            '<ul class="related">' +
+              links.map((l) => '<li>' + inline(l, resolveLink) + '</li>').join('\n') +
+              '</ul>'
+          );
+        } else {
+          out.push(renderBlocks([t], resolveLink));
+        }
+      }
+      html = out.join('\n');
     } else if (s.title === 'Reference') {
-      html = renderBlocks(s.toks, resolveLink).replace('<ul>', '<ul class="metadata">');
+      const metaHtml = metaLines
+        .map((t) => '<p>' + inline(t.text, resolveLink) + '</p>')
+        .join('\n');
+      const linksHtml = renderBlocks(s.toks, resolveLink);
+      html =
+        '<div class="metadata">' +
+        metaHtml +
+        (metaHtml && linksHtml ? '\n' : '') +
+        linksHtml +
+        '</div>';
+      collapsible = true;
+      open = false;
+    } else if (s.title === 'TypeScript Signatures') {
+      html = renderBlocks(s.toks, resolveLink);
+      collapsible = true;
+      open = false;
     } else {
       html = renderBlocks(s.toks, resolveLink);
     }
-    return {
-      id: s.id,
-      title: s.title,
-      html,
-      collapsible: s.title === 'TypeScript Signatures',
-      open: true,
-    };
+    return { id: s.id, title: s.title, html, collapsible, open };
   });
 
-  if (metaLines.length) {
+  if (!sections.some((s) => s.title === 'Reference') && metaLines.length) {
     rendered.push({
-      id: 'page-info',
-      title: 'Page Info',
-      html: metaLines
-        .map((t) => '<p class="metadata">' + inline(t.text, resolveLink) + '</p>')
-        .join('\n'),
+      id: 'reference',
+      title: 'Reference',
+      html:
+        '<div class="metadata">' +
+        metaLines.map((t) => '<p>' + inline(t.text, resolveLink) + '</p>').join('\n') +
+        '</div>',
+      collapsible: true,
+      open: false,
     });
   }
 
   return renderSymbolPage({
     name,
-    nameId: name,
+    nameId: slug(name),
     title: name + ' — ' + siteName + ' Reference',
     breadcrumb,
-    description: description || '',
+    description,
     usage,
     sections: rendered,
   });

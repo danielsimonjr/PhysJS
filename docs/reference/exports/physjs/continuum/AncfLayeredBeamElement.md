@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam-material.ts#L65)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam-material.ts#L65)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Plies stack along reference Z. Height is the sum of their thicknesses.
 import type { AncfLayeredBeamElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfLayeredBeamElement
@@ -44,10 +46,10 @@ interface AncfLayeredBeamElement
 - `readonly orthotropic?: never` — *Unverified: no doc comment*
 <a id="member-length"></a>
 - `readonly length?: number` — Nominal material length, defaulting to the initial chord.
-<a id="member-nodes"></a>
-- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
 <a id="member-width"></a>
 - `readonly width: number` — Nominal full section dimensions along material Y and Z in m.
+<a id="member-nodes"></a>
+- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
 <a id="member-materialframe"></a>
 - `readonly materialFrame?: "chrono-10" | "section"` — Apply shear factors and selective integration in the local reference section frame (default) or fixed reference xyz axes like Chrono 10.
 <a id="member-integration"></a>
@@ -62,6 +64,6 @@ interface AncfLayeredBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam-material.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam-material.ts#L65)
+- Source [`functions/src/continuum/ancf-beam-material.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam-material.ts#L65)
 
 <!-- END GENERATED -->

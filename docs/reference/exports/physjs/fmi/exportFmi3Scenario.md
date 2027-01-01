@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:197`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export.ts#L197)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:239`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/export.ts#L239)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 exportFmi3Scenario(scenario, options)
 ```
 
-Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model. Each instance owns a world and supports serialized rollback between steps.
+Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body) scenario to a reusable FMI 3 co-simulation model. Each instance owns a world and supports serialized rollback between steps.
 
 ## Import
 
@@ -22,7 +22,9 @@ Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model. Eac
 import { exportFmi3Scenario } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOptions): { description: Fmi3Description; modelDescriptionXml: string; instantiate: (advance?: typeof step) => Fmi3Instance; }
@@ -37,6 +39,6 @@ function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOptions): { d
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/export.ts#L197`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export.ts#L197)
+- Source [`functions/src/fmi/export.ts#L239`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/export.ts#L239)
 
 <!-- END GENERATED -->

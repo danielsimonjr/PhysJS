@@ -1,0 +1,58 @@
+{
+  "usage": "sleepBody(world, body)",
+  "definition": "`sleepBody(world, body)` puts a dynamic body to sleep. The step then skips the body until it wakes.",
+  "details": [
+    "The call sets both velocities and the waiting one-step force and torque to zero.",
+    "A `sleep` event is queued.",
+    "A sleeping body still has contacts and is found by queries.",
+    "The body wakes when a setter, a load or an impulse changes it, or when a moving body touches it.",
+    "The call does nothing on a body that is not dynamic, and on a body that is already asleep.",
+    "A persistent load stays. It acts after the body wakes.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, drainEvents, getLinearVelocity, getPosition, isSleeping, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A sleeping body stops. The speed is 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });\nsleepBody(world, body);\nconst result = { asleep: isSleeping(world, body), v: getLinearVelocity(world, body)[0] };\nassert.deepEqual(result, { asleep: true, v: 0 });\nconsole.log(result);",
+      "executed": true,
+      "output": "{\"asleep\":true,\"v\":0}"
+    },
+    {
+      "section": "Scope",
+      "description": "Gravity does not move a sleeping body. The height stays 5 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });\nsleepBody(world, body);\nstep(world, 1);\nconst y = getPosition(world, body)[1];\nassert.equal(y, 5);\nconsole.log(y);",
+      "executed": true,
+      "output": "5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The call queues 1 `sleep` event, and a second call queues no more.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nsleepBody(world, body);\nconst count = drainEvents(world).filter((e) => e.type === 'sleep').length;\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A kinematic body does not sleep. The call has no effect, and the body moves on at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nsleepBody(world, lift);\nconst result = { asleep: isSleeping(world, lift), v: getLinearVelocity(world, lift)[0] };\nassert.deepEqual(result, { asleep: false, v: 1 });\nconsole.log(result);",
+      "executed": true,
+      "output": "{\"asleep\":false,\"v\":1}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` puts the unrelated first body of world `b` to sleep.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsleepBody(b, fromA);\nconst states = [isSleeping(a, fromA), isSleeping(b, other)];\nassert.deepEqual(states, [false, true]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[false,true]"
+    }
+  ],
+  "seeAlsoText": "See [`wakeBody`](wakeBody.md), [`isSleeping`](isSleeping.md), [`setBodySolverOptions`](setBodySolverOptions.md) for the sleep limits, and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.",
+  "seeAlso": [
+    "wakeBody",
+    "isSleeping",
+    "setBodySolverOptions",
+    "setBodyEnabled"
+  ]
+}

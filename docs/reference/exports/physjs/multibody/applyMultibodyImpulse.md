@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L307)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L307)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Apply a world-space impulse at a point and an optional angular impulse.
 import { applyMultibodyImpulse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyMultibodyImpulse(m: Multibody, id: string, impulse: NumericInput, point?: NumericInput, angularImpulse?: NumericInput): void
@@ -37,6 +39,6 @@ function applyMultibodyImpulse(m: Multibody, id: string, impulse: NumericInput, 
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/dynamics.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L307)
+- Source [`functions/src/multibody/dynamics.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L307)
 
 <!-- END GENERATED -->

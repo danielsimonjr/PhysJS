@@ -84,6 +84,12 @@ export function resetQueryBvh(world: World): void {
   bvhByWorld.delete(world);
 }
 
+/** Current height of the world's live query BVH, or 0 if uninitialized or empty. */
+export function queryBvhHeight(world: World): number {
+  const state = bvhByWorld.get(world);
+  return state ? state.tree.stats().height : 0;
+}
+
 /** True when every component of `box` is finite (DynamicTree rejects non-finite extents). */
 export function isFiniteAabb(box: Aabb): boolean {
   return (

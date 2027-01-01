@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/dynamic-tree.ts#L30)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L30)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Spatial index for changing bounding boxes.
 import type { DynamicTree } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DynamicTree<T extends number = number>
@@ -42,6 +44,12 @@ interface DynamicTree<T extends number = number>
 - `cast(box: Aabb, translation: readonly number[], mask?: number): TreeHit<T>[]` — All intersected boxes in fraction order. The translation is the full displacement.
 <a id="member-raycast"></a>
 - `raycast(origin: readonly number[], translation: readonly number[], mask?: number): TreeHit<T>[]` — *Unverified: no doc comment*
+<a id="member-visitray"></a>
+- `visitRay(origin: readonly number[], direction: readonly number[], maxDistance: number, visitor: (id: T, entryDistance: number) => number, mask?: number): void` — Nearer-child-first ray traversal supporting finite or infinite maxDistance. `visitor(id, entryDistance)` returns the updated upper-bound distance (`<= 0` stops).
+<a id="member-queryray"></a>
+- `queryRay(origin: readonly number[], direction: readonly number[], maxDistance: number, mask?: number): T[]` — Intersected leaf IDs in ascending order along a finite or infinite ray.
+<a id="member-visitnearest"></a>
+- `visitNearest(point: readonly number[], visitor: (id: T, boxDistance: number) => number, mask?: number, tolerance?: number): void` — Nearer-child-first branch-and-bound nearest-point traversal. `visitor(id, boxDistance)` returns the updated upper-bound distance.
 <a id="member-rebuild"></a>
 - `rebuild(): void` — Rebuild the hierarchy from exact bounds and reset excess padding.
 <a id="member-stats"></a>
@@ -49,13 +57,13 @@ interface DynamicTree<T extends number = number>
 
 ## See Also
 
-[`aabbOverlap`](aabbOverlap.md) · [`createDynamicTree`](createDynamicTree.md) · [`TreeHit`](TreeHit.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md)
+[`aabbOverlap`](aabbOverlap.md) · [`createDynamicTree`](createDynamicTree.md) · [`TreeHit`](TreeHit.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/dynamic-tree.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/dynamic-tree.ts#L30)
+- Source [`functions/src/collision/dynamic-tree.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L30)
 
 <!-- END GENERATED -->

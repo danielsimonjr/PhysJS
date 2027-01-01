@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:644`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L644)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:644`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L644)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance all mounted shells and the rigid world by one coupled interval. Tread lo
 import { stepShellTires } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepShellTires(world: World, dt: number, batch: readonly ShellSpindle[], options?: ShellSpindleOptions): { iterations: number; residual: number; reports: { driveTorque: number; driveWork: number; error: number; force: number[]; torque: number[]; contacts: ShellTireContact[]; kinetic: number; iterations: number; residual: number; }[]; }
@@ -37,6 +39,6 @@ function stepShellTires(world: World, dt: number, batch: readonly ShellSpindle[]
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L644`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L644)
+- Source [`functions/src/shell-tire.ts#L644`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L644)
 
 <!-- END GENERATED -->

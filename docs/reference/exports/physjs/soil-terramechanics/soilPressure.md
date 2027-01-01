@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L339)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:394`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil.ts#L394)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pressure in Pa for one homogeneous material at total depth below the initial sur
 import { soilPressure } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function soilPressure(soil: Soil, depth: number, width: number, rut?: number, verticalVelocity?: number, materialIndex?: number): number
@@ -37,6 +39,6 @@ function soilPressure(soil: Soil, depth: number, width: number, rut?: number, ve
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L339)
+- Source [`functions/src/soil.ts#L394`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil.ts#L394)
 
 <!-- END GENERATED -->

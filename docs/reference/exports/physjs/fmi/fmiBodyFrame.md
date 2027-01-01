@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L61)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/frames.ts#L61)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sample a moving marker, accounting for mass offsets and prescribed platform velo
 import { fmiBodyFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function fmiBodyFrame(world: World, body: BodyHandle, marker?: FmiMarker): FmiMovingFrame
@@ -37,6 +39,6 @@ function fmiBodyFrame(world: World, body: BodyHandle, marker?: FmiMarker): FmiMo
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/frames.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L61)
+- Source [`functions/src/fmi/frames.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/frames.ts#L61)
 
 <!-- END GENERATED -->

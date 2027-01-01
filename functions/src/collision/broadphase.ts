@@ -128,6 +128,45 @@ export function contactAabb(world: World, c: ColliderRecord, margin = 0, predict
   return colliderAabb(world, c, Math.max(range, margin) + contactPadding(c));
 }
 
+/**
+ * Union world bounding box of all enabled colliders attached to `body`, grown by `margin`.
+ * Returns `undefined` when the body has no enabled colliders. Side-effect free; inspects
+ * disabled bodies while skipping disabled colliders.
+ */
+export function getBodyAabb(world: World, body: BodyHandle, margin = 0): Aabb | undefined {
+  requireSlot(world.bodies, body);
+  if (!Number.isFinite(margin) || margin < 0)
+    throw new RangeError('margin must be a finite non-negative number');
+  let min0 = Infinity,
+    min1 = Infinity,
+    min2 = Infinity;
+  let max0 = -Infinity,
+    max1 = -Infinity,
+    max2 = -Infinity;
+  let found = false;
+  for (const c of world.colliders.byHandle.values()) {
+    if (c.body !== body || c.enabled === false) continue;
+    const box = colliderAabb(world, c, margin);
+    if (!found) {
+      min0 = box.min[0];
+      min1 = box.min[1];
+      min2 = box.min[2];
+      max0 = box.max[0];
+      max1 = box.max[1];
+      max2 = box.max[2];
+      found = true;
+    } else {
+      min0 = Math.min(min0, box.min[0]);
+      min1 = Math.min(min1, box.min[1]);
+      min2 = Math.min(min2, box.min[2]);
+      max0 = Math.max(max0, box.max[0]);
+      max1 = Math.max(max1, box.max[1]);
+      max2 = Math.max(max2, box.max[2]);
+    }
+  }
+  return found ? { min: [min0, min1, min2], max: [max0, max1, max2] } : undefined;
+}
+
 /** The axis along which the box centres spread most. */
 function sweepAxis(boxes: readonly Aabb[]): number {
   const spread = [0, 1, 2].map((k) => {
@@ -266,6 +305,12 @@ const caches = new WeakMap<
 /** Discard the derived broadphase. Rebuild from the live colliders on its next use. */
 export function resetBroadphaseTree(world: World): void {
   caches.delete(world);
+}
+
+/** Current height of the world's derived dynamic broadphase tree, or 0 if uninitialized or empty. */
+export function broadphaseTreeHeight(world: World): number {
+  const cache = caches.get(world);
+  return cache ? cache.tree.stats().height : 0;
 }
 
 /** Collect potential contact pairs from the broad-phase tree. */

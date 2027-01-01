@@ -11,7 +11,8 @@ import {
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { colliderAabb } from './collision/broadphase';
+import { broadphaseTreeHeight, colliderAabb } from './collision/broadphase';
+import { queryBvhHeight } from './collision/query-bvh';
 import { coneProfile } from './collision/rounded-cone';
 import { roundedMesh } from './collision/rounded-hull';
 import { add, scale, cross, neg, unit } from './collision/vector';
@@ -19,7 +20,7 @@ import { halfSpaceNormal } from './collision/half-space';
 import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
 import { copyShape } from './world/colliders';
-import { packHandle, activeCollider } from './world/handles';
+import { packHandle, activeCollider, disabledSlot, slotOf } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
 import { renderLines, type DebugRenderBuffers, type DebugRenderOptions } from './debug-render';
@@ -133,41 +134,123 @@ export function replay(
   }
 }
 
+/** Read-only storage, topology and previous-step counters returned by `worldCounters`. */
+export interface WorldCounters {
+  readonly time: number;
+  readonly steps: number;
+  readonly bodies: number;
+  readonly bodyCapacity: number;
+  readonly static: number;
+  readonly kinematic: number;
+  readonly dynamic: number;
+  readonly awake: number;
+  readonly sleeping: number;
+  readonly disabled: number;
+  readonly islands: number;
+  readonly colliders: number;
+  readonly enabled: number;
+  readonly sensors: number;
+  readonly chains: number;
+  readonly heightfields: number;
+  readonly voxelGrids: number;
+  readonly joints: number;
+  readonly touchingPairs: number;
+  readonly sensorPairs: number;
+  readonly cachedPoints: number;
+  readonly queuedEvents: number;
+  readonly broadphaseTreeHeight: number;
+  readonly queryTreeHeight: number;
+}
+
 /** Current storage and previous step counters. Does not run collision detection. */
-export function worldCounters(world: World) {
+export function worldCounters(world: World): WorldCounters {
   const store = world.bodies;
-  let dynamic = 0,
+  let staticCount = 0,
+    kinematic = 0,
+    dynamic = 0,
+    awake = 0,
     sleeping = 0,
+    disabled = 0,
     enabled = 0,
     sensors = 0,
     overlaps = 0,
     points = 0;
+  const parent = new Map<number, number>();
   for (let i = 0; i < store.size; i++) {
     if (!store.alive[i]) continue;
-    if (BODY_TYPES[store.typeIndex[i]!]!.dynamic) dynamic++;
+    const type = BODY_TYPES[store.typeIndex[i]!]!;
+    const isDisabled = disabledSlot(store, i);
+    if (isDisabled) disabled++;
+    if (type.dynamic) {
+      dynamic++;
+      if (!isDisabled) {
+        parent.set(i, i);
+        if (!store.fields.asleep[i]) awake++;
+      }
+    } else if (type.name === 'static') {
+      staticCount++;
+    } else {
+      kinematic++;
+    }
     if (store.fields.asleep[i]) sleeping++;
   }
+  const root = (slot: number): number => {
+    while (parent.get(slot) !== slot) {
+      const next = parent.get(parent.get(slot)!)!;
+      parent.set(slot, next);
+      slot = next;
+    }
+    return slot;
+  };
+  const connect = (bodyA: BodyHandle, bodyB: BodyHandle) => {
+    const a = slotOf(store, bodyA);
+    const b = slotOf(store, bodyB);
+    if (a < 0 || b < 0 || !parent.has(a) || !parent.has(b)) return;
+    const ra = root(a);
+    const rb = root(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
   for (const c of world.colliders.byHandle.values()) {
     if (activeCollider(world, c)) enabled++;
     if (c.sensor) sensors++;
   }
-  for (const key of world.solver.touching.keys()) if (key.startsWith('sensor:')) overlaps++;
+  for (const [key, pair] of world.solver.touching) {
+    if (key.startsWith('sensor:')) overlaps++;
+    else connect(pair.bodyA, pair.bodyB);
+  }
+  for (const j of world.joints.byHandle.values()) {
+    if (j.enabled !== false && j.type !== 'filter') connect(j.bodyA, j.bodyB);
+  }
+  let islands = 0;
+  for (const [slot, p] of parent) {
+    if (slot === p) islands++;
+  }
   for (const rows of world.solver.cache.values()) points += rows.length;
   return {
     time: world.time,
     steps: world.steps,
     bodies: store.live,
     bodyCapacity: store.capacity,
+    static: staticCount,
+    kinematic,
     dynamic,
+    awake,
     sleeping,
+    disabled,
+    islands,
     colliders: world.colliders.byHandle.size,
     enabled,
     sensors,
+    chains: world.colliders.chains?.byHandle.size ?? 0,
+    heightfields: world.colliders.heightfields?.byHandle.size ?? 0,
+    voxelGrids: world.colliders.voxels?.byHandle.size ?? 0,
     joints: world.joints.byHandle.size,
     touchingPairs: world.solver.touching.size - overlaps,
     sensorPairs: overlaps,
     cachedPoints: points,
     queuedEvents: world.events.length,
+    broadphaseTreeHeight: broadphaseTreeHeight(world),
+    queryTreeHeight: queryBvhHeight(world),
   };
 }
 

@@ -1,0 +1,48 @@
+{
+  "usage": "replay(world, recording, visit, from?, to?)",
+  "definition": "`replay(world, recording, visit, from?, to?)` restores each retained frame from `from` through `to` inclusive (forward or backward), invoking `visit(world, frame)` after each restoration and leaving `world` at frame `to`.",
+  "details": [
+    "`from` defaults to the oldest retained frame index (`recording.frames[0].index`) and `to` defaults to the newest retained frame index (`recording.frames.at(-1).index`).",
+    "Both endpoints are validated up front via `at(recording, from)` and `at(recording, to)`, so an out-of-range or non-integer `from` or `to` throws `RangeError: frame outside retained history` before restoring any frame or invoking `visit`.",
+    "Direction is chosen automatically: `from < to` steps forward by `+1`; `from > to` steps backward by `-1`; `from === to` visits that single frame once.",
+    "Each iteration restores `world` in place via `seekFrame(world, recording, i)` before calling `visit(world, frame)`. On return, `world` remains at frame `to`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createRecording, createWorld, getPosition, recordStep, replay } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Replay all retained frames forward and collect each frame's index and falling body height.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 10] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.1);\nrecordStep(world, rec, 0.1);\nconst seen = [];\nreplay(world, rec, (w, frame) => {\n  seen.push({ index: frame.index, y: Number(getPosition(w, body)[1].toFixed(2)) });\n});\nassert.equal(seen.length, 3);\nassert.deepEqual(seen.map((s) => s.index), [0, 1, 2]);\nassert.equal(seen[0].y, 10);\nassert.ok(seen[2].y < seen[1].y && seen[1].y < seen[0].y);\nassert.equal(world.steps, 2);\nconsole.log(seen.map((s) => s.index), world.steps);",
+      "executed": true,
+      "output": "[0,1,2] 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass `from > to` to scrub backward through a sub-range and leave `world` restored at `to`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nconst indices = [];\nreplay(world, rec, (_w, f) => indices.push(f.index), 3, 1);\nassert.deepEqual(indices, [3, 2, 1]);\nassert.equal(world.steps, 1);\nconsole.log(indices, world.steps);",
+      "executed": true,
+      "output": "[3,2,1] 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting `from === to` visits exactly one frame and restores `world` to that frame.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nconst visited = [];\nreplay(world, rec, (_w, f) => visited.push(f.index), 1, 1);\nassert.deepEqual(visited, [1]);\nassert.equal(world.steps, 1);\nconsole.log(visited, world.steps);",
+      "executed": true,
+      "output": "[1] 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An out-of-range `from` or `to` throws `RangeError` before invoking `visit` or modifying `world`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nlet calls = 0;\nlet err = '';\ntry {\n  replay(world, rec, () => { calls++; }, 0, 5);\n} catch (e) {\n  err = e.name + ': ' + e.message;\n}\nassert.equal(calls, 0);\nassert.equal(world.steps, 1);\nassert.equal(err, 'RangeError: frame outside retained history');\nconsole.log(calls, world.steps, err);",
+      "executed": true,
+      "output": "0 1 RangeError: frame outside retained history"
+    }
+  ],
+  "seeAlsoText": "See [`seekFrame`](seekFrame.md) and [`seekTime`](seekTime.md) for single-frame seeks, [`createRecording`](createRecording.md), and [`RecordedFrame`](RecordedFrame.md).",
+  "seeAlso": [
+    "seekFrame",
+    "seekTime",
+    "createRecording",
+    "RecordedFrame"
+  ]
+}

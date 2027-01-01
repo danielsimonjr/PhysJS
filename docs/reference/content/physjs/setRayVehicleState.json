@@ -1,0 +1,48 @@
+{
+  "usage": "setRayVehicleState(car, state)",
+  "definition": "`setRayVehicleState(car, state)` replaces the settings and the rolling history of a ray vehicle with a record from `getRayVehicleState`. The chassis stays the same.",
+  "details": [
+    "The wheels, the axes, the speed and the controller convention are replaced. The number of wheels can change.",
+    "The record is checked and copied first. If a value is not valid, the call throws and the vehicle does not change.",
+    "A record without `controllerConvention` removes the convention of the vehicle, so the default is used.",
+    "The function does not change the world. Restore the world with `restore` for a full replay.",
+    "The state of one vehicle can be given to another vehicle to copy its layout."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createRayVehicle, createWorld, getRayVehicleState, restore, setLinearVelocity, setRayVehicleState, setRayVehicleWheel, snapshot, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Restore a saved vehicle. The brake returns to 0 N s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst saved = getRayVehicleState(car);\nsetRayVehicleWheel(car, 0, { brake: 5 });\nsetRayVehicleState(car, saved);\nconst { brake } = car.wheels[0].options;\nassert.equal(brake, 0);\nconsole.log(brake);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Scope",
+      "description": "Copy the layout of one vehicle to a vehicle without wheels. The second vehicle keeps its own chassis.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst second = createRayVehicle(world, body);\nsetRayVehicleState(second, getRayVehicleState(car));\nassert.equal(second.wheels.length, 1);\nassert.equal(second.chassis, body);\nconsole.log(second.wheels.length, second.chassis === body);",
+      "executed": true,
+      "output": "1 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With the world snapshot, a replay gives the same rolling angle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetLinearVelocity(world, chassis, [3, 0, 0]);\nconst savedWorld = snapshot(world);\nconst savedCar = getRayVehicleState(car);\nconst first = updateRayVehicle(world, car, 1 / 60)[0].rotation;\nrestore(world, savedWorld);\nsetRayVehicleState(car, savedCar);\nconst second = updateRayVehicle(world, car, 1 / 60)[0].rotation;\nassert.equal(second, first);\nassert.ok(Math.abs(first - 3 / 60 / 0.3) < 1e-9);\nconsole.log(first.toFixed(6), second.toFixed(6));",
+      "executed": true,
+      "output": "0.166667 0.166667"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A record that is not valid does not change the vehicle. It still has 1 wheel.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nlet threw = false;\ntry {\n  setRayVehicleState(car, { ...getRayVehicleState(car), upAxis: 0, wheels: [] });\n} catch (error) {\n  threw = error instanceof RangeError;\n}\nconst count = car.wheels.length;\nassert.equal(threw, true);\nassert.equal(count, 1);\nconsole.log(threw, count);",
+      "executed": true,
+      "output": "true 1"
+    }
+  ],
+  "seeAlsoText": "See [`getRayVehicleState`](getRayVehicleState.md) to save the record, [`restore`](restore.md) for the world, and [`setRayVehicleWheel`](setRayVehicleWheel.md) for one wheel.",
+  "seeAlso": [
+    "getRayVehicleState",
+    "restore",
+    "setRayVehicleWheel"
+  ]
+}

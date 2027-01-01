@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:325`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L325)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:325`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L325)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Kinetic, gravitational and optional planetary tooth energies in joules. Gravity 
 import { multibodyEnergy } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function multibodyEnergy(m: Multibody): { total: number; elastic: number; kinetic: number; potential: number; }
@@ -37,6 +39,6 @@ function multibodyEnergy(m: Multibody): { total: number; elastic: number; kineti
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/dynamics.ts#L325`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L325)
+- Source [`functions/src/multibody/dynamics.ts#L325`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L325)
 
 <!-- END GENERATED -->

@@ -1,6 +1,12 @@
 /** Staggered pressure and flow control volumes for a straight delivery hose. */
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from './continuum/common';
+import {
+  checkCavitation,
+  type HydraulicCavitationOptions,
+  type ResolvedCavitation,
+} from './hydraulic-fluid';
+import { mixtureLaw } from './hydraulic-mixture';
 import { readValue } from './world/validate';
 
 /** Uniform line. Effective bulk modulus includes the wall compliance. */
@@ -12,12 +18,18 @@ export interface HydraulicHoseOptions {
   readonly sections: number;
   /** Density in kg/m³. Default 850. */
   readonly density?: number;
-  /** Dynamic viscosity in Pa s for laminar losses. Default 0. */
+  /** Dynamic viscosity in Pa s for laminar/turbulent losses. Default 0. */
   readonly viscosity?: number;
   /** Effective hose bulk modulus in Pa. Default 1.5e9. */
   readonly bulk?: number;
   /** Extra volume at the metering inlet, m³, at hose bulk modulus. Default 0. */
   readonly inletVolume?: number;
+  /** Enable laminar-to-turbulent Darcy-Weisbach friction (Haaland formula). Default false. */
+  readonly turbulent?: boolean;
+  /** Internal pipe wall roughness in m for turbulent friction. Default 0 (smooth). */
+  readonly roughness?: number;
+  /** Optional cavitation and entrained-air bulk-modulus model. Default: that of the rail. */
+  readonly cavitation?: HydraulicCavitationOptions;
 }
 
 /** Restart buffers ordered from metering inlet to the delivery rail. */
@@ -56,14 +68,31 @@ export function hydraulicHoseProperties(o: HydraulicHoseOptions) {
     'bulk',
     'sections',
     'inletVolume',
+    'turbulent',
+    'roughness',
+    'cavitation',
   ]);
-  const { sections, density = 850, viscosity = 0, bulk = 1.5e9, inletVolume = 0 } = o;
+  const {
+    sections,
+    density = 850,
+    viscosity = 0,
+    bulk = 1.5e9,
+    inletVolume = 0,
+    turbulent = false,
+    roughness = 0,
+  } = o;
   if (!Number.isSafeInteger(sections) || sections < 1 || sections > 65536)
     throw new RangeError('expected 1 to 65536 hose sections');
+  if (typeof turbulent !== 'boolean') throw new TypeError('hose turbulent must be boolean');
+  const diameter = scalar('hose diameter', o.diameter);
   const dx = scalar('hose length', o.length) / sections;
-  const area = Math.PI * (scalar('hose diameter', o.diameter) / 2) ** 2;
+  const area = Math.PI * (diameter / 2) ** 2;
   scalar('hose viscosity', viscosity, 'nonNegative');
   scalar('hose inlet volume', inletVolume, 'nonNegative');
+  scalar('hose roughness', roughness, 'nonNegative');
+  if (roughness >= 0.5 * diameter)
+    throw new RangeError('hose roughness must be smaller than pipe radius');
+  if (o.cavitation !== undefined) checkCavitation(o.cavitation, bulk);
   const waveSpeed = Math.sqrt(scalar('hose bulk modulus', bulk) / scalar('hose density', density));
   const compliance = (area * dx) / bulk;
   const properties = {
@@ -83,27 +112,53 @@ export function hydraulicHoseProperties(o: HydraulicHoseOptions) {
 export function prepareHose(
   options: HydraulicHoseOptions | undefined,
   state: HydraulicHoseState | undefined,
-  pressure: number
+  pressure: number,
+  viscosityOverride?: number,
+  fallbackCavitation?: ResolvedCavitation,
+  tank?: number
 ) {
   if (options === undefined) {
     if (state !== undefined) throw new RangeError('hose state without hose options');
     return;
   }
-  const properties = hydraulicHoseProperties(options);
+  const effectiveOptions =
+    viscosityOverride !== undefined ? { ...options, viscosity: viscosityOverride } : options;
+  const properties = hydraulicHoseProperties(effectiveOptions);
   const n = options.sections;
   if (state !== undefined) fields('hydraulic hose state', state, ['pressures', 'flows']);
   const read = (name: keyof HydraulicHoseState, initial: number) =>
     state === undefined
       ? new Array<number>(n).fill(initial)
       : readValue('hose ' + name, state[name], { components: n, rule: 'finite' });
-  return { ...properties, p: read('pressures', pressure), q: read('flows', 0) };
+  const bulk = options.bulk ?? 1.5e9;
+  const cavitation = options.cavitation ?? fallbackCavitation;
+  const mixture = cavitation && mixtureLaw(checkCavitation(cavitation, bulk, tank), bulk);
+  const dx = options.length / n;
+  const diameter = options.diameter;
+  const area = Math.PI * (diameter / 2) ** 2;
+  return {
+    ...properties,
+    dx,
+    diameter,
+    area,
+    density: options.density ?? 850,
+    viscosity: viscosityOverride ?? options.viscosity ?? 0,
+    inletVolume: options.inletVolume ?? 0,
+    turbulent: options.turbulent ?? false,
+    roughness: options.roughness ?? 0,
+    mixture,
+    p: read('pressures', pressure),
+    q: read('flows', 0),
+  };
 }
+
+export type PreparedHose = NonNullable<ReturnType<typeof prepareHose>>;
 
 /** Condense the hose into two pressure rows. Interior elimination and
  * recovery are linear in the number of sections regardless of how many
  * other actuator, link, valve and shaft unknowns exist. */
 export function reduceHose(
-  line: NonNullable<ReturnType<typeof prepareHose>>,
+  line: PreparedHose,
   railPressure: number,
   railCompliance: number,
   tank: number,

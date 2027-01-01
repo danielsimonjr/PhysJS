@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:273`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L273)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:321`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L321)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Control inputs for the vehicle.
 import type { VehicleInput } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VehicleInput
@@ -36,6 +38,8 @@ interface VehicleInput
 - `readonly brake: number` — *Unverified: no doc comment*
 <a id="member-steering"></a>
 - `readonly steering: number` — Signed steering in [-1,1]. Positive steers toward +X.
+<a id="member-steeringmode"></a>
+- `readonly steeringMode?: VehicleSteeringMode` — Optional runtime steering mode override ('ackermann', 'counter' or 'crab').
 <a id="member-nextsteering"></a>
 - `readonly nextSteering?: number` — Optional end-of-step Ackermann steering for spin transport only, in [-1,1].
 <a id="member-gear"></a>
@@ -51,13 +55,13 @@ interface VehicleInput
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`Vehicle`](Vehicle.md)
+[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L273`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L273)
+- Source [`functions/src/vehicle.ts#L321`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L321)
 
 <!-- END GENERATED -->

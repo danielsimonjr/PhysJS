@@ -1,0 +1,47 @@
+{
+  "usage": "validateRos2Topic(topic)",
+  "definition": "`validateRos2Topic(topic)` validates that `topic` is a fully qualified ROS 2 topic name matching `/^\\/(?:[A-Za-z_]\\w*\\/)*[A-Za-z_]\\w*$/`, returning `undefined` when valid and throwing a `RangeError` otherwise.",
+  "details": [
+    "Requires `topic` to be a `string` starting with a leading `'/'` followed by one or more `'/'`-separated segments, where each segment begins with an ASCII letter or underscore (`[A-Za-z_]`) and continues with word characters (`[A-Za-z0-9_]`).",
+    "Rejects relative names without a leading `'/'`, trailing slashes, empty segments (`//`), spaces, hyphens, segments starting with digits, and non-string values by throwing `RangeError('expected fully qualified ROS topic')`.",
+    "Called internally by `streamRos2Mcap`, `encodeRos2Mcap`, and `createRos2Bridge` to reject malformed topic names before writing MCAP channels or WebSocket advertisements."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { validateRos2Topic } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Validate well-formed single-segment and namespaced ROS 2 topic strings.",
+      "input": "const r1 = validateRos2Topic('/clock');\nconst r2 = validateRos2Topic('/robot_1/imu/data_raw');\nassert.equal(r1, undefined);\nassert.equal(r2, undefined);\nconsole.log(r1 === undefined, r2 === undefined);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Leading underscores and digits after the first character in any segment are accepted.",
+      "input": "const topics = ['/_internal', '/ns2/sensor_0/scan', '/tf'];\nfor (const t of topics) {\n  assert.equal(validateRos2Topic(t), undefined);\n}\nassert.equal(topics.length, 3);\nconsole.log(topics.length);",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`streamRos2Mcap` enforces `validateRos2Topic` on every record, so a topic that passes `validateRos2Topic` is accepted by MCAP encoding.",
+      "input": "import { encodeRos2Mcap, ros2Clock } from '@danielsimonjr/physjs';\nconst topic = '/sim/clock';\nassert.equal(validateRos2Topic(topic), undefined);\nconst bytes = encodeRos2Mcap([{ topic, message: ros2Clock(1) }]);\nassert.ok(bytes.byteLength > 16);\nconsole.log(bytes.byteLength > 16);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Relative names, trailing slashes, hyphens, and digit-leading segments all throw a `RangeError`.",
+      "input": "const invalid = ['clock', '/clock/', '/a//b', '/robot-1/cmd', '/1bot/odom', ''];\nlet rejected = 0;\nfor (const bad of invalid) {\n  try {\n    validateRos2Topic(bad);\n  } catch (err) {\n    if (err instanceof RangeError) rejected++;\n  }\n}\nassert.equal(rejected, invalid.length);\nconsole.log(rejected);",
+      "executed": true,
+      "output": "6"
+    }
+  ],
+  "seeAlsoText": "See [`streamRos2Mcap`](streamRos2Mcap.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), [`createRos2Bridge`](createRos2Bridge.md), and [`ros2Definition`](ros2Definition.md).",
+  "seeAlso": [
+    "streamRos2Mcap",
+    "encodeRos2Mcap",
+    "createRos2Bridge",
+    "ros2Definition"
+  ]
+}

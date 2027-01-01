@@ -248,6 +248,14 @@ Register `SCMTerrain::SoilParametersCallback` and set its eight outputs accordin
 
 The 625 contact nodes form one connected patch, with 325 nodes on the left and 300 on the right. Their center hull gives a width of 0.24 m. Across all ten steps, the maximum absolute difference was 0.703 N in normal load and 0.137 N in horizontal force, rounded up. At X = −0.1 and +0.1 m on the centerline the maximum pressure differences were 3.95 and 1.58 Pa respectively. Permanent sinkage differed by at most 2.03 × 10⁻⁸ m.
 
+## Inter-layer mixing and spoil composition transport
+
+Enable `layerMixing` on `SoilOptions` (`{ shearMixingFactor?, initialDepth?, maxDepth? }`) to track a homogenized active surface zone (`soil.mixDepth`, `soil.composition`) in every column:
+
+- **Vertical entrainment:** When sinkage plus `shearMixingFactor * deltaSlip` deepens a column past `mixDepth[k]`, undisturbed strata across `[mixDepth[k], targetDepth]` are integrated and mixed conservatively into the cell's volume fractions.
+- **Horizontal spoil transport:** During `bulldozing` rim deposition and angle-of-repose erosion sweeps, displaced soil carries its source composition and mixes conservatively into receiving berm and neighbor cells while preserving total per-material volume and mirror symmetry.
+- **Blended response & readback:** `columnResponse` blends Bekker, unloading stiffness and Mohr–Coulomb parameters across the mixed surface zone and continues through deeper undisturbed strata below `mixDepth[k]`. Query per-cell fractions with `soilComposition(soil, x, z)` or `soilSample(soil, x, z)`; `snapshotScenario` and `restoreScenario` preserve both arrays atomically. See [soil-mixing.test.ts](../../functions/tests/soil-mixing.test.ts).
+
 The two engines use different lever arms for traction. Chrono takes the previous grid elevation, while PhysJS uses the current underside. After mapping axes the largest unadjusted moment difference was 144.15 N m for this sequence of abrupt position changes. Translating the reference shear to the current underside gives `−T_y + (d − d_previous) F_x` for the PhysJS Z moment. The maximum difference after this translation was 0.044 N m.
 
 Run `cd functions && bun test tests/soil-materials.test.ts tests/soil-geometry.test.ts` to replay both experiments and check the split bed, vehicle suspension and scenario restarts.

@@ -156,6 +156,8 @@ export interface JointDescriptor {
   readonly breakForce?: number;
   /** Remove this joint after a step exceeding this reaction couple, N m. */
   readonly breakTorque?: number;
+  /** Optional application metadata associated with this joint. */
+  readonly userData?: unknown;
 }
 
 interface JointReaction {

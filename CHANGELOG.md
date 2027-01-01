@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
+- The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
+
 ### Removed
 
 - The Lean proofs, the Lake package, `manifest/`, the proof scripts, tests and CI, the private bridge packages (`bridges`, `core`, `em`, `fluids`, `gr`, `mechanics`, `optics`, `plasma`, `proofs`, `thermo`) and the Modelica plan. The proofs are maintained in Universal-Physics-Tensor `lean/`; the tag `lean-archive` marks the last PhysJS commit that changed them. Entries below describe the removed proof repository.
@@ -15,6 +20,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The guides now explain motion queries, sensor readings and rigid step reports.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
+- The live material mix options and their tests pass `bun run typecheck` and Prettier with the declared types.
+- The 2D chain `tangentSpeeds` drive test uses the ball setup of the upstream Box2D `TangentSpeed` sample (`rollingResistance` 0.3) and checks rolling without slip.
 
 - 0.1 milestone, bodies and integration. `@danielsimonjr/physjs-core` has the data tables the engine runs on: `BODY_TYPES` (fourJS's `static`, `dynamic`, `kinematic-position`, `kinematic-velocity`), `BODY_FIELDS` (one struct-of-arrays column per body field, with its default, value rule and role), `INTEGRATOR_CATALOG`, `SHAPES` (`sphere`, `box`, `capsule` with fourJS parameter names), `VALUE_RULES` and `WORLD_DEFAULTS`, plus the `BodyDescriptor`, `World`, `WorldOptions` and shape types. `@danielsimonjr/physjs` has `createWorld` (3D; default gravity is MathTS standard gravity along -Y), `addBody`, `removeBody`, `hasBody`, `bodyCount`, generation-tagged handles (at most `MAX_BODIES` per world), `getPosition`/`getRotation`/`getLinearVelocity`/`getAngularVelocity` with an optional `out`, the matching setters, `getBodyType`, `getMass`, `applyForce`, `applyTorque`, `validateShape` and `step` with semi-implicit Euler (implicit damping, exponential-map orientation update through MathTS quaternions). A dynamic body takes an explicit `mass` and principal `inertia`: mass from shape and density waits on MathTS #378, a full inertia tensor on MathTS #377, and allocation-free stepping on MathTS #375.
 - 0.0.0 skeleton of the physics engine: `@danielsimonjr/physjs-core` (`core/`) and `@danielsimonjr/physjs` (`functions/`), Bun + turbo, changesets, CI, oxlint, prettier, `bun test` plus vitest. See `docs/design/PHYSICS_ENGINE_PLAN.md`.

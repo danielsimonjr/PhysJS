@@ -297,7 +297,7 @@ export function stepHydraulicThermal(
   dt: number,
   viscosityUsed?: number
 ): { next: HydraulicThermalState; report: HydraulicThermalReport } {
-  const power = Math.max(0, scalar('hydraulic heatPower', heatPower, 'finite'));
+  const power = scalar('hydraulic heatPower', heatPower, 'nonNegative');
   const thermal = checkThermalOptions(options);
   const { heatCapacity, ambientTemperature, coolingConductance } = thermal;
   checkThermalState(state, thermal);

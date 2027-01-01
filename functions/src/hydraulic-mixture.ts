@@ -129,6 +129,7 @@ export function mixtureLaw(c: ResolvedCavitation, liquidBulk: number): MixtureLa
       const reach = Math.hypot(from - vaporPressure, width);
       const next = from + (airFraction === 0 ? reach : Math.min(reach, from));
       const to = next < top ? next : top;
+      if (to <= from) throw new RangeError('minBulk is too small for the vapor pressure interval');
       result.push({ from, to, ...integrate(from, to) });
       from = to;
     }

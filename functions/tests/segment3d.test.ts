@@ -709,7 +709,10 @@ describe('3D segment shape', () => {
   });
 
   it('rejects oneSided on a 3D polyline just as addCollider rejects it on a segment', () => {
-    const vertices = [[0, 0, 0], [1, 0, 0]];
+    const vertices = [
+      [0, 0, 0],
+      [1, 0, 0],
+    ];
     const world = createWorld({ dims: 3 });
     const ground = addBody(world, { type: 'static' });
     const segment = polyline3d(vertices)[0]!;

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soil-layers.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil-layers.ts#L39)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soil-layers.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil-layers.ts#L39)
 
 **Usage**
 
@@ -42,6 +42,6 @@ type SoilLayer = { readonly depth: number } & (
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil-layers.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil-layers.ts#L39)
+- Source [`functions/src/soil-layers.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil-layers.ts#L39)
 
 <!-- END GENERATED -->

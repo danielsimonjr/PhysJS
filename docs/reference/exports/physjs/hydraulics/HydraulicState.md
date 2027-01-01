@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:102`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L102)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L121)
 
 **Usage**
 
@@ -46,6 +46,6 @@ interface HydraulicState
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L102`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L102)
+- Source [`functions/src/hydraulics.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L121)
 
 <!-- END GENERATED -->

@@ -26,7 +26,7 @@
 | [`MultibodyCableGuide`](MultibodyCableGuide.md) | type | A fixed world point or a guide attached to a link at a local COM offset. |
 | [`MultibodyCableState`](MultibodyCableState.md) | interface | Cable slack, span lengths and pulley geometry at the current pose. |
 | [`MultibodyCheckpointOptions`](MultibodyCheckpointOptions.md) | interface | *Unverified: no doc comment* |
-| [`MultibodyClosure`](MultibodyClosure.md) | interface | Compiled loop and the last step's world reaction on endpoint B. |
+| [`MultibodyClosure`](MultibodyClosure.md) | interface | Compiled loop and the last step's world reactions on endpoint B. |
 | [`multibodyClutchState`](multibodyClutchState.md) | function | Read port motion and reactions over the most recent accepted step. |
 | [`MultibodyContact`](MultibodyContact.md) | interface | A positive normal impulse acts on B along contact.normal. The other side receives its opposite. |
 | [`multibodyContactFeedback`](multibodyContactFeedback.md) | function | Optional postSolve hook. Feeds solved proxy reactions into the *next* multibody step. |
@@ -39,7 +39,7 @@
 | [`multibodyGeneralizedForce`](multibodyGeneralizedForce.md) | function | Transfer a world force at a point and an optional free couple to joint space. |
 | [`multibodyJacobian`](multibodyJacobian.md) | function | Six by DOF matrix, world linear rows followed by angular rows, default point at COM. |
 | [`MultibodyLink`](MultibodyLink.md) | interface | A principal-axis rigid body and its joint to an earlier link or the fixed base. |
-| [`MultibodyLoop`](MultibodyLoop.md) | interface | A bilateral constraint between two link points or a link point and the world. |
+| [`MultibodyLoop`](MultibodyLoop.md) | interface | A bilateral constraint between two links or a link and the world. |
 | [`multibodyLoopState`](multibodyLoopState.md) | function | Read the closure state of the named loop. |
 | [`MultibodyLoopState`](MultibodyLoopState-interface-2.md) | interface | Current measurements of a multibody loop closure. |
 | [`multibodyMassMatrix`](multibodyMassMatrix.md) | function | Symmetric joint-space mass matrix H(q). |

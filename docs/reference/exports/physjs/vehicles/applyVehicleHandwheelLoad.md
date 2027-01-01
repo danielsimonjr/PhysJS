@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:668`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L668)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:668`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-suspension.ts#L668)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function applyVehicleHandwheelLoad(world: World, vehicle: Vehicle, load: { reado
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L668`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L668)
+- Source [`functions/src/vehicle-suspension.ts#L668`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-suspension.ts#L668)
 
 <!-- END GENERATED -->

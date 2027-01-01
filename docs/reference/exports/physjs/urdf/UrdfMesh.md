@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf-mesh.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-mesh.ts#L10)
 
 **Usage**
 
@@ -43,13 +43,13 @@ interface UrdfMesh
 
 ## See Also
 
-[`parseUrdfObj`](parseUrdfObj.md) · [`parseUrdfStl`](parseUrdfStl.md) · [`commandUrdfActuator`](commandUrdfActuator.md) · [`commandUrdfMotor`](commandUrdfMotor.md) · [`commandUrdfTransmission`](commandUrdfTransmission.md) · [`CoupledTransmission`](CoupledTransmission.md)
+[`parseUrdfObj`](parseUrdfObj.md) · [`parseUrdfStl`](parseUrdfStl.md) · [`commandUrdfActuator`](commandUrdfActuator.md) · [`commandUrdfMotor`](commandUrdfMotor.md) · [`commandUrdfTransmission`](commandUrdfTransmission.md) · [`commandUrdfTransmissionNetwork`](commandUrdfTransmissionNetwork.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-mesh.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf-mesh.ts#L10)
+- Source [`functions/src/urdf-mesh.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-mesh.ts#L10)
 
 <!-- END GENERATED -->

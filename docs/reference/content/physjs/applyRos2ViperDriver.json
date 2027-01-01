@@ -1,0 +1,48 @@
+{
+  "usage": "applyRos2ViperDriver(robot, joints, state, dt)",
+  "definition": "`applyRos2ViperDriver(robot, joints, state, dt)` computes Viper DC-motor wheel torques from the current URDF hinge speeds via `ros2ViperTorques` and atomically stages effort commands on all 4 wheel hinges and position commands (over `dt` seconds) on all 4 steering and 4 lift hinges of `robot`.",
+  "details": [
+    "`joints` is a `Ros2ViperJoints` mapping with exact lengths `wheels.length === 4`, `steering.length === 4`, and `lifts.length === 4` (12 distinct URDF `'hinge'` joints); any count mismatch throws `RangeError('invalid Viper joint count')`, non-hinge or missing joints throw `RangeError('expected URDF rover hinge')`, and duplicate joint names throw `RangeError('duplicate rover joint')`.",
+    "Reads current angular speeds (rad/s) of all 4 `joints.wheels` via `getJointCoordinate`, evaluates `ros2ViperTorques(state, wheelSpeeds)`, and stages `{ mode: 'effort', target: torques[i] }` (N m) on `joints.wheels[i]`, `{ mode: 'position', target: state.steering[i], dt }` (rad) on `joints.steering[i]`, and `{ mode: 'position', target: state.lifting, dt }` (rad) on `joints.lifts[i]`.",
+    "Because wheel efforts accumulate for one step and position targets depend on `dt`, call `applyRos2ViperDriver` once immediately before each `step(robot.world, dt)`.",
+    "URDF joint `<limit effort=\"...\" velocity=\"...\"/>` ratings can cap the requested wheel efforts and steering/lift speeds inside `prepareUrdfMotor`, and the entire 12-joint batch commits atomically only after every joint passes validation. Steering and lift joints need a finite effort cap, and an invalid `dt` throws `RangeError('invalid motor dt')`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { applyRos2ViperDriver, getJointCoordinate, importUrdf, ros2ViperControl, ros2ViperState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Import a 12-hinge Viper URDF tree, apply a `Ros2ViperState` before stepping, and observe wheel spin-up plus steering and lift motion.",
+      "input": "const el = (nodeName, attrs = {}, childNodes = []) => ({\n  nodeName, nodeType: 1, childNodes,\n  getAttribute: (k) => (k in attrs ? String(attrs[k]) : null),\n});\nconst w = ['w0', 'w1', 'w2', 'w3'];\nconst s = ['s0', 's1', 's2', 's3'];\nconst l = ['l0', 'l1', 'l2', 'l3'];\nconst children = [\n  el('link', { name: 'base' }, [el('inertial', {}, [el('mass', { value: 100 }), el('inertia', { ixx: 10, iyy: 10, izz: 10, ixy: 0, ixz: 0, iyz: 0 })])]),\n  ...[...w, ...s, ...l].flatMap((n) => [\n    el('link', { name: 'k_' + n }, [el('inertial', {}, [el('mass', { value: 1 }), el('inertia', { ixx: 0.2, iyy: 0.2, izz: 0.2, ixy: 0, ixz: 0, iyz: 0 })])]),\n    el('joint', { name: n, type: 'continuous' }, [el('parent', { link: 'base' }), el('child', { link: 'k_' + n }), el('axis', { xyz: '0 1 0' }), el('limit', { effort: 500, velocity: 20 })]),\n  ]),\n];\nconst robot = importUrdf({ documentElement: el('robot', { name: 'viper' }, children) }, { fixedBase: true, gravity: [0, 0, 0] });\nconst joints = { wheels: w, steering: s, lifts: l };\nconst state = ros2ViperState(undefined, ros2ViperControl(0, {\n  steering: [{ wheelId: 4, angle: 0.2 }],\n  lifting: 0.1,\n  stallTorque: { wheelId: 0, torque: 40 },\n  noLoadSpeed: { wheelId: 0, speed: 5 },\n}).data);\nconst dt = 0.05;\napplyRos2ViperDriver(robot, joints, state, dt);\nstep(robot.world, dt);\nconst w0Speed = getJointCoordinate(robot.world, robot.joints.get('w0')).speed;\nconst s0Pos = getJointCoordinate(robot.world, robot.joints.get('s0')).position;\nconst l0Pos = getJointCoordinate(robot.world, robot.joints.get('l0')).position;\nassert.ok(w0Speed > 0);\nassert.ok(Math.abs(s0Pos - 0.2) < 1e-2);\nassert.ok(Math.abs(l0Pos - 0.1) < 1e-2);\nconsole.log(w0Speed > 0, Number(s0Pos.toFixed(3)), Number(l0Pos.toFixed(3)));",
+      "executed": true,
+      "output": "true 0.2 0.1"
+    },
+    {
+      "section": "Scope",
+      "description": "Calling `applyRos2ViperDriver` on every step accelerates a wheel up toward its `noLoadSpeed`, where the DC-motor torque drops to zero.",
+      "input": "const el = (nodeName, attrs = {}, childNodes = []) => ({\n  nodeName, nodeType: 1, childNodes,\n  getAttribute: (k) => (k in attrs ? String(attrs[k]) : null),\n});\nconst w = ['w0', 'w1', 'w2', 'w3'];\nconst s = ['s0', 's1', 's2', 's3'];\nconst l = ['l0', 'l1', 'l2', 'l3'];\nconst children = [\n  el('link', { name: 'base' }, [el('inertial', {}, [el('mass', { value: 100 }), el('inertia', { ixx: 10, iyy: 10, izz: 10, ixy: 0, ixz: 0, iyz: 0 })])]),\n  ...[...w, ...s, ...l].flatMap((n) => [\n    el('link', { name: 'k_' + n }, [el('inertial', {}, [el('mass', { value: 1 }), el('inertia', { ixx: 0.2, iyy: 0.2, izz: 0.2, ixy: 0, ixz: 0, iyz: 0 })])]),\n    el('joint', { name: n, type: 'continuous' }, [el('parent', { link: 'base' }), el('child', { link: 'k_' + n }), el('axis', { xyz: '0 1 0' }), el('limit', { effort: 500, velocity: 20 })]),\n  ]),\n];\nconst robot = importUrdf({ documentElement: el('robot', { name: 'viper' }, children) }, { fixedBase: true, gravity: [0, 0, 0] });\nconst joints = { wheels: w, steering: s, lifts: l };\nconst state = { steering: [0, 0, 0, 0], lifting: 0, stallTorque: [20, 20, 20, 20], noLoadSpeed: [3, 3, 3, 3] };\nfor (let i = 0; i < 40; i++) {\n  applyRos2ViperDriver(robot, joints, state, 0.01);\n  step(robot.world, 0.01);\n}\nconst speed = getJointCoordinate(robot.world, robot.joints.get('w0')).speed;\nassert.ok(speed > 2.5 && speed <= 3.1);\nconsole.log(speed > 2.5 && speed <= 3.1);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Zero `stallTorque` applies zero wheel effort while steering and lift position drives still track their targets.",
+      "input": "const el = (nodeName, attrs = {}, childNodes = []) => ({\n  nodeName, nodeType: 1, childNodes,\n  getAttribute: (k) => (k in attrs ? String(attrs[k]) : null),\n});\nconst w = ['w0', 'w1', 'w2', 'w3'];\nconst s = ['s0', 's1', 's2', 's3'];\nconst l = ['l0', 'l1', 'l2', 'l3'];\nconst children = [\n  el('link', { name: 'base' }, [el('inertial', {}, [el('mass', { value: 100 }), el('inertia', { ixx: 10, iyy: 10, izz: 10, ixy: 0, ixz: 0, iyz: 0 })])]),\n  ...[...w, ...s, ...l].flatMap((n) => [\n    el('link', { name: 'k_' + n }, [el('inertial', {}, [el('mass', { value: 1 }), el('inertia', { ixx: 0.2, iyy: 0.2, izz: 0.2, ixy: 0, ixz: 0, iyz: 0 })])]),\n    el('joint', { name: n, type: 'continuous' }, [el('parent', { link: 'base' }), el('child', { link: 'k_' + n }), el('axis', { xyz: '0 1 0' }), el('limit', { effort: 500, velocity: 20 })]),\n  ]),\n];\nconst robot = importUrdf({ documentElement: el('robot', { name: 'viper' }, children) }, { fixedBase: true, gravity: [0, 0, 0] });\nconst joints = { wheels: w, steering: s, lifts: l };\nconst state = { steering: [0.15, -0.15, 0, 0], lifting: -0.05, stallTorque: [0, 0, 0, 0], noLoadSpeed: [3, 3, 3, 3] };\napplyRos2ViperDriver(robot, joints, state, 0.05);\nstep(robot.world, 0.05);\nconst w0 = getJointCoordinate(robot.world, robot.joints.get('w0')).speed;\nconst s0 = getJointCoordinate(robot.world, robot.joints.get('s0')).position;\nassert.equal(w0, 0);\nassert.ok(Math.abs(s0 - 0.15) < 1e-2);\nassert.ok(Math.abs(getJointCoordinate(robot.world, robot.joints.get('l0')).position - -0.05) < 1e-2);\nconsole.log(w0, Number(s0.toFixed(3)));",
+      "executed": true,
+      "output": "0 0.15"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing fewer than 4 wheel joint names throws a `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, childNodes = []) => ({\n  nodeName, nodeType: 1, childNodes,\n  getAttribute: (k) => (k in attrs ? String(attrs[k]) : null),\n});\nconst robot = importUrdf({\n  documentElement: el('robot', { name: 'v' }, [\n    el('link', { name: 'base' }, [el('inertial', {}, [el('mass', { value: 1 }), el('inertia', { ixx: 1, iyy: 1, izz: 1, ixy: 0, ixz: 0, iyz: 0 })])]),\n  ]),\n}, { fixedBase: true, gravity: [0, 0, 0] });\nlet threw = false;\ntry {\n  applyRos2ViperDriver(robot, { wheels: ['w0'], steering: ['s0', 's1', 's2', 's3'], lifts: ['l0', 'l1', 'l2', 'l3'] }, ros2ViperState(), 0.05);\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ViperState`](ros2ViperState.md), [`ros2ViperTorques`](ros2ViperTorques.md), [`applyRos2RassorDriver`](applyRos2RassorDriver.md), and [`importUrdf`](../urdf/importUrdf.md).",
+  "seeAlso": [
+    "ros2ViperState",
+    "ros2ViperTorques",
+    "applyRos2RassorDriver",
+    "importUrdf"
+  ]
+}

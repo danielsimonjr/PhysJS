@@ -1,0 +1,47 @@
+{
+  "usage": "ros2ActuatorState(time, state, force, command)",
+  "definition": "`ros2ActuatorState(time, state, force, command)` encodes a hydraulic actuator snapshot matching Chrono 10's `ChROSActuatorStateHandler` layout into a `std_msgs/msg/Float64MultiArray` `Ros2Message` labeled `'actuator_state'` with five `float64` values: `[force, state.spool, state.pressures[0], state.pressures[1], command]`.",
+  "details": [
+    "Returns `{ type: 'std_msgs/msg/Float64MultiArray', stamp, data }` with `layout.dim = [{ label: 'actuator_state', size: 5, stride: 5 }]`, `layout.data_offset = 0`, and `data = [force, state.spool, state.pressures[0], state.pressures[1], command]`.",
+    "Units follow Chrono's `ChROSActuatorStateHandler` convention: axial `force` in newtons (N), normalized `state.spool` position, piston and rod chamber pressures `state.pressures[0]` and `state.pressures[1]` in pascals (Pa), and normalized valve `command`.",
+    "All five numeric entries must be finite numbers and `time` must be a finite non-negative value within `[0, 0x7fffffff]` seconds; otherwise a `RangeError` is thrown.",
+    "Works seamlessly with `HydraulicState` and `force` values produced by `applyHydraulicActuator`, `stepHydraulicActuator`, or `applyScenarioHydraulic`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2ActuatorState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a hydraulic actuator state into `std_msgs/msg/Float64MultiArray` and verify all five `float64` values and the `'actuator_state'` label.",
+      "input": "const msg = ros2ActuatorState(1.2, { spool: 0.4, pressures: [1.2e7, 2.5e6] }, 4500, 0.5);\nassert.equal(msg.type, 'std_msgs/msg/Float64MultiArray');\nassert.equal(msg.stamp, 1200000000n);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 40;\nconst values = [0, 1, 2, 3, 4].map((i) => v.getFloat64(start + i * 8, true));\nconst ascii = new TextDecoder('latin1').decode(msg.data);\nassert.deepEqual(values, [4500, 0.4, 1.2e7, 2.5e6, 0.5]);\nassert.ok(ascii.includes('actuator_state'));\nconsole.log(msg.stamp, values);",
+      "executed": true,
+      "output": "1200000000n [4500,0.4,12000000,2500000,0.5]"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode a live `applyScenarioHydraulic` result and verify its updated pressures and force appear in the ROS 2 payload.",
+      "input": "import { applyScenarioHydraulic, createScenario } from '@danielsimonjr/physjs';\nconst scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [\n    { id: 'base', body: { type: 'static' } },\n    { id: 'piston', body: { type: 'dynamic', mass: 10 } },\n  ],\n  instances: [\n    { id: 'a', asset: 'base', position: [0, 0] },\n    { id: 'b', asset: 'piston', position: [1, 0] },\n  ],\n  hydraulics: [{\n    id: 'boom',\n    bodyA: 'a',\n    bodyB: 'b',\n    anchorA: [0, 0],\n    anchorB: [0, 0],\n    referenceLength: 1,\n    options: { supply: 2e7, tank: 1e5 },\n    state: { spool: 0, pressures: [1e6, 1e6] },\n  }],\n});\nconst res = applyScenarioHydraulic(scene, 'boom', 0.75, 0.01);\nconst msg = ros2ActuatorState(0.01, res.next, res.force, 0.75);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 40;\nassert.equal(v.getFloat64(start, true), res.force);\nassert.equal(v.getFloat64(start + 16, true), res.next.pressures[0]);\nassert.equal(v.getFloat64(start + 24, true), res.next.pressures[1]);\nassert.equal(v.getFloat64(start + 32, true), 0.75);\nconsole.log(v.getFloat64(start, true) === res.force, v.getFloat64(start + 32, true));",
+      "executed": true,
+      "output": "true 0.75"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded array declares `layout.dim[0].size === 5`, `stride === 5`, `data_offset === 0`, and `data.length === 5`.",
+      "input": "const msg = ros2ActuatorState(0, { spool: 0, pressures: [1e5, 1e5] }, 0, 0);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst dataLenOff = msg.data.byteLength - 40 - 4;\nassert.equal(v.getUint32(dataLenOff, true), 5);\nassert.equal(v.getUint32(dataLenOff - 4, true), 0);\nassert.equal(v.getUint32(dataLenOff - 8, true), 5);\nassert.equal(v.getUint32(dataLenOff - 12, true), 5);\nconsole.log(v.getUint32(dataLenOff - 12, true), v.getUint32(dataLenOff - 8, true), v.getUint32(dataLenOff, true));",
+      "executed": true,
+      "output": "5 5 5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-finite value, such as a `NaN` chamber pressure, throws a `RangeError`.",
+      "input": "let threw = false;\ntry {\n  ros2ActuatorState(0, { spool: 0, pressures: [Number.NaN, 1e5] }, 0, 0);\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2CraneState`](ros2CraneState.md), [`ros2BodyState`](ros2BodyState.md), and [`applyScenarioHydraulic`](../scenarios/applyScenarioHydraulic.md).",
+  "seeAlso": [
+    "ros2CraneState",
+    "ros2BodyState",
+    "applyScenarioHydraulic"
+  ]
+}

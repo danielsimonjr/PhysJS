@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:303`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L303)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:346`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L346)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { stepHydraulicActuator } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function stepHydraulicActuator(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion, dt: number): { next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
+function stepHydraulicActuator(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion, dt: number): { next: { spool: number; pressures: number[]; }; cavitating: boolean[]; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function stepHydraulicActuator(options: HydraulicOptions, state: HydraulicState,
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L303`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L303)
+- Source [`functions/src/hydraulics.ts#L346`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L346)
 
 <!-- END GENERATED -->

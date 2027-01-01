@@ -1,0 +1,47 @@
+{
+  "usage": "uploadWebGL(gl, poses)",
+  "definition": "`uploadWebGL(gl, poses)` uploads a packed `PoseBuffer` into the currently bound WebGL `ARRAY_BUFFER` at byte offset `0` via `gl.bufferSubData(gl.ARRAY_BUFFER, 0, poses)`.",
+  "details": [
+    "`gl` is any object providing the `ARRAY_BUFFER` target constant and a `bufferSubData(target, offset, data)` method (such as `WebGLRenderingContext` or `WebGL2RenderingContext`).",
+    "`poses` is a `PoseBuffer` (`Float32Array<ArrayBuffer>`) produced by `packPoses` or `receivePoses` (8 float32 values per body: `[px, py, pz, 1, qx, qy, qz, qw]`).",
+    "The caller is responsible for binding and allocating an `ARRAY_BUFFER` of at least `poses.byteLength` bytes before calling `uploadWebGL`.",
+    "`uploadWebGL` is a thin pass-through that does not validate `poses` or return a value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, packPoses, uploadWebGL } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Upload a packed single-body pose buffer to a mock WebGL context and confirm `ARRAY_BUFFER` target, offset `0`, and 32-byte payload.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, { type: 'static', position: [3, 4, 5] });\nconst poses = packPoses(world, [b]);\nconst calls = [];\nconst gl = {\n  ARRAY_BUFFER: 0x8892,\n  bufferSubData: (target, offset, data) => calls.push({ target, offset, bytes: data.byteLength, data }),\n};\nuploadWebGL(gl, poses);\nassert.equal(calls.length, 1);\nassert.equal(calls[0].target, 0x8892);\nassert.equal(calls[0].offset, 0);\nassert.equal(calls[0].bytes, 32);\nassert.equal(calls[0].data, poses);\nconsole.log(calls[0].target, calls[0].offset, calls[0].bytes);",
+      "executed": true,
+      "output": "34962 0 32"
+    },
+    {
+      "section": "Scope",
+      "description": "Upload multiple packed bodies (2 bodies = 64 bytes) in one `bufferSubData` call.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [1, 0, 0] });\nconst b = addBody(world, { type: 'static', position: [2, 0, 0] });\nconst poses = packPoses(world, [a, b]);\nlet uploadedBytes = 0;\nconst gl = { ARRAY_BUFFER: 0x8892, bufferSubData: (_t, _o, data) => { uploadedBytes = data.byteLength; } };\nuploadWebGL(gl, poses);\nassert.equal(uploadedBytes, 64);\nconsole.log(uploadedBytes);",
+      "executed": true,
+      "output": "64"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`uploadWebGL` passes the exact `PoseBuffer` instance unchanged without copying and returns `undefined`.",
+      "input": "const poses = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nlet ref = null;\nconst gl = { ARRAY_BUFFER: 0x8892, bufferSubData: (_t, _o, d) => { ref = d; } };\nconst ret = uploadWebGL(gl, poses);\nassert.equal(ref, poses);\nassert.equal(ret, undefined);\nconsole.log(ref === poses, String(ret));",
+      "executed": true,
+      "output": "true undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An exception thrown by the supplied `bufferSubData` (here a mock that rejects payloads over 32 bytes) propagates to the caller.",
+      "input": "const poses = new Float32Array(16);\nconst gl = {\n  ARRAY_BUFFER: 0x8892,\n  bufferSubData: (_t, _o, d) => {\n    if (d.byteLength > 32) throw new RangeError('buffer too small');\n  },\n};\nlet err = '';\ntry { uploadWebGL(gl, poses); } catch (e) { err = e.name + ': ' + e.message; }\nassert.equal(err, 'RangeError: buffer too small');\nconsole.log(err);",
+      "executed": true,
+      "output": "RangeError: buffer too small"
+    }
+  ],
+  "seeAlsoText": "See [`packPoses`](packPoses.md) to build `PoseBuffer` instances, [`uploadWebGPU`](uploadWebGPU.md) for the WebGPU counterpart, and [`PoseBuffer`](PoseBuffer.md).",
+  "seeAlso": [
+    "packPoses",
+    "uploadWebGPU",
+    "PoseBuffer"
+  ]
+}

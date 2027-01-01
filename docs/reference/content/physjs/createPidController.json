@@ -1,0 +1,51 @@
+{
+  "usage": "createPidController(world, body, options)",
+  "definition": "`createPidController(world, body, options)` creates a world-frame pose and velocity PID controller bound to dynamic body `body` in `world`.",
+  "details": [
+    "`body` must be a live `'dynamic'` body in `world`. A static body, kinematic body, or invalid handle throws a `RangeError`.",
+    "`options` specifies `kp`, `ki`, and `kd` (all finite numbers `>= 0`), plus optional non-negative finite `integralLimit` and `maxCorrection` caps. Unknown option keys throw a `TypeError`; negative or non-finite gain values throw a `RangeError`.",
+    "`axes` selects the enabled axes from `['x', 'y', 'angZ']` in 2-D or `['x', 'y', 'z', 'angX', 'angY', 'angZ']` in 3-D, defaulting to all axes of `world.dims`. Duplicate or out-of-dimension axis names throw a `RangeError`.",
+    "`rotationPath` defaults to `'shortest'`, which maps unit quaternions `[w, x, y, z]` and their negation to the same principal rotation vector in radians (`2 * atan2` half-angle convention). `'quaternion'` is accepted only in 3-D and follows the target quaternion sign up to one full revolution (`2 * pi` rad); specifying `'quaternion'` in 2-D throws a `RangeError`.",
+    "The returned `PidController` is a plain data object holding `{ body, dims, rotationPath, axes, gains, integral }`, with one copy of the initial gains and a `0` integral entry for every axis of `world.dims` (3 in 2-D, 6 in 3-D).",
+    "A body handle carries a slot index and generation without world identity, so a handle from another world can resolve to an unrelated live dynamic body in `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createPidController, createWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a 3-D PID controller with default axes and zeroed integrals.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 4, ki: 0.5, kd: 1 });\nassert.equal(ctrl.dims, 3);\nassert.equal(ctrl.rotationPath, 'shortest');\nassert.deepEqual(ctrl.axes, ['x', 'y', 'z', 'angX', 'angY', 'angZ']);\nassert.deepEqual(ctrl.integral, [0, 0, 0, 0, 0, 0]);\nconsole.log(ctrl.dims, ctrl.axes.length, ctrl.rotationPath);",
+      "executed": true,
+      "output": "3 6 shortest"
+    },
+    {
+      "section": "Scope",
+      "description": "Configure a 2-D controller restricted to `['x', 'angZ']` with caps on integral error and per-sample velocity change.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, {\n  kp: 2,\n  ki: 1,\n  kd: 0.5,\n  integralLimit: 3,\n  maxCorrection: 5,\n  axes: ['x', 'angZ'],\n});\nassert.equal(ctrl.dims, 2);\nassert.deepEqual(ctrl.axes, ['x', 'angZ']);\nassert.equal(ctrl.gains.length, 3);\nassert.equal(ctrl.gains[0].maxCorrection, 5);\nconsole.log(ctrl.axes, ctrl.gains.length, ctrl.gains[0].maxCorrection);",
+      "executed": true,
+      "output": "[\"x\",\"angZ\"] 3 5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each axis receives an independent copy of the gains so mutating one entry does not alter the others.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, {\n  kp: 3,\n  ki: 0,\n  kd: 1,\n  rotationPath: 'quaternion',\n});\nconst independent = ctrl.gains[0] !== ctrl.gains[1];\nassert.equal(independent, true);\nassert.equal(ctrl.rotationPath, 'quaternion');\nconsole.log(independent, ctrl.rotationPath);",
+      "executed": true,
+      "output": "true quaternion"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A static body or the `'quaternion'` rotation path in 2-D throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nconst dyn = addBody(world, { type: 'dynamic', mass: 1 });\nlet e1 = '';\ntry {\n  createPidController(world, wall, { kp: 1, ki: 0, kd: 0 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  createPidController(world, dyn, { kp: 1, ki: 0, kd: 0, rotationPath: 'quaternion' });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: PID requires a dynamic body');\nassert.equal(e2, 'RangeError: invalid PID rotation path');\nconsole.log(e1);\nconsole.log(e2);",
+      "executed": true,
+      "output": "RangeError: PID requires a dynamic body\nRangeError: invalid PID rotation path"
+    }
+  ],
+  "seeAlsoText": "See [`pidCorrection`](pidCorrection.md) and [`applyPidCorrection`](applyPidCorrection.md) to evaluate and apply feedback, and [`setPidAxes`](setPidAxes.md), [`setPidGains`](setPidGains.md), and [`resetPidIntegrals`](resetPidIntegrals.md) to adjust controller state.",
+  "seeAlso": [
+    "pidCorrection",
+    "applyPidCorrection",
+    "setPidAxes",
+    "setPidGains",
+    "resetPidIntegrals"
+  ]
+}

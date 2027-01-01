@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2RassorDriver(bytes)",
+  "definition": "`readRos2RassorDriver(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/RassorDriver` payload into `{ wheels, drums, arms }`, validating sequence lengths, joint IDs, finite angular speeds (rad/s), and exact payload length.",
+  "details": [
+    "Validates the 4-byte XCDR1 header via `cdr(bytes)` (supporting little-endian and big-endian CDR), then reads bounded sequences `wheels` (`length <= 4`, `id` in `0..3`), `drums` (`length <= 2`, `id` in `0..1`), and `arms` (`length <= 2`, `id` in `0..1`).",
+    "Throws `RangeError('rover id or sequence out of range')` if any sequence length or ID exceeds its upper bound, `TypeError('nonfinite rover field')` if any `speed` is `NaN` or infinite, and `RangeError('unexpected rover payload length')` if unconsumed bytes remain (beyond optional 4-byte DDS padding).",
+    "Used internally by `applyRos2RassorDriver` to decode incoming CDR command frames."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2RassorDriver, ros2RassorDriver } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `RassorDriver` payload produced by `ros2RassorDriver`.",
+      "input": "const payload = ros2RassorDriver(1.0, {\n  wheels: [{ id: 0, speed: 3.0 }, { id: 3, speed: -1.5 }],\n  drums: [{ id: 1, speed: 2.0 }],\n  arms: [{ id: 0, speed: 0.25 }],\n}).data;\nconst out = readRos2RassorDriver(payload);\nassert.deepEqual(out.wheels, [{ speed: 3.0, id: 0 }, { speed: -1.5, id: 3 }]);\nassert.deepEqual(out.drums, [{ speed: 2.0, id: 1 }]);\nassert.deepEqual(out.arms, [{ speed: 0.25, id: 0 }]);\nconsole.log(out.wheels.length, out.drums.length, out.arms.length);",
+      "executed": true,
+      "output": "2 1 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Decodes an all-empty `RassorDriver` payload (`16` bytes: 4-byte CDR header plus three zero `u32` sequence counts).",
+      "input": "const payload = ros2RassorDriver(0, { wheels: [], drums: [], arms: [] }).data;\nconst out = readRos2RassorDriver(payload);\nassert.equal(payload.byteLength, 16);\nassert.deepEqual(out, { wheels: [], drums: [], arms: [] });\nconsole.log(payload.byteLength, out.wheels.length);",
+      "executed": true,
+      "output": "16 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Subarray views with non-zero `byteOffset` decode identically to standalone buffers.",
+      "input": "const raw = ros2RassorDriver(0, { wheels: [{ id: 2, speed: 4 }], drums: [], arms: [{ id: 1, speed: -0.5 }] }).data;\nconst padded = new Uint8Array(raw.byteLength + 8);\npadded.set(raw, 3);\nconst out = readRos2RassorDriver(padded.subarray(3, 3 + raw.byteLength));\nassert.deepEqual(out.wheels, [{ speed: 4, id: 2 }]);\nassert.deepEqual(out.arms, [{ speed: -0.5, id: 1 }]);\nconsole.log(out.wheels[0].speed, out.arms[0].speed);",
+      "executed": true,
+      "output": "4 -0.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `NaN` speed throws `TypeError`, and trailing unconsumed bytes throw `RangeError`.",
+      "input": "const raw = ros2RassorDriver(0, { wheels: [{ id: 0, speed: 1 }], drums: [], arms: [] }).data;\nconst extra = new Uint8Array(raw.byteLength + 4);\nextra.set(raw);\nlet extraErr = false;\ntry {\n  readRos2RassorDriver(extra);\n} catch (err) {\n  extraErr = err instanceof RangeError;\n}\nassert.equal(extraErr, true);\nconst withNan = new Uint8Array(raw);\nnew DataView(withNan.buffer).setFloat64(12, Number.NaN, true);\nassert.throws(() => readRos2RassorDriver(withNan), TypeError);\nconsole.log(extraErr);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2RassorDriver`](ros2RassorDriver.md), [`applyRos2RassorDriver`](applyRos2RassorDriver.md), and [`readRos2ViperDriver`](readRos2ViperDriver.md).",
+  "seeAlso": [
+    "ros2RassorDriver",
+    "applyRos2RassorDriver",
+    "readRos2ViperDriver"
+  ]
+}

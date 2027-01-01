@@ -1,0 +1,50 @@
+{
+  "usage": "applyPidCorrection(world, controller, target, dt)",
+  "definition": "`applyPidCorrection(world, controller, target, dt)` computes the PID velocity correction for `controller.body`, updates `controller.integral`, adds the nonzero linear and angular corrections to the body's velocities, and returns `{ linear, angular }`.",
+  "details": [
+    "All validation and gain calculations match `pidCorrection`: `dt` must be finite and positive, `world.dims` must match `controller.dims`, `controller.body` must be `'dynamic'`, and `target` must contain at least one of `position`, `linearVelocity`, `rotation`, or `angularVelocity`.",
+    "Nonzero linear corrections are added to the body's world linear velocity via `setLinearVelocity` (m/s), and nonzero angular corrections are added to the body's world angular velocity via `setAngularVelocity` (rad/s). If all entries of a channel are `0`, its velocity setter is not called.",
+    "In 3-D, `target.rotation` is a nonzero `[w, x, y, z]` quaternion (`2 * atan2` half-angle convention); in 2-D, it is a 1-element angle `[theta]` in radians about `+z`.",
+    "Because corrections are applied directly as velocity increments before `step`, `maxCorrection` bounds the per-sample velocity change on each enabled axis in m/s or rad/s.",
+    "Overflow in the added velocity or intermediate PID terms throws a `RangeError` before `controller.integral` is committed."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyPidCorrection, createPidController, createWorld, getAngularVelocity, getLinearVelocity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply a proportional-derivative linear correction in 2-D and observe the updated body velocity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0], linearVelocity: [1, 0] });\nconst ctrl = createPidController(world, body, { kp: 3, ki: 0, kd: 1 });\nconst out = applyPidCorrection(world, ctrl, { position: [2, 0], linearVelocity: [0, 0] }, 0.1);\nconst vel = getLinearVelocity(world, body);\nassert.deepEqual(out.linear, [5, 0]);\nassert.deepEqual(vel, [6, 0]);\nconsole.log(out.linear, vel);",
+      "executed": true,
+      "output": "[5,0] [6,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Apply a 3-D angular correction toward a `pi / 2` rad rotation about `+z` using quaternion `[cos(pi/4), 0, 0, sin(pi/4)]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 2, ki: 0, kd: 0 });\nconst q = [Math.cos(Math.PI / 4), 0, 0, Math.sin(Math.PI / 4)];\nconst out = applyPidCorrection(world, ctrl, { rotation: q }, 0.1);\nconst w = getAngularVelocity(world, body);\nassert.ok(Math.abs(out.angular[2] - Math.PI) < 1e-12);\nassert.ok(Math.abs(w[2] - Math.PI) < 1e-12);\nconsole.log(out.angular[2].toFixed(4), w[2].toFixed(4));",
+      "executed": true,
+      "output": "3.1416 3.1416"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`maxCorrection` clamps the per-sample velocity increment added to the body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 10, ki: 0, kd: 0, maxCorrection: 2.5 });\nconst out = applyPidCorrection(world, ctrl, { position: [5, 0] }, 0.1);\nconst vel = getLinearVelocity(world, body);\nassert.deepEqual(out.linear, [2.5, 0]);\nassert.deepEqual(vel, [2.5, 0]);\nconsole.log(out.linear, vel);",
+      "executed": true,
+      "output": "[2.5,0] [2.5,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a world whose `dims` differs from `controller.dims` throws a `RangeError` without modifying the controller.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w2, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(w2, body, { kp: 1, ki: 1, kd: 0 });\nlet message = '';\ntry {\n  applyPidCorrection(w3, ctrl, { position: [1, 0, 0] }, 0.1);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: invalid PID interval or dimension');\nassert.deepEqual(ctrl.integral, [0, 0, 0]);\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: invalid PID interval or dimension"
+    }
+  ],
+  "seeAlsoText": "See [`pidCorrection`](pidCorrection.md) to preview corrections without mutating the body, [`createPidController`](createPidController.md) to construct a controller, and [`setPidGains`](setPidGains.md) to retune gains.",
+  "seeAlso": [
+    "pidCorrection",
+    "createPidController",
+    "setPidGains",
+    "setPidAxes",
+    "resetPidIntegrals"
+  ]
+}

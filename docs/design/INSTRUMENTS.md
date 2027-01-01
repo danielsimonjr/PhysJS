@@ -60,8 +60,8 @@ const fix = readGnssSignal(world, mount, reference, {
 ```
 
 - `createWalkerConstellation` generates symmetric Walker-Delta Keplerian constellations (default 24-SV GPS-like 6×4 at 55° inclination and 26,560 km semi-major axis). `propagateSatelliteEcef` solves Kepler's equation and rotates into ECEF with Earth rotation $\omega_E$.
-- Each satellite above `elevationMaskDeg` is evaluated for optional 3D world raycast occlusion (ignoring the host body and trigger sensors), Sagnac correction, thin-shell ionospheric delay, altitude-scaled tropospheric delay, elevation-weighted multipath (plus optional NLOS bias when occluded), thermal pseudorange noise, and modeled $C/N_0$.
-- When at least four usable satellites yield a well-conditioned geometry, damped Gauss-Newton WLS solves the 4-state ECEF position and receiver clock bias and reports `gdop`, `pdop`, `hdop`, `vdop`, `tdop`, `clockBiasM` and per-satellite `observations`. Fewer than four usable satellites, singular geometry, or a GDOP above 1e5 produce `fixValid: false`.
+- Each satellite above `elevationMaskDeg` is evaluated at the time it sent the signal, for optional 3D world raycast occlusion (ignoring the host body and trigger sensors), Sagnac correction, thin-shell ionospheric delay, altitude-scaled tropospheric delay, elevation-weighted multipath (plus optional NLOS bias when occluded), thermal pseudorange noise, and modeled $C/N_0$.
+- When at least four usable satellites yield a well-conditioned geometry, Gauss-Newton WLS solves the 4-state ECEF position and receiver clock bias and reports `gdop`, `pdop`, `hdop`, `vdop`, `tdop`, `clockBiasM` and per-satellite `observations`. Fewer than four usable satellites, singular geometry, or a GDOP above 1e5 produce `fixValid: false`.
 
 ### Local magnetic interference
 
@@ -69,7 +69,7 @@ const fix = readGnssSignal(world, mount, reference, {
 
 - `worldAnomalies`: additive world-frame uniform crustal/storm offsets, fixed magnetic dipoles (`dipole`), and dipoles attached to moving/rotating physics bodies (`bodyDipole`) evaluated with MathTS `magneticConstant` ($\mu_0 / 4\pi$).
 - `softIron` (3×3 row-major distortion matrix, flat or nested), `hardIron` (instrument-frame permanent bias in tesla), and `vehicleCurrents` (sensitivity vector $\times$ current in amperes).
-- `worldMagneticAnomalyField`, `applyMagneticInterference`, and `compensateMagnetometer` expose the standalone anomaly, distortion, and calibration-inversion steps ($S^{-1}(\mathbf{B}_{\text{meas}} - \mathbf{b}_{\text{hard}})$).
+- `worldMagneticAnomalyField`, `applyMagneticInterference`, and `compensateMagnetometer` expose the standalone anomaly, distortion, and calibration-inversion steps ($S^{-1}(\mathbf{B}_{\text{meas}} - \mathbf{b}_{\text{hard}})$). The inversion does not remove anomalies or current fields.
 
 `readMagnetometer` returns `time` and `magneticField` in instrument axes, in tesla. Supply a uniform field in world axes. The example uses a 45 µT downward and 20 µT northward field.
 

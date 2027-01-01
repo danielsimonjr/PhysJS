@@ -210,4 +210,29 @@ describe('Local magnetic interference and magnetometer calibration', () => {
 
     expect(packetsB).toEqual(packetsA);
   });
+
+  it('compensates with a complete interference object and refuses a softening distance of zero or less', () => {
+    const interference = {
+      hardIron: [1e-6, 2e-6, -3e-6],
+      softIron: [1.1, 0, 0, 0, 0.9, 0.1, 0, 0, 1],
+      worldAnomalies: [{ type: 'uniform' as const, field: [1e-6, 0, 0] }],
+      vehicleCurrents: [{ sensitivity: [1e-8, 0, 0], currentAmps: 10 }],
+    };
+    const { hardIron, softIron } = interference;
+    const measured = [2e-5, -4e-5, 1e-5];
+    expect(compensateMagnetometer(measured, interference)).toEqual(
+      compensateMagnetometer(measured, { hardIron, softIron })
+    );
+
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    for (const minDistance of [0, -1]) {
+      const source = { moment: [0, 0, 1], minDistance };
+      for (const anomaly of [
+        { type: 'dipole' as const, position: [0, 0, 0], ...source },
+        { type: 'bodyDipole' as const, body, ...source },
+      ])
+        expect(() => worldMagneticAnomalyField(world, [1, 0, 0], [anomaly])).toThrow('minDistance');
+    }
+  });
 });

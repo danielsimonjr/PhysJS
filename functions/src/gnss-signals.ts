@@ -63,7 +63,7 @@ export interface WalkerConstellationOptions {
   readonly planes?: number;
   /** Satellites per orbital plane (>= 1). Default 4. */
   readonly satsPerPlane?: number;
-  /** Walker phasing integer F in [0, planes - 1]. Default 1. */
+  /** Walker phasing integer F in [0, planes - 1]. Default 1, or 0 with a single plane. */
   readonly phasing?: number;
   /** Orbital altitude above mean Earth radius, metres. Default 20_189_000 (a = 26_560_000 m). */
   readonly altitudeM?: number;
@@ -113,7 +113,7 @@ export interface GnssOcclusionOptions {
 export interface GnssSignalOptions {
   /** Satellite constellation. Defaults to a 24-SV GPS-like Walker-Delta constellation. */
   readonly constellation?: readonly SatelliteEphemeris[];
-  /** Ephemeris evaluation time, seconds. Defaults to world.time. */
+  /** Reception time, seconds. Satellites are evaluated when they sent the signal. Defaults to world.time. */
   readonly timeSec?: number;
   /** Minimum satellite elevation angle, degrees in [0, 90). Default 5. */
   readonly elevationMaskDeg?: number;
@@ -320,7 +320,9 @@ export function createWalkerConstellation(
       ? 4
       : validateInteger('satsPerPlane', options.satsPerPlane, 1);
   const phasing =
-    options.phasing === undefined ? 1 : validateInteger('phasing', options.phasing, 0);
+    options.phasing === undefined
+      ? Math.min(1, planes - 1)
+      : validateInteger('phasing', options.phasing, 0);
   if (phasing >= planes) throw new RangeError('phasing must be < planes');
   const altitudeM =
     options.altitudeM === undefined ? 20_189_000 : scalar('altitudeM', options.altitudeM);
@@ -357,6 +359,21 @@ export function createWalkerConstellation(
 
 const DEFAULT_CONSTELLATION: readonly SatelliteEphemeris[] = createWalkerConstellation();
 
+/** Solve E - e sin E = M for the eccentric anomaly of an elliptic orbit. */
+function eccentricAnomaly(meanAnomaly: number, e: number): number {
+  const M = meanAnomaly - 2 * Math.PI * Math.round(meanAnomaly / (2 * Math.PI));
+  // From M, Newton's method can jump far away on a very eccentric orbit. From pi it is monotone.
+  let E = e < 0.8 ? M : M < 0 ? -Math.PI : Math.PI;
+  for (let iter = 0; iter < 64; iter++) {
+    const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    E -= dE;
+    if (Math.abs(dE) <= 1e-13) return E;
+  }
+  // Rounding can keep the last step just above the limit, so accept a solved equation.
+  if (Math.abs(E - e * Math.sin(E) - M) <= 1e-12) return E;
+  throw new RangeError('eccentric anomaly did not converge');
+}
+
 /** Propagate a Keplerian satellite ephemeris into ECEF position, velocity and clock bias. */
 export function propagateSatelliteEcef(
   sv: SatelliteEphemeris,
@@ -369,14 +386,7 @@ export function propagateSatelliteEcef(
   const e = sv.eccentricity ?? 0;
   const n = Math.sqrt(EARTH_MU / (a * a * a));
   const M = sv.meanAnomaly0Rad + n * dt;
-  let E = M;
-  if (e > 0) {
-    for (let iter = 0; iter < 16; iter++) {
-      const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-      E -= dE;
-      if (Math.abs(dE) <= 1e-13) break;
-    }
-  }
+  const E = e > 0 ? eccentricAnomaly(M, e) : M;
   const cosE = Math.cos(E);
   const sinE = Math.sin(E);
   const sqrtOneMinusE2 = Math.sqrt(1 - e * e);
@@ -528,6 +538,29 @@ function seededNormal(seed: number, sequence: number, prn: number, channel: numb
 }
 
 /**
+ * State of a satellite when it sent the signal that arrives at `timeSec`. The Sagnac term takes
+ * the rotation of the Earth during the travel, because both positions are in the rotating frame.
+ */
+function transmittingSatellite(
+  sv: SatelliteEphemeris,
+  timeSec: number,
+  receiver: readonly number[],
+  useSagnac: boolean
+) {
+  let travelM = 0;
+  // Each pass reduces the error by the satellite speed over the speed of light, about 1e-5.
+  for (let pass = 0; ; pass++) {
+    const state = propagateSatelliteEcef(sv, timeSec - travelM / c);
+    const [x, y] = state.positionEcef;
+    const diffEcef = sub(state.positionEcef, receiver);
+    const geometricRangeM = length(diffEcef);
+    const sagnacM = useSagnac ? (EARTH_OMEGA / c) * (x! * receiver[1]! - y! * receiver[0]!) : 0;
+    if (pass === 4) return { state, diffEcef, geometricRangeM, sagnacM };
+    travelM = geometricRangeM + sagnacM;
+  }
+}
+
+/**
  * Simulate GNSS satellite visibility, raycast occlusion, atmospheric/multipath pseudorange errors,
  * and solve a 4-state (ECEF position + receiver clock bias) weighted least-squares navigation fix.
  */
@@ -577,9 +610,12 @@ export function readGnssSignal(
   let satellitesInView = 0;
 
   for (const sv of constellation) {
-    const state = propagateSatelliteEcef(sv, timeSec);
-    const diffEcef = sub(state.positionEcef, trueEcef);
-    const geometricRangeM = length(diffEcef);
+    const { state, diffEcef, geometricRangeM, sagnacM } = transmittingSatellite(
+      sv,
+      timeSec,
+      trueEcef,
+      useSagnac
+    );
     const losEnu = rxFrame.toEnu(diffEcef);
     const sinEl = Math.max(-1, Math.min(1, losEnu[2]! / geometricRangeM));
     const elevationRad = Math.asin(sinEl);
@@ -622,15 +658,13 @@ export function readGnssSignal(
         occlusionGroups !== undefined
           ? { excludeBody: mount.body, excludeSensors: true, groups: occlusionGroups }
           : { excludeBody: mount.body, excludeSensors: true };
-      const hit = raycast(world, pose.position, worldDir, occlusionMaxDist, filter);
+      // A collider behind the satellite does not block it.
+      const reach = Math.min(occlusionMaxDist, geometricRangeM);
+      const hit = raycast(world, pose.position, worldDir, reach, filter);
       occluded = hit !== undefined;
     }
 
     const used = !occluded || nlosBiasM !== undefined;
-    const sagnacM = useSagnac
-      ? (EARTH_OMEGA / c) *
-        (state.positionEcef[0]! * trueEcef[1]! - state.positionEcef[1]! * trueEcef[0]!)
-      : 0;
 
     let ionoDelayM = 0;
     if (options.ionosphere !== undefined) {

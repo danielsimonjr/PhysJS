@@ -105,7 +105,8 @@ export type SensorDescriptor = Timing &
 
 interface Readings {
   imu: ImuSample;
-  gnss: GnssSample;
+  /** A stream with `signals` returns a GnssSignalSample. Narrow with `'fixValid' in sample`. */
+  gnss: GnssSample | GnssSignalSample;
   magnetometer: MagnetometerSample;
   lidar: ScanFrame<LidarReturn>;
   radar: ScanFrame<RadarReturn>;
@@ -487,7 +488,7 @@ function checkPacket(packet: SensorPacket, d: SensorDescriptor) {
       vector('magnetic field', packet.sample.magneticField);
       break;
     case 'gnss': {
-      const sample = packet.sample as GnssSample | GnssSignalSample;
+      const sample = packet.sample;
       if ('fixValid' in sample) {
         if (typeof sample.fixValid !== 'boolean') throw new RangeError('invalid GNSS fix flag');
         integer('satellitesInView', sample.satellitesInView);

@@ -247,12 +247,18 @@ export function applyMagneticInterference(
   return vector('magnetic field', field);
 }
 
-/** Invert hard-iron and soft-iron calibration: S^-1 * (B_measured - b_hard). */
+/** Invert hard-iron and soft-iron calibration: S^-1 * (B_measured - b_hard). A complete
+ * interference object is accepted, but its anomalies and current fields stay in the result. */
 export function compensateMagnetometer(
   measuredField: NumericInput,
   calibration: MagneticCalibration
 ): number[] {
-  fields('magnetic calibration', calibration, ['hardIron', 'softIron']);
+  fields('magnetic calibration', calibration, [
+    'hardIron',
+    'softIron',
+    'worldAnomalies',
+    'vehicleCurrents',
+  ]);
   let field = vector('measured magnetic field', measuredField);
   if (calibration.hardIron !== undefined) {
     field = sub(field, vector('hardIron', calibration.hardIron));

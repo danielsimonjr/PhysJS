@@ -84,7 +84,8 @@ export function ros2MagneticField(
   });
 }
 
-/** WGS84 latitude and longitude in degrees, ellipsoid height in metres. */
+/** WGS84 latitude and longitude in degrees, ellipsoid height in metres. A sample with
+ * `fixValid: false` gives STATUS_NO_FIX and NaN coordinates. */
 export function ros2NavSatFix(
   frameId: string,
   sample: {
@@ -92,16 +93,18 @@ export function ros2NavSatFix(
     readonly latitude: number;
     readonly longitude: number;
     readonly altitude: number;
+    readonly fixValid?: boolean;
   }
 ) {
   return stamped('sensor_msgs/msg/NavSatFix', frameId, sample.time, (w) => {
-    if (Math.abs(sample.latitude) > 90 || Math.abs(sample.longitude) > 180)
+    const lost = sample.fixValid === false;
+    if (!lost && (Math.abs(sample.latitude) > 90 || Math.abs(sample.longitude) > 180))
       throw new RangeError('invalid WGS84 coordinates');
-    w.byte(0);
-    w.u16(1); // STATUS_FIX, SERVICE_GPS
-    w.f64(sample.latitude);
-    w.f64(sample.longitude);
-    w.f64(sample.altitude);
+    w.byte(lost ? 0xff : 0); // STATUS_NO_FIX is int8 -1, STATUS_FIX is 0
+    w.u16(1); // SERVICE_GPS
+    for (const x of [sample.latitude, sample.longitude, sample.altitude])
+      if (lost) w.unavailable();
+      else w.f64(x);
     zeros(w, 9);
     w.byte(0); // COVARIANCE_TYPE_UNKNOWN
   });

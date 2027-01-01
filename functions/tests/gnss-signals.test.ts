@@ -12,6 +12,8 @@ import {
   readGnssSignal,
   restore,
   restoreSensors,
+  ros2NavSatFix,
+  ros2SensorRecord,
   snapshot,
   snapshotSensors,
   step,
@@ -364,7 +366,124 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     expect(runB).toEqual(runA);
   });
 
+  it('solves the Kepler equation on very eccentric orbits', () => {
+    const a = 40_000_000;
+    for (const e of [0.3, 0.79, 0.8, 0.98, 0.989])
+      for (const mean of [-3, -0.2, -1e-3, 0, 1e-6, 0.01, 0.2, 1, 3, 2 * Math.PI + 0.2, -100]) {
+        const { positionEcef } = propagateSatelliteEcef(
+          {
+            prn: 1,
+            semiMajorAxis: a,
+            eccentricity: e,
+            inclinationRad: 0,
+            raanRad: 0,
+            meanAnomaly0Rad: mean,
+          },
+          0
+        );
+        const E = Math.atan2(
+          positionEcef[1]! / (a * Math.sqrt(1 - e * e)),
+          positionEcef[0]! / a + e
+        );
+        const residual = E - e * Math.sin(E) - mean;
+        expect(Math.sin(residual)).toBeCloseTo(0, 11);
+        expect(Math.cos(residual)).toBeCloseTo(1, 11);
+      }
+  });
+
+  it('observes each satellite where it was when it sent the signal', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const timeSec = 1000;
+    const { observations, fixValid } = readGnssSignal(world, { body }, MADISON, { timeSec });
+    expect(fixValid).toBe(true);
+    // Receiver in WGS84 coordinates.
+    const [lat, lon] = [MADISON.latitude, MADISON.longitude].map((x) => (x * Math.PI) / 180);
+    const e2 = 6.69437999014e-3;
+    const curvature = 6378137 / Math.sqrt(1 - e2 * Math.sin(lat!) ** 2);
+    const across = (curvature + MADISON.altitude) * Math.cos(lat!);
+    const receiver = [
+      across * Math.cos(lon!),
+      across * Math.sin(lon!),
+      (curvature * (1 - e2) + MADISON.altitude) * Math.sin(lat!),
+    ];
+    const constellation = createWalkerConstellation();
+    let largest = 0;
+    for (const o of observations.filter((x) => x.used)) {
+      const sv = constellation.find((x) => x.prn === o.prn)!;
+      // Turn the satellite into the frame of the reception time and solve distance = c x delay.
+      const distance = (delay: number) => {
+        const [x, y, z] = propagateSatelliteEcef(sv, timeSec - delay).positionEcef;
+        const turn = 7.2921151467e-5 * delay;
+        return Math.hypot(
+          x! * Math.cos(turn) + y! * Math.sin(turn) - receiver[0]!,
+          y! * Math.cos(turn) - x! * Math.sin(turn) - receiver[1]!,
+          z! - receiver[2]!
+        );
+      };
+      let d = distance(0);
+      for (let k = 0; k < 6; k++) d = distance(d / 299792458);
+      expect(Math.abs(o.geometricRangeM + o.sagnacM - d)).toBeLessThan(0.005);
+      const atReception = propagateSatelliteEcef(sv, timeSec).positionEcef;
+      const instant = Math.hypot(...atReception.map((x, k) => x - receiver[k]!));
+      largest = Math.max(largest, Math.abs(instant - o.geometricRangeM));
+    }
+    expect(largest).toBeGreaterThan(5);
+  });
+
+  it('does not count a collider behind a low satellite as an obstacle', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const ceiling = addBody(world, { type: 'static', position: [0, 400_000, 0] });
+    addCollider(world, ceiling, {
+      shape: { type: 'box', halfExtents: [2e6, 10, 2e6] },
+      density: 1,
+    });
+    const sample = readGnssSignal(world, { body }, MADISON, {
+      constellation: createWalkerConstellation({
+        planes: 24,
+        satsPerPlane: 48,
+        altitudeM: 200_000,
+      }),
+      elevationMaskDeg: 30,
+      occlusion: { enabled: true },
+    });
+    expect(sample.satellitesInView).toBeGreaterThan(0);
+    expect(sample.observations.some((o) => o.occluded)).toBe(false);
+  });
+
+  it('encodes a lost fix as a ROS message without a fix', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const sensors = createSensorManager(world, [
+      {
+        type: 'gnss',
+        id: 'gps',
+        mount: { body },
+        reference: MADISON,
+        rateHz: 10,
+        signals: { constellation: [] },
+      },
+    ]);
+    step(world, 0.1);
+    updateSensors(sensors);
+    const packets = drainSensorPackets(sensors);
+    expect(packets.length).toBeGreaterThan(0);
+    const { message } = ros2SensorRecord(packets[0]!, '/gps', 'gps');
+    const valid = ros2NavSatFix('gps', { ...MADISON, time: packets[0]!.sample.time });
+    expect(message.data.length).toBe(valid.data.length);
+    // Three coordinates, nine covariances and the covariance type end the message.
+    const coordinates = message.data.length - 1 - 12 * 8;
+    const view = new DataView(message.data.buffer, message.data.byteOffset);
+    for (let k = 0; k < 3; k++) expect(view.getFloat64(coordinates + 8 * k, true)).toBeNaN();
+    const changed = Array.from(message.data.subarray(0, coordinates)).flatMap((x, k) =>
+      x === valid.data[k] ? [] : [[x, valid.data[k]]]
+    );
+    expect(changed).toEqual([[0xff, 0]]);
+  });
+
   it('rejects invalid ephemeris and signal options', () => {
+    expect(createWalkerConstellation({ planes: 1 })).toHaveLength(4);
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const body = addBody(world, { type: 'static' });
     expect(() => createWalkerConstellation({ planes: 0 })).toThrow(RangeError);
@@ -381,6 +500,12 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
         0
       )
     ).toThrow(RangeError);
+    for (const options of [
+      { troposphere: { scaleHeightM: 0 } },
+      { ionosphere: { shellHeightM: -1 } },
+    ])
+      expect(() => readGnssSignal(world, { body }, MADISON, options)).toThrow(RangeError);
+    expect(() => createWalkerConstellation({ altitudeM: 0 })).toThrow(RangeError);
     expect(() => readGnssSignal(world, { body }, MADISON, { elevationMaskDeg: 90 })).toThrow(
       RangeError
     );

@@ -42,6 +42,11 @@ export class Writer {
     const k = this.reserve(8, 8);
     this.data.setFloat64(k, value, true);
   }
+  /** Write a quiet NaN for a reading that is not available. */
+  unavailable() {
+    const k = this.reserve(8, 8);
+    this.data.setFloat64(k, NaN, true);
+  }
   raw(value: Uint8Array) {
     const k = this.reserve(value.byteLength);
     new Uint8Array(this.data.buffer, k, value.byteLength).set(value);

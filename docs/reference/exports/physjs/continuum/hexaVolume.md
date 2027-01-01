@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:374`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L374)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:385`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/hexahedron.ts#L385)
 
 **Usage**
 
 ```ts
-hexaVolume(s, index, displacement)
+hexaVolume(s, index, displacement?)
 ```
 
 Exact current volume in m³ on an orientation-preserving brick map.
@@ -22,7 +22,9 @@ Exact current volume in m³ on an orientation-preserving brick map.
 import { hexaVolume } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hexaVolume(s: Mesh, index: number, displacement?: Float64Array): number
@@ -37,6 +39,6 @@ function hexaVolume(s: Mesh, index: number, displacement?: Float64Array): number
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/hexahedron.ts#L374`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L374)
+- Source [`functions/src/continuum/hexahedron.ts#L385`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/hexahedron.ts#L385)
 
 <!-- END GENERATED -->

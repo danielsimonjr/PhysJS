@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/config.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L59)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/config.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/config.ts#L59)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Contact solver and sleep settings used by `step`.
 import type { SolverDefaults } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SolverDefaults
@@ -60,6 +62,6 @@ interface SolverDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L59)
+- Source [`core/src/config.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/config.ts#L59)
 
 <!-- END GENERATED -->

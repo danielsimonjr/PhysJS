@@ -17,7 +17,9 @@ import {
   type BodyHandle,
   type JointAxis,
   type JointAxisMotor,
+  type JointConstraintTuning,
   type JointDescriptor,
+  type JointEventThresholds,
   type JointHandle,
   type JointRecord,
   type JointTypeRecord,
@@ -93,6 +95,10 @@ const SHARED_KEYS = [
   'enabled',
   'breakForce',
   'breakTorque',
+  'forceThreshold',
+  'torqueThreshold',
+  'constraintHertz',
+  'constraintDampingRatio',
   'userData',
 ];
 const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string> }>(
@@ -122,6 +128,39 @@ function breaking(descriptor: JointDescriptor) {
     thresholds[name] = value;
   }
   return thresholds;
+}
+
+function eventThresholds(input: JointEventThresholds) {
+  const out: { forceThreshold?: number; torqueThreshold?: number } = {};
+  for (const name of ['forceThreshold', 'torqueThreshold'] as const) {
+    const value = input[name];
+    if (value === undefined) continue;
+    readValue(name, value, { components: 1, scalar: true, rule: 'nonNegative' });
+    out[name] = value;
+  }
+  return out;
+}
+
+function constraintTuning(
+  hertz: number | undefined,
+  dampingRatio: number | undefined
+): { constraintHertz?: number; constraintDampingRatio?: number } {
+  if (hertz === undefined) {
+    if (dampingRatio !== undefined)
+      throw new TypeError('constraintDampingRatio requires constraintHertz');
+    return {};
+  }
+  readValue('constraintHertz', hertz, { components: 1, scalar: true, rule: 'nonNegative' });
+  if (dampingRatio !== undefined)
+    readValue('constraintDampingRatio', dampingRatio, {
+      components: 1,
+      scalar: true,
+      rule: 'nonNegative',
+    });
+  return {
+    constraintHertz: hertz,
+    ...(dampingRatio !== undefined && { constraintDampingRatio: dampingRatio }),
+  };
 }
 
 /**
@@ -329,6 +368,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       ? {}
       : checkedControls(world, row.name, lockedAxes, descriptor.axisControls, continuousAxis)),
     ...breaking(descriptor),
+    ...eventThresholds(descriptor),
+    ...constraintTuning(descriptor.constraintHertz, descriptor.constraintDampingRatio),
     ...(continuousAxis && { continuousAxis }),
     ...(descriptor.continuousAngle ||
     continuousAxis ||
@@ -438,10 +479,16 @@ function settledBushing(world: World, joint: JointRecord) {
 
 /** Store winding and elastic history after positions and kinematic targets have been accepted.
  * Queries and trial constraint assembly leave the committed branch unchanged. */
-export function updateHingeAngles(world: World): void {
+export function updateHingeAngles(
+  world: World,
+  skipJoints?: ReadonlySet<JointHandle>,
+  onlyJoints?: ReadonlySet<JointHandle>
+): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
       joint.enabled === false ||
+      skipJoints?.has(id) ||
+      (onlyJoints && !onlyJoints.has(id)) ||
       (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -494,6 +541,81 @@ export function setJointEnabled(world: World, handle: JointHandle, enabled: bool
   if ((joint.enabled !== false) === enabled) return;
   const { enabled: _prev, reaction: _last, ...rest } = joint;
   replaceJoint(world, handle, enabled ? rest : { ...rest, enabled: false });
+}
+
+/**
+ * Configure non-destructive force and torque thresholds on a live joint for
+ * emitting `jointThreshold` events. Omitting a key (or passing `{}` / `undefined`)
+ * clears that threshold. Does not wake sleeping bodies or discard solver state.
+ */
+export function setJointEventThresholds(
+  world: World,
+  handle: JointHandle,
+  thresholds: JointEventThresholds = {}
+): void {
+  const joint = liveJoint(world, handle);
+  requireRecord('joint event thresholds', thresholds);
+  rejectUnknownKeys(
+    'joint event thresholds',
+    thresholds,
+    new Set(['forceThreshold', 'torqueThreshold'])
+  );
+  const next = eventThresholds(thresholds);
+  const { forceThreshold: _f, torqueThreshold: _t, ...rest } = joint;
+  world.joints.byHandle.set(handle, { ...rest, ...next });
+}
+
+/** Set or clear a live joint's inclusive reaction force threshold (N) without waking bodies. */
+export function setJointForceThreshold(
+  world: World,
+  handle: JointHandle,
+  threshold: number | undefined
+): void {
+  const joint = liveJoint(world, handle);
+  if (threshold !== undefined)
+    readValue('forceThreshold', threshold, { components: 1, scalar: true, rule: 'nonNegative' });
+  const { forceThreshold: _prev, ...rest } = joint;
+  world.joints.byHandle.set(
+    handle,
+    threshold === undefined ? rest : { ...rest, forceThreshold: threshold }
+  );
+}
+
+/** Set or clear a live joint's inclusive reaction torque threshold (N m) without waking bodies. */
+export function setJointTorqueThreshold(
+  world: World,
+  handle: JointHandle,
+  threshold: number | undefined
+): void {
+  const joint = liveJoint(world, handle);
+  if (threshold !== undefined)
+    readValue('torqueThreshold', threshold, { components: 1, scalar: true, rule: 'nonNegative' });
+  const { torqueThreshold: _prev, ...rest } = joint;
+  world.joints.byHandle.set(
+    handle,
+    threshold === undefined ? rest : { ...rest, torqueThreshold: threshold }
+  );
+}
+
+/**
+ * Configure or clear soft constraint spring tuning (`hertz`, `dampingRatio`) on a live joint.
+ * Pass `undefined` to revert to solver defaults. Wakes both connected bodies.
+ */
+export function setJointConstraintTuning(
+  world: World,
+  handle: JointHandle,
+  tuning?: JointConstraintTuning
+): void {
+  const joint = liveJoint(world, handle);
+  let next: { constraintHertz?: number; constraintDampingRatio?: number } = {};
+  if (tuning !== undefined) {
+    requireRecord('joint constraint tuning', tuning);
+    rejectUnknownKeys('joint constraint tuning', tuning, new Set(['hertz', 'dampingRatio']));
+    if (tuning.hertz === undefined) throw new TypeError('hertz is required');
+    next = constraintTuning(tuning.hertz, tuning.dampingRatio);
+  }
+  const { constraintHertz: _h, constraintDampingRatio: _d, ...rest } = joint;
+  replaceJoint(world, handle, { ...rest, ...next });
 }
 
 /** Allow or suppress contacts between the connected bodies. A different

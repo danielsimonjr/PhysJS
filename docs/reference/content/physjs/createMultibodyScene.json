@@ -1,0 +1,45 @@
+{
+  "usage": "createMultibodyScene(world, multibody, colliders)",
+  "definition": "`createMultibodyScene(world, multibody, colliders)` attaches body-local `ColliderDescriptor[]` lists onto `kinematic-position` proxy bodies positioned at selected link COM frames inside an existing `world`, returning a `MultibodyScene` (`{ world, multibody, bodies }`).",
+  "details": [
+    "Validates every key in `colliders` against `multibody.links` (`RangeError(\"unknown link <id>\")`) and requires an array value (`TypeError(\"expected collider list\")`).",
+    "Wraps body/collider creation in a world snapshot rollback so any failure leaves `world` unmodified. Synchronizes proxy poses immediately via `forwardKinematics`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { bodyCount, getBodyType, createMultibody, createMultibodyScene, createWorld, getPosition } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a box collider to a pendulum link inside an existing 3-D world and verify its proxy body COM pose.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst mb = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{ id: 'arm', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 2, inertia: [0.3, 0.3, 0.5] }]\n});\nconst scene = createMultibodyScene(world, mb, new Map([\n  ['arm', [{ shape: { type: 'box', halfExtents: [0.5, 0.05, 0.05] }, density: 1 }]]\n]));\nassert.equal(scene.bodies.size, 1);\nassert.deepEqual(getPosition(world, scene.bodies.get('arm')), [0.5, 0, 0]);\nconsole.log(scene.bodies.size, JSON.stringify(getPosition(world, scene.bodies.get('arm'))));",
+      "executed": true,
+      "output": "1 [0.5,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports an empty collider map (no proxy bodies created) or selective collision on specific links.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst scene = createMultibodyScene(world, mb, new Map());\nassert.equal(scene.bodies.size, 0);\nassert.equal(bodyCount(world), 0);\nconsole.log(scene.bodies.size, bodyCount(world));",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Proxy bodies are created with `type: \"kinematic-position\"` in `scene.world`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst scene = createMultibodyScene(world, mb, new Map([['a', [{ shape: { type: 'sphere', radius: 0.2 }, density: 1 }]]]));\nconst type = getBodyType(world, scene.bodies.get('a'));\nassert.equal(type, 'kinematic-position');\nconsole.log(type);",
+      "executed": true,
+      "output": "kinematic-position"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown link ID or non-array collider value throws and rolls back `world` atomically.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst errs = [];\nfor (const map of [new Map([['missing', []]]), new Map([['a', 'not-array']])]) {\n  try { createMultibodyScene(world, mb, map); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nassert.equal(bodyCount(world), 0);\nconsole.log(JSON.stringify(errs), bodyCount(world));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"] 0"
+    }
+  ],
+  "seeAlsoText": "See [`stepMultibodyScene`](stepMultibodyScene.md), [`stepMultibodyScenes`](stepMultibodyScenes.md), and [`createUrdfMultibodyScene`](createUrdfMultibodyScene.md).",
+  "seeAlso": [
+    "stepMultibodyScene",
+    "stepMultibodyScenes",
+    "createUrdfMultibodyScene"
+  ]
+}

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L185)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/fluid.ts#L185)
 
 **Usage**
 
 ```ts
-stepFluid(s, dt, substeps)
+stepFluid(s, dt, substeps?)
 ```
 
 Advance equal substeps and publish pressure and density at the final positions.
@@ -22,7 +22,9 @@ Advance equal substeps and publish pressure and density at the final positions.
 import { stepFluid } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepFluid(s: Fluid, dt: number, substeps?: number): void
@@ -37,6 +39,6 @@ function stepFluid(s: Fluid, dt: number, substeps?: number): void
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/fluid.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L185)
+- Source [`functions/src/continuum/fluid.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/fluid.ts#L185)
 
 <!-- END GENERATED -->

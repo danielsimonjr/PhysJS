@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-machine.ts#L40)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-machine.ts#L40)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A machine bound to a named rotary joint in a scenario.
 import type { ScenarioHydraulicMachine } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioHydraulicMachine
@@ -48,6 +50,6 @@ interface ScenarioHydraulicMachine
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-machine.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-machine.ts#L40)
+- Source [`functions/src/hydraulic-machine.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-machine.ts#L40)
 
 <!-- END GENERATED -->

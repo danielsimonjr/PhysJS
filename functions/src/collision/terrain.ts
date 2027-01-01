@@ -17,7 +17,7 @@ import {
   setColliderShapes,
   type ColliderShapeEdit,
 } from '../world/colliders';
-import { checkCornerPolicy } from './chain';
+import { chainSettings, checkCornerPolicy } from './chain';
 import { validateShape } from './shapes';
 
 /** Shared settings for collision surfaces. */
@@ -101,23 +101,24 @@ function face(
   options: SurfaceOptions | TriangleMeshOptions
 ): ColliderDescriptor {
   const { oneSided, ...rest } = options as TriangleMeshOptions;
-  if (oneSided !== undefined && typeof oneSided !== 'boolean')
-    throw new TypeError('oneSided must be boolean');
   const offset = vertices[0]!.map((_, k) =>
     vertices.reduce((sum, v) => sum + v[k]! / vertices.length, 0)
   );
   const centered = vertices.map((v) => v.map((x, k) => x - offset[k]!));
   const shape =
     vertices.length === 2
-      ? { type: 'segment2d' as const, vertices: [centered[0]!, centered[1]!] as const }
+      ? vertices[0]!.length === 2
+        ? { type: 'segment2d' as const, vertices: [centered[0]!, centered[1]!] as const }
+        : { type: 'segment' as const, vertices: [centered[0]!, centered[1]!] as const }
       : {
           type: 'triangle' as const,
           vertices: [centered[0]!, centered[1]!, centered[2]!] as const,
         };
   validateShape(shape);
+  const sidedness = oneSided === undefined ? {} : chainSettings({ shape, oneSided, density: 1 });
   return {
     ...rest,
-    ...(shape.type === 'triangle' && oneSided !== undefined && { oneSided }),
+    ...sidedness,
     shape,
     offset,
     density: 1,
@@ -155,6 +156,35 @@ export function chain2d(
       ...((closed || i + 2 < p.length || ghostAfter !== undefined) && { ghostAfter: local(i + 2) }),
     };
   });
+}
+
+/** A 3-D polyline of zero-thickness `segment` colliders. Supply flat index pairs in `indices`
+ * or omit `indices` to connect consecutive vertices (optionally closed). */
+export function polyline3d(
+  vertices: readonly NumericInput[],
+  options: SurfaceOptions & { readonly closed?: boolean; readonly indices?: NumericInput } = {}
+): ColliderDescriptor[] {
+  const { closed = false, indices, ...surface } = options;
+  if (typeof closed !== 'boolean') throw new TypeError('closed must be boolean');
+  if (closed && indices !== undefined)
+    throw new RangeError('closed cannot be combined with explicit indices');
+  const p = points(vertices, 3, closed ? 3 : 2);
+  if (indices !== undefined) {
+    if (!Number.isSafeInteger(indices.length) || indices.length <= 0 || indices.length % 2 !== 0)
+      throw new RangeError('expected complete segment index pairs');
+    const out: ColliderDescriptor[] = [];
+    const at = (i: number) => {
+      const k = indices[i]!;
+      if (!Number.isSafeInteger(k) || k < 0 || k >= p.length)
+        throw new RangeError(`invalid vertex index at ${i}`);
+      return p[k]!;
+    };
+    for (let i = 0; i < indices.length; i += 2) out.push(face([at(i), at(i + 1)], surface));
+    return out;
+  }
+  return Array.from({ length: closed ? p.length : p.length - 1 }, (_, i) =>
+    face([p[i]!, p[(i + 1) % p.length]!], surface)
+  );
 }
 
 /** An indexed triangle soup. Indices are flat zero-based triples. */
@@ -415,17 +445,19 @@ export function setTerrainGeometry(
     if (
       !old ||
       old.body !== owner ||
-      (old.shape.type !== 'triangle' && old.shape.type !== 'segment2d') ||
+      (old.shape.type !== 'triangle' &&
+        old.shape.type !== 'segment' &&
+        old.shape.type !== 'segment2d') ||
       old.shape.type !== d.shape.type
     )
       throw new RangeError('expected live matching terrain on one body');
-    const segment = d.shape.type === 'segment2d';
+    const segment2d = d.shape.type === 'segment2d';
     return {
       handle,
       shape: d.shape,
-      offset: d.offset !== undefined ? d.offset : segment ? [0, 0] : [0, 0, 0],
-      rotation: d.rotation !== undefined ? d.rotation : segment ? [0] : [1, 0, 0, 0],
-      ...(segment
+      offset: d.offset !== undefined ? d.offset : segment2d ? [0, 0] : [0, 0, 0],
+      rotation: d.rotation !== undefined ? d.rotation : segment2d ? [0] : [1, 0, 0, 0],
+      ...(segment2d
         ? { oneSided: d.oneSided !== undefined ? d.oneSided : false }
         : d.oneSided !== undefined && { oneSided: d.oneSided }),
       ...(d.cornerPolicy !== undefined && { cornerPolicy: d.cornerPolicy }),

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene.ts#L40)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scene.ts#L42)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Multibody model and its connection to the scene.
 import type { MultibodyScene } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface MultibodyScene
@@ -48,6 +50,6 @@ interface MultibodyScene
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene.ts#L40)
+- Source [`functions/src/multibody/scene.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scene.ts#L42)
 
 <!-- END GENERATED -->

@@ -17,6 +17,7 @@ import {
   VALUE_RULES,
   type BodyTypeRecord,
   type BodyHandle,
+  type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
@@ -57,7 +58,12 @@ import {
 import { coolDetachedClutches } from '../joints/clutch-thermal';
 import { updateHingeAngles } from '../joints/joints';
 import { applySpringLoads, jointLinks, prepareJointRows } from '../joints/rows';
-import { updateTouching, queueContactReports } from './events';
+import {
+  updateTouching,
+  queueContactReports,
+  queueJointThresholdEvents,
+  type JointThresholdSample,
+} from './events';
 import { flattenBodies, readWorldVector } from './planar';
 import { startTargets, finishTargets } from './targets';
 import { constrainVelocity } from './mobility';
@@ -375,7 +381,8 @@ export function beginStep(
   activation?: {
     slots: ReadonlySet<number>;
     links: readonly Pick<ContactManifold, 'bodyA' | 'bodyB'>[];
-  }
+  },
+  skipJoints?: ReadonlySet<JointHandle>
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -384,9 +391,29 @@ export function beginStep(
     collision.selected ?? selectContacts(world, detection, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
-  const jointRows = prepareJointRows(world, dt, hooks?.nscContact);
+  const jointRows = prepareJointRows(world, dt, hooks?.nscContact, skipJoints);
   if (!collision.selected) coolDetachedClutches(world, dt);
-  applySpringLoads(world);
+  // Capture threshold metadata before applySpringLoads() or solve.finish() can remove broken joints.
+  const thresholdMeta = new Map<
+    JointHandle,
+    {
+      readonly bodyA: BodyHandle;
+      readonly bodyB: BodyHandle;
+      readonly forceThreshold?: number;
+      readonly torqueThreshold?: number;
+    }
+  >();
+  for (const [handle, joint] of world.joints.byHandle) {
+    if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
+      thresholdMeta.set(handle, {
+        bodyA: joint.bodyA,
+        bodyB: joint.bodyB,
+        ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+        ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+      });
+    }
+  }
+  const springSamples = applySpringLoads(world, skipJoints);
   const nsc = hooks?.nscContact ? prepareNsc(world, solving, hooks.nscContact) : undefined;
   velocity(world, dt);
   const integrator = INTEGRATORS[world.integrator];
@@ -508,15 +535,48 @@ export function beginStep(
     if (impulses && world.dims === 3) impulses(solve.batch.points, true);
     solve.finish();
     impulses?.(solve.batch.points, false);
-    if (frame) frame.record(solve.batch.points);
-    else queueContactReports(world, solve.batch.points, dt);
+    if (frame) {
+      frame.record(
+        solve.batch.points,
+        [...springSamples, ...(solve.jointThresholdSamples ?? [])],
+        thresholdMeta
+      );
+    } else {
+      queueContactReports(world, solve.batch.points, dt);
+      const graph = world.dims === 3 ? world.solver.box3D : world.solver.box2D;
+      if (graph && graph.step === world.steps + 1) {
+        const samples: JointThresholdSample[] = [];
+        for (const [joint, meta] of thresholdMeta) {
+          const load = graph.joints.get(joint);
+          if (!load) continue;
+          samples.push({
+            joint,
+            bodyA: meta.bodyA,
+            bodyB: meta.bodyB,
+            ...(meta.forceThreshold !== undefined && { forceThreshold: meta.forceThreshold }),
+            ...(meta.torqueThreshold !== undefined && { torqueThreshold: meta.torqueThreshold }),
+            force: load.force,
+            torque: load.torque,
+          });
+        }
+        for (const s of springSamples) {
+          if (!graph.joints.has(s.joint)) samples.push(s);
+        }
+        queueJointThresholdEvents(world, samples);
+      } else {
+        queueJointThresholdEvents(world, [
+          ...springSamples,
+          ...(solve.jointThresholdSamples ?? []),
+        ]);
+      }
+    }
     if (!relax) move();
     if (integrator.dampAfterMotion)
       for (const [slot, row] of integrating(world))
         if (row.dynamic) dampVelocities(store, slot, dt);
     finishTargets(world);
     flattenBodies(world);
-    updateHingeAngles(world);
+    updateHingeAngles(world, skipJoints);
     if (!collision.selected)
       updateSleep(world, dt, activation?.slots, [
         ...links,

@@ -1,0 +1,47 @@
+{
+  "usage": "ros2Odometry(world, link)",
+  "definition": "`ros2Odometry(world, link)` encodes the pose and body-frame linear and angular velocities of `link.body` in 3-D `world` at `world.time` into a `nav_msgs/msg/Odometry` `Ros2Message`.",
+  "details": [
+    "`link` is a `Ros2Transform` (`{ parent, child, body }`). The header `frame_id` is set to `link.parent`, and `child_frame_id` is set to `link.child`. Both must be valid distinct ROS frame IDs and `world.dims` must equal `3`, otherwise a `RangeError` is thrown.",
+    "Encodes the body's world pose via `writePose` (reordering PhysJS internal `[w, x, y, z]` unit quaternions with angles in radians to ROS 2 `[x, y, z, w]` order), followed by 36 zero `float64` pose covariance entries.",
+    "Transforms both world linear velocity (`getLinearVelocity`) and world angular velocity (`getAngularVelocity`, rad/s) into `link.child`'s body-local frame via `directionToLocal(p, ...)`, followed by 36 zero `float64` twist covariance entries.",
+    "Uses `world.time` as the header timestamp and returns `{ type: 'nav_msgs/msg/Odometry', stamp, data }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, ros2Odometry } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode odometry for a 3-D body rotated `+pi/2` rad about `+z` and moving along world `+y`, verifying the twist linear velocity is rotated into body-local `+x`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  mass: 2,\n  position: [3, 4, 0],\n  rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],\n  linearVelocity: [0, 5, 0],\n  angularVelocity: [0, 0, 2],\n});\nconst msg = ros2Odometry(world, { parent: 'odom', child: 'base_link', body });\nassert.equal(msg.type, 'nav_msgs/msg/Odometry');\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst twistOff = msg.data.byteLength - 36 * 8 - 6 * 8;\nconst lin = [v.getFloat64(twistOff, true), v.getFloat64(twistOff + 8, true), v.getFloat64(twistOff + 16, true)];\nconst ang = [v.getFloat64(twistOff + 24, true), v.getFloat64(twistOff + 32, true), v.getFloat64(twistOff + 40, true)];\nassert.ok(Math.abs(lin[0] - 5) < 1e-12);\nassert.ok(Math.abs(lin[1]) < 1e-12);\nassert.ok(Math.abs(lin[2]) < 1e-12);\nassert.ok(Math.abs(ang[2] - 2) < 1e-12);\nassert.ok(Math.abs(ang[0]) < 1e-12);\nassert.ok(Math.abs(ang[1]) < 1e-12);\nconsole.log(lin.map((x) => Number(x.toFixed(4))), ang.map((x) => Number(x.toFixed(4))));",
+      "executed": true,
+      "output": "[5,0,0] [0,0,2]"
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that the encoded orientation uses ROS 2 `[x, y, z, w]` quaternion order and that the 36-element twist covariance is zero-filled.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  mass: 1,\n  position: [1, 2, 3],\n  rotation: [Math.SQRT1_2, 0, Math.SQRT1_2, 0],\n});\nconst msg = ros2Odometry(world, { parent: 'odom', child: 'base', body });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst twistCovOff = msg.data.byteLength - 36 * 8;\nconst poseOff = twistCovOff - 6 * 8 - 36 * 8 - 7 * 8;\nconst q = [v.getFloat64(poseOff + 24, true), v.getFloat64(poseOff + 32, true), v.getFloat64(poseOff + 40, true), v.getFloat64(poseOff + 48, true)];\nlet covZeros = 0;\nfor (let i = 0; i < 36; i++) if (v.getFloat64(twistCovOff + i * 8, true) === 0) covZeros++;\nassert.ok(Math.abs(q[1] - Math.SQRT1_2) < 1e-12);\nassert.ok(Math.abs(q[3] - Math.SQRT1_2) < 1e-12);\nassert.equal(covZeros, 36);\nassert.ok(Math.abs(q[0]) < 1e-12);\nassert.ok(Math.abs(q[2]) < 1e-12);\nconsole.log(q.map((x) => Number(x.toFixed(4))), covZeros);",
+      "executed": true,
+      "output": "[0,0.7071,0,0.7071] 36"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The `stamp` advances with `world.time` and the message embeds directly in an MCAP stream via `encodeRos2Mcap`.",
+      "input": "import { encodeRos2Mcap, step } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0, 0] });\nstep(world, 0.5);\nconst msg = ros2Odometry(world, { parent: 'odom', child: 'base', body });\nconst mcap = encodeRos2Mcap([{ topic: '/odom', message: msg }]);\nassert.equal(msg.stamp, 500000000n);\nassert.ok(mcap.byteLength > msg.data.byteLength);\nconsole.log(msg.stamp, mcap.byteLength > msg.data.byteLength);",
+      "executed": true,
+      "output": "500000000n true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `ros2Odometry` on a 2-D world or with identical `parent` and `child` frame IDs throws a `RangeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst b2 = addBody(w2, { type: 'static' });\nlet dim2 = false;\nlet same = false;\ntry {\n  ros2Odometry(w2, { parent: 'odom', child: 'base', body: b2 });\n} catch (err) {\n  dim2 = err instanceof RangeError;\n}\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b3 = addBody(w3, { type: 'static' });\ntry {\n  ros2Odometry(w3, { parent: 'odom', child: 'odom', body: b3 });\n} catch (err) {\n  same = err instanceof RangeError;\n}\nassert.equal(dim2, true);\nassert.equal(same, true);\nconsole.log(dim2, same);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2Transforms`](ros2Transforms.md), [`ros2BodyState`](ros2BodyState.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "ros2Transforms",
+    "ros2BodyState",
+    "encodeRos2Mcap"
+  ]
+}

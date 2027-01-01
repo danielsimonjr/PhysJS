@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L100)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-cluster-scenario.ts#L100)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface ScenarioClusterPiece
 import type { ScenarioClusterPiece } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioClusterPiece
@@ -48,6 +50,6 @@ interface ScenarioClusterPiece
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L100)
+- Source [`functions/src/soft-cluster-scenario.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-cluster-scenario.ts#L100)
 
 <!-- END GENERATED -->

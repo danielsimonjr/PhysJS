@@ -559,6 +559,11 @@ The five moving cases use `movingSupports: true`, `oneSided: true`, warm startin
 
 These are upper bounds over both bodies. The first four cases matched the native recycling schedule and persisted point counts on every frame. Total normal impulse differed by less than 0.0000004 N·s per step and the free plate test conserved linear momentum within 10⁻¹² kg·m/s. In the hull test, a triangle can leave current detection before Box3D releases the footprint. Eight frame-level recycling decisions differed, with up to one point of persistence difference and less than 0.00075 N·s of normal impulse difference per step.
 
+For rotating supports beyond 10 degrees or multi-material/multi-slope meshes, `box3DContactHooks` also provides two opt-in controls (both off/merged by default to preserve Box3D 0.1.0 trace parity):
+
+- `persistMovingPatches: true` (requires `movingSupports: true`): co-rotates cached mesh normals and anchor frames with the moving support so persistence depends only on relative solid-to-support rotation/slip, and recycles clusters independently rather than all-or-nothing. A triangle that leaves detection, or that a filter or `preSolve` rejects, forces a fresh clip of its cluster.
+- `splitResponse: 'merged' | 'cluster' | 'material'` (default `'merged'`): `'cluster'` averages friction, restitution and conveyor velocity independently per slope/normal cluster, and `'material'` additionally partitions coplanar seams by effective material, belt velocity and `userMaterialId` so opposing belts or dissimilar friction zones apply independent impulses. When `'material'` yields more than one patch, Coulomb friction is solved at each contact point and the patch has no separate twist limit.
+
 #### Several Box3D solves per contact update
 
 Choose `substeps` when a rotating support or stack needs more frequent impulse and position updates between collision checks. Use the same live mesh handles as above.
@@ -642,7 +647,7 @@ With the option enabled on the earlier 0.4 rad/s turntable, both engines reused 
 
 ### One-sided chains
 
-An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Contacts, overlaps, ray and shape casts and continuous collision detection observe this winding. Point queries, nearest-point projection and broadphase bounds remain geometric.
+An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Solid contacts, solid continuous collision detection, and scene queries (overlaps, rays, shape casts) observe this winding; live sensor overlaps and `stepContinuous({ sweepSensors: true })` swept sensor crossings evaluate one-sided 2-D chains and heightfields two-sided. Point queries, nearest-point projection and broadphase bounds remain geometric. At a convex corner, the default `cornerPolicy: 'unique'` gives one segment ownership of the front-side sensor overlap.
 
 Use `addChain` for a live one-sided chain owned by a body. Pass at least two body-local vertices for an open chain or three for a loop. A loop closes automatically, so omit the repeated start vertex. An open chain can have `ghostBefore` and `ghostAfter` neighbours beyond its endpoints in body coordinates. Use the actual adjoining points from the next section of terrain when joining multiple open chains. Omitting a neighbour leaves that end exposed. A loop computes both neighbours automatically.
 

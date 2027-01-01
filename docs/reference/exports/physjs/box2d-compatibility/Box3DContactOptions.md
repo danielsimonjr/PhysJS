@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1164`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-patch.ts#L1164)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1432`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-patch.ts#L1432)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Live Box3D rigid contact controls. A mesh is one group of triangle handles.
 import type { Box3DContactOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Box3DContactOptions
@@ -38,28 +40,38 @@ interface Box3DContactOptions
 - `readonly meshes?: readonly (readonly ColliderHandle[])[]` — Each nonempty mesh belongs to one body. A triangle can only occur once.
 <a id="member-movingsupports"></a>
 - `readonly movingSupports?: boolean` — Use Box3D's moving-support compliance and allow rotating and multi-patch anchor reuse within the world contact recycling distance. Default false.
+<a id="member-persistmovingpatches"></a>
+- `readonly persistMovingPatches?: boolean` — Co-rotate cached mesh normals with rotating supports and recycle clusters independently. A triangle that leaves the admitted contacts, or that a filter or preSolve rejects, forces a fresh clip of its cluster. Requires `movingSupports: true`. Default false.
+<a id="member-splitresponse"></a>
+- `readonly splitResponse?: "cluster" | "material" | "merged"` — Control how multi-slope or multi-material mesh patches average contact materials: `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal), or `'material'` (independent per material/belt/userMaterialId zone).
 <a id="member-recyclesolids"></a>
 - `readonly recycleSolids?: boolean` — Use bounded two-body contact patches for pairs of hulls, spheres or capsules. Distance and per-body recycling controls still apply. Default false.
 <a id="member-onesided"></a>
 - `readonly oneSided?: boolean` — Cull contacts on the back of registered triangles in the solve only. Default false.
 <a id="member-identifyedges"></a>
 - `readonly identifyEdges?: boolean` — Resolve shared sphere features and near-flat lateral edge contacts. Default true.
+<a id="member-frictioncallback"></a>
+- `readonly frictionCallback?: Box3DMixCallback` — Custom friction mixing callback receiving both coefficients and `userMaterialId`s.
+<a id="member-restitutioncallback"></a>
+- `readonly restitutionCallback?: Box3DMixCallback` — Custom restitution mixing callback receiving both coefficients and `userMaterialId`s.
 <a id="member-hertz"></a>
 - `readonly hertz?: number` — Normal spring frequency in Hz. Default 30.
 <a id="member-dampingratio"></a>
 - `readonly dampingRatio?: number` — Normal damping ratio. Default 10.
 <a id="member-maxspeed"></a>
 - `readonly maxSpeed?: number` — Maximum overlap recovery speed in m/s. Default 3.
+<a id="member-maxlinearspeed"></a>
+- `readonly maxLinearSpeed?: number` — Optional linear speed cap applied after each substep, m/s.
 
 ## See Also
 
-[`box3DContactHooks`](box3DContactHooks.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md) · [`BoxBodyHit`](BoxBodyHit.md)
+[`box3DContactHooks`](box3DContactHooks.md) · [`Box3DMixCallback`](Box3DMixCallback.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1164`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-patch.ts#L1164)
+- Source [`functions/src/box-patch.ts#L1432`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-patch.ts#L1432)
 
 <!-- END GENERATED -->

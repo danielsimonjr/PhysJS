@@ -1,0 +1,69 @@
+{
+  "usage": "getBodyContacts(world, body)",
+  "definition": "`getBodyContacts(world, body)` returns the solid contact pairs of `body` that the last detection pass recorded, as an array of `ActiveContact` records.",
+  "details": [
+    "Each record has `colliderA`, `colliderB`, `bodyA`, `bodyB`, `key` and `impulses`. A record also has `silentStart: true` when no begin event was emitted for the pair. `colliderA` is the lower collider handle.",
+    "`key` is the text `colliderA:colliderB`. The solver uses it as the pair key.",
+    "`impulses` holds one entry for each cached contact point. `normal` and `tangent` are accumulated impulses in N s, and `position` is a world point in metres with 3 components.",
+    "The function reads stored data. It does not run a collision query. A world with no step yet gives an empty array.",
+    "A step detects contacts at the poses that the bodies have at the start of the step. It moves the bodies after that. The list therefore describes the poses before the motion, and a later `setPosition` does not change it.",
+    "A pair is recorded only when at least one contact point has a depth of 0 or more. A pair that is only inside the contact margin of 0.02 m is not recorded.",
+    "A pair is omitted when it involves a sensor, a disabled collider or a collider of a disabled body, or when one of its colliders was removed.",
+    "`impulses` is empty when a `preSolve` hook suppressed the response. It is also empty after an ordinary step of a world with `warmStart: false`. It is also empty for a pair in which no body is dynamic and awake, for example a sleeping body on a static floor.",
+    "The records are copies. A change to a returned record does not change the world.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodyContacts, getLinearVelocity, getMass, getSensorOverlaps, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A ball moves into a wall. The wall body and the ball body report the same pair, with the key `1:2`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0], linearVelocity: [-1, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst contacts = getBodyContacts(world, ball);\nassert.equal(contacts.length, 1);\nassert.equal(contacts[0].key, '1:2');\nassert.deepEqual(getBodyContacts(world, wall), contacts);\nconsole.log(contacts.map((c) => c.key));",
+      "executed": true,
+      "output": "[\"1:2\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "A body can have several contacts. A ball in a corner touches the floor and the wall, so the count is 2.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst solid = (position, halfExtents) => {\n  const body = addBody(world, { type: 'static', position });\n  addCollider(world, body, { shape: { type: 'box', halfExtents }, density: 1 });\n  return body;\n};\nconst floor = solid([0, -1, 0], [5, 1, 5]);\nconst wall = solid([-1, 5, 0], [1, 5, 5]);\nconst ball = addBody(world, { type: 'dynamic', position: [0.49, 0.49, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst others = getBodyContacts(world, ball).map((c) => c.bodyA);\nassert.deepEqual(others, [floor, wall]);\nconsole.log(others.length);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The normal impulse stops the ball. It equals the mass times the change of velocity, in N s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0], solver: { baumgarte: 0 } });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0], linearVelocity: [-1, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mass = getMass(world, ball);\nstep(world, 0.01);\nconst change = getLinearVelocity(world, ball)[0] - -1;\nconst impulse = getBodyContacts(world, ball)[0].impulses[0].normal;\nassert.ok(Math.abs(impulse - mass * change) < 1e-9);\nassert.ok(Math.abs(change - 1) < 1e-9);\nconsole.log(change.toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Sensor pairs go to `getSensorOverlaps`. The body list has 0 records and the sensor list has 1 collider.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst zone = addBody(world, { type: 'static' });\nconst sensor = addCollider(world, zone, { shape: { type: 'circle', radius: 1 }, density: 1, sensor: true });\nconst ball = addBody(world, { type: 'dynamic' });\nconst part = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst contacts = getBodyContacts(world, ball);\nconst visitors = getSensorOverlaps(world, sensor);\nassert.equal(contacts.length, 0);\nassert.deepEqual(visitors, [part]);\nconsole.log({ contacts: contacts.length, visitors: visitors.length });",
+      "executed": true,
+      "output": "{\"contacts\":0,\"visitors\":1}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The list is a record of the last pass. After a move of 9 m it still has 1 contact, and the next step clears it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nsetPosition(world, ball, [9.99, 0]);\nconst stale = getBodyContacts(world, ball).length;\nstep(world, 0.01);\nconst fresh = getBodyContacts(world, ball).length;\nassert.deepEqual([stale, fresh], [1, 0]);\nconsole.log({ stale, fresh });",
+      "executed": true,
+      "output": "{\"stale\":1,\"fresh\":0}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` reads the 1 contact of an unrelated body of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'static' });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nfor (const x of [0, 0.9]) {\n  const body = addBody(b, { type: 'dynamic', position: [x, 0] });\n  addCollider(b, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nstep(b, 0.01);\nconst count = getBodyContacts(b, fromA).length;\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    }
+  ],
+  "seeAlsoText": "See [`getColliderContacts`](getColliderContacts.md) for the contacts of one collider, [`getSensorOverlaps`](getSensorOverlaps.md) for sensor pairs, [`findContacts`](findContacts.md) for a new query at the current poses, [`stepWithReports`](stepWithReports.md) for the solved points of one step, and [`step`](step.md).",
+  "seeAlso": [
+    "getColliderContacts",
+    "getSensorOverlaps",
+    "findContacts",
+    "stepWithReports",
+    "step"
+  ]
+}

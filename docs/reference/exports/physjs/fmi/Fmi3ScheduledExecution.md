@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L142)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L142)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A serial host forwards clockUpdate from inside activateModelPartition.
 import type { Fmi3ScheduledExecution } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3ScheduledExecution
@@ -33,31 +35,31 @@ interface Fmi3ScheduledExecution
 <a id="member-activatemodelpartition"></a>
 - `activateModelPartition(reference: number, time: number, clockUpdate: () => void): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getclock"></a>
-- `getClock(references: Uint32Array): readonly boolean[]` — *Unverified: no doc comment*
+- `getClock?(references: Uint32Array): readonly boolean[]` — *Unverified: no doc comment*
 <a id="member-getintervaldecimal"></a>
-- `getIntervalDecimal(reference: number): Fmi3Interval` — *Unverified: no doc comment*
+- `getIntervalDecimal?(reference: number): Fmi3Interval` — *Unverified: no doc comment*
 <a id="member-getshiftdecimal"></a>
-- `getShiftDecimal(reference: number): number` — *Unverified: no doc comment*
+- `getShiftDecimal?(reference: number): number` — *Unverified: no doc comment*
 <a id="member-setintervaldecimal"></a>
-- `setIntervalDecimal(reference: number, period: number): Fmi3Status` — *Unverified: no doc comment*
+- `setIntervalDecimal?(reference: number, period: number): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getdirectionalderivative"></a>
 - `getDirectionalDerivative?: FmiDerivative` — *Unverified: no doc comment*
 <a id="member-getadjointderivative"></a>
 - `getAdjointDerivative?: FmiDerivative` — *Unverified: no doc comment*
 <a id="member-getoutputderivatives"></a>
-- `getOutputDerivatives(requests: [number, number][], count?: number): Float64Array` — WIT reference/order pairs with optional flattened native result width.
+- `getOutputDerivatives?(requests: [number, number][], count?: number): Float64Array` — WIT reference/order pairs with optional flattened native result width.
 <a id="member-enterconfigurationmode"></a>
-- `enterConfigurationMode(): Fmi3Status` — *Unverified: no doc comment*
+- `enterConfigurationMode?(): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-exitconfigurationmode"></a>
-- `exitConfigurationMode(): Fmi3Status` — *Unverified: no doc comment*
+- `exitConfigurationMode?(): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-enterinitializationmode"></a>
 - `enterInitializationMode(tolerance: number | undefined, startTime: number, stopTime: number | undefined): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-exitinitializationmode"></a>
 - `exitInitializationMode(): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getfmustate"></a>
-- `getFmuState(): Uint8Array` — *Unverified: no doc comment*
+- `getFmuState?(): Uint8Array` — *Unverified: no doc comment*
 <a id="member-setfmustate"></a>
-- `setFmuState(bytes: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
+- `setFmuState?(bytes: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-terminate"></a>
 - `terminate(): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-reset"></a>
@@ -65,55 +67,55 @@ interface Fmi3ScheduledExecution
 <a id="member-getfloat64"></a>
 - `getFloat64(ref: Uint32Array, count?: number): Float64Array` — *Unverified: no doc comment*
 <a id="member-getfloat32"></a>
-- `getFloat32(ref: Uint32Array, count?: number): Float32Array` — *Unverified: no doc comment*
+- `getFloat32?(ref: Uint32Array, count?: number): Float32Array` — *Unverified: no doc comment*
 <a id="member-getint8"></a>
-- `getInt8(ref: Uint32Array, count?: number): Int8Array` — *Unverified: no doc comment*
+- `getInt8?(ref: Uint32Array, count?: number): Int8Array` — *Unverified: no doc comment*
 <a id="member-getuint8"></a>
-- `getUint8(ref: Uint32Array, count?: number): Uint8Array` — *Unverified: no doc comment*
+- `getUint8?(ref: Uint32Array, count?: number): Uint8Array` — *Unverified: no doc comment*
 <a id="member-getint16"></a>
-- `getInt16(ref: Uint32Array, count?: number): Int16Array` — *Unverified: no doc comment*
+- `getInt16?(ref: Uint32Array, count?: number): Int16Array` — *Unverified: no doc comment*
 <a id="member-getuint16"></a>
-- `getUint16(ref: Uint32Array, count?: number): Uint16Array` — *Unverified: no doc comment*
+- `getUint16?(ref: Uint32Array, count?: number): Uint16Array` — *Unverified: no doc comment*
 <a id="member-getint32"></a>
-- `getInt32(ref: Uint32Array, count?: number): Int32Array` — *Unverified: no doc comment*
+- `getInt32?(ref: Uint32Array, count?: number): Int32Array` — *Unverified: no doc comment*
 <a id="member-getuint32"></a>
-- `getUint32(ref: Uint32Array, count?: number): Uint32Array` — *Unverified: no doc comment*
+- `getUint32?(ref: Uint32Array, count?: number): Uint32Array` — *Unverified: no doc comment*
 <a id="member-getint64"></a>
-- `getInt64(ref: Uint32Array, count?: number): BigInt64Array` — *Unverified: no doc comment*
+- `getInt64?(ref: Uint32Array, count?: number): BigInt64Array` — *Unverified: no doc comment*
 <a id="member-getuint64"></a>
-- `getUint64(ref: Uint32Array, count?: number): BigUint64Array` — *Unverified: no doc comment*
+- `getUint64?(ref: Uint32Array, count?: number): BigUint64Array` — *Unverified: no doc comment*
 <a id="member-getboolean"></a>
-- `getBoolean(ref: Uint32Array, count?: number): boolean[]` — *Unverified: no doc comment*
+- `getBoolean?(ref: Uint32Array, count?: number): boolean[]` — *Unverified: no doc comment*
 <a id="member-getstring"></a>
-- `getString(ref: Uint32Array, count?: number): string[]` — *Unverified: no doc comment*
+- `getString?(ref: Uint32Array, count?: number): string[]` — *Unverified: no doc comment*
 <a id="member-getbinary"></a>
-- `getBinary(ref: Uint32Array, count?: number): Uint8Array[]` — *Unverified: no doc comment*
+- `getBinary?(ref: Uint32Array, count?: number): Uint8Array[]` — *Unverified: no doc comment*
 <a id="member-setfloat64"></a>
 - `setFloat64(ref: Uint32Array, data: Float64Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setfloat32"></a>
-- `setFloat32(ref: Uint32Array, data: Float32Array): Fmi3Status` — *Unverified: no doc comment*
+- `setFloat32?(ref: Uint32Array, data: Float32Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setint8"></a>
-- `setInt8(ref: Uint32Array, data: Int8Array): Fmi3Status` — *Unverified: no doc comment*
+- `setInt8?(ref: Uint32Array, data: Int8Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setuint8"></a>
-- `setUint8(ref: Uint32Array, data: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
+- `setUint8?(ref: Uint32Array, data: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setint16"></a>
-- `setInt16(ref: Uint32Array, data: Int16Array): Fmi3Status` — *Unverified: no doc comment*
+- `setInt16?(ref: Uint32Array, data: Int16Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setuint16"></a>
-- `setUint16(ref: Uint32Array, data: Uint16Array): Fmi3Status` — *Unverified: no doc comment*
+- `setUint16?(ref: Uint32Array, data: Uint16Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setint32"></a>
-- `setInt32(ref: Uint32Array, data: Int32Array): Fmi3Status` — *Unverified: no doc comment*
+- `setInt32?(ref: Uint32Array, data: Int32Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setuint32"></a>
-- `setUint32(ref: Uint32Array, data: Uint32Array): Fmi3Status` — *Unverified: no doc comment*
+- `setUint32?(ref: Uint32Array, data: Uint32Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setint64"></a>
-- `setInt64(ref: Uint32Array, data: BigInt64Array): Fmi3Status` — *Unverified: no doc comment*
+- `setInt64?(ref: Uint32Array, data: BigInt64Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setuint64"></a>
-- `setUint64(ref: Uint32Array, data: BigUint64Array): Fmi3Status` — *Unverified: no doc comment*
+- `setUint64?(ref: Uint32Array, data: BigUint64Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setboolean"></a>
-- `setBoolean(ref: Uint32Array, data: boolean[]): Fmi3Status` — *Unverified: no doc comment*
+- `setBoolean?(ref: Uint32Array, data: boolean[]): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setstring"></a>
-- `setString(ref: Uint32Array, data: string[]): Fmi3Status` — *Unverified: no doc comment*
+- `setString?(ref: Uint32Array, data: string[]): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-setbinary"></a>
-- `setBinary(ref: Uint32Array, data: Uint8Array[]): Fmi3Status` — *Unverified: no doc comment*
+- `setBinary?(ref: Uint32Array, data: Uint8Array[]): Fmi3Status` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -124,6 +126,6 @@ interface Fmi3ScheduledExecution
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L142)
+- Source [`functions/src/fmi/schedule.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L142)
 
 <!-- END GENERATED -->

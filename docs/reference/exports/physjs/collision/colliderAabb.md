@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/broadphase.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/broadphase.ts#L55)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/broadphase.ts:87`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/broadphase.ts#L87)
 
 **Usage**
 
 ```ts
-colliderAabb(world, collider, margin)
+colliderAabb(world, collider, margin?)
 ```
 
 The world bounding box of a collider, grown by `margin`.
@@ -22,7 +22,9 @@ The world bounding box of a collider, grown by `margin`.
 import { colliderAabb } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function colliderAabb(world: World, collider: ColliderRecord, margin?: number): Aabb
@@ -30,13 +32,13 @@ function colliderAabb(world: World, collider: ColliderRecord, margin?: number): 
 
 ## See Also
 
-[`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md) · [`castShapePair`](castShapePair.md) · [`CastVisit`](CastVisit.md)
+[`getBodyAabb`](getBodyAabb.md) · [`resetBroadphaseTree`](resetBroadphaseTree.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/broadphase.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/broadphase.ts#L55)
+- Source [`functions/src/collision/broadphase.ts#L87`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/broadphase.ts#L87)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L45)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soil.ts#L48)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Soil grid and material settings.
 import type { SoilOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoilOptions
@@ -52,6 +54,8 @@ interface SoilOptions
 - `readonly layers?: readonly SoilLayer[]` — Boundaries ordered by increasing depth below each reference elevation.
 <a id="member-layerresponse"></a>
 - `readonly layerResponse?: "integrated" | "local"` — Accumulate material increments, or use the hit material at total depth. Default integrated.
+<a id="member-layermixing"></a>
+- `readonly layerMixing?: SoilMixingOptions` — Optional vertical inter-layer mixing and conservative spoil composition transport.
 <a id="member-bekkerkc"></a>
 - `readonly bekkerKc: number` — Bekker moduli. Pressure = (Kc / width + Kphi) * sinkage ** exponent.
 <a id="member-bekkerkphi"></a>
@@ -78,6 +82,6 @@ interface SoilOptions
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L45)
+- Source [`functions/src/soil.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soil.ts#L48)
 
 <!-- END GENERATED -->

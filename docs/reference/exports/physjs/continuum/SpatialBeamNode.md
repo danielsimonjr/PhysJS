@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:162`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L162)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:162`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L162)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Beam node in three dimensions.
 import type { SpatialBeamNode } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SpatialBeamNode
@@ -40,12 +42,12 @@ interface SpatialBeamNode
 - `readonly localTorque?: readonly number[]` — Additional follower torque in the node frame, initially aligned with the world.
 <a id="member-position"></a>
 - `readonly position: readonly number[]` — *Unverified: no doc comment*
-<a id="member-mass"></a>
-- `readonly mass?: number` — Optional point mass (kg) and principal moments about world axes (kg m²).
 <a id="member-fixed"></a>
 - `readonly fixed?: readonly boolean[]` — Restrain translations x, y, z followed by rotations about x, y, z.
 <a id="member-load"></a>
 - `readonly load?: readonly number[]` — World force (N) followed by moment (N m).
+<a id="member-mass"></a>
+- `readonly mass?: number` — Optional point mass (kg) and principal moments about world axes (kg m²).
 
 ## See Also
 
@@ -56,6 +58,6 @@ interface SpatialBeamNode
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L162`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L162)
+- Source [`functions/src/continuum/spatial-beam.ts#L162`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L162)
 
 <!-- END GENERATED -->

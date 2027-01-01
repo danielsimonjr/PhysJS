@@ -1,0 +1,47 @@
+{
+  "usage": "snapshotScenario(scene)",
+  "definition": "`snapshotScenario(scene)` serializes the initial `Scenario` document, binary `World` snapshot, and all live named scenario subsystem states (controllers, hydraulics, hydraulic rail, shell tires, fluid coupling, soils, chains, voxel grids, soft bodies, separations, soft clusters, cluster joints, and reduced mechanisms) into a single version-1 binary `ArrayBuffer` envelope.",
+  "details": [
+    "Returns an `ArrayBuffer` encoded with `magic: 'PHYSJS-SCENARIO'` and `version: 1` via `encodeEnvelope`, embedding `new Uint8Array(snapshot(scene.world))` alongside the subsystem state maps.",
+    "Validates that all named bindings declared in `scene.scenario` (bodies, chains, voxel grids, soils, dynamic vehicle chassis, shell tires, hydraulics, rail/hose/machines, fluid boundaries, soft skins, soft clusters, cluster joints, and soft separation history) are still intact before encoding; throws a `RangeError` if any binding was removed or altered outside the scenario API.",
+    "Optional subsystem fields (`hydraulics`, `hydraulicRail`, `reduced`, `shellTires`, `fluid`, `soils`, `chains`, `voxelGrids`, `separations`, `softBodies`, `softClusters`, `softClusterJoints`) are included only when present in `scene`.",
+    "Does not advance or mutate `scene.world`; pair with `restoreScenario` to resume an exact independent copy of the entire scenario."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { checksum, createScenario, getPosition, removeBody, restoreScenario, snapshotScenario, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a scenario, capture a binary scenario checkpoint, and verify the returned `ArrayBuffer` restores to the same world checksum.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -10] },\n  assets: [{ id: 'ball', body: { type: 'dynamic', mass: 1 } }],\n  instances: [{ id: 'b1', asset: 'ball', position: [0, 5] }],\n});\nstep(scene.world, 0.1);\nconst buf = snapshotScenario(scene);\nassert.ok(buf instanceof ArrayBuffer);\nassert.ok(buf.byteLength > 0);\nconst restored = restoreScenario(buf);\nassert.equal(checksum(restored.world), checksum(scene.world));\nassert.deepEqual(getPosition(restored.world, restored.bodies.get('b1')), getPosition(scene.world, scene.bodies.get('b1')));\nconsole.log(buf instanceof ArrayBuffer, buf.byteLength > 0, checksum(restored.world) === checksum(scene.world));",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Capture a scenario containing a hydraulic actuator and verify the updated hydraulic state survives round-trip restoration.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [\n    { id: 'base', body: { type: 'static' } },\n    { id: 'piston', body: { type: 'dynamic', mass: 5 } },\n  ],\n  instances: [\n    { id: 'a', asset: 'base', position: [0, 0] },\n    { id: 'b', asset: 'piston', position: [1, 0] },\n  ],\n  hydraulics: [{\n    id: 'h1',\n    bodyA: 'a',\n    bodyB: 'b',\n    anchorA: [0, 0],\n    anchorB: [0, 0],\n    referenceLength: 1,\n    options: { supply: 2e7, tank: 1e5 },\n    state: { spool: 0.25, pressures: [2e6, 1e6] },\n  }],\n});\nconst buf = snapshotScenario(scene);\nconst resumed = restoreScenario(buf);\nconst hState = resumed.hydraulics.get('h1').state;\nassert.equal(hState.spool, 0.25);\nassert.deepEqual(Array.from(hState.pressures), [2e6, 1e6]);\nassert.equal(hState.pressures[0], 2000000);\nconsole.log(hState.spool, Array.from(hState.pressures));",
+      "executed": true,
+      "output": "0.25 [2000000,1000000]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`snapshotScenario` leaves `scene.world` unchanged and is deterministic: two consecutive checkpoints of the same scene produce identical byte arrays.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{ id: 'box', body: { type: 'dynamic', mass: 2 } }],\n  instances: [{ id: 'k', asset: 'box', position: [1, 2] }],\n});\nconst before = checksum(scene.world);\nconst a = new Uint8Array(snapshotScenario(scene));\nconst b = new Uint8Array(snapshotScenario(scene));\nassert.equal(checksum(scene.world), before);\nassert.equal(a.length, b.length);\nassert.equal(a.every((v, i) => v === b[i]), true);\nconsole.log(a.length === b.length, checksum(scene.world) === before);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing a named scenario body from `scene.world` breaks the scenario binding invariant and causes `snapshotScenario` to throw.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{ id: 'box', body: { type: 'dynamic', mass: 1 } }],\n  instances: [{ id: 'b1', asset: 'box', position: [0, 0] }],\n});\nremoveBody(scene.world, scene.bodies.get('b1'));\nlet threw = false;\ntry {\n  snapshotScenario(scene);\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`restoreScenario`](restoreScenario.md) to resume a checkpoint, [`snapshot`](../world/snapshot.md) for raw `World` snapshots, and [`serializeScenario`](serializeScenario.md) for initial conditions.",
+  "seeAlso": [
+    "restoreScenario",
+    "snapshot",
+    "serializeScenario"
+  ]
+}

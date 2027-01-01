@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:2`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L2)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:2`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/description.ts#L2)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Read the element tree supplied by the application's XML parser.
 import type { FmiXmlNode } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface FmiXmlNode
@@ -37,7 +39,7 @@ interface FmiXmlNode
 <a id="member-childnodes"></a>
 - `readonly childNodes: ArrayLike<FmiXmlNode>` — *Unverified: no doc comment*
 <a id="member-getattribute"></a>
-- `getAttribute(name: string): string | null` — *Unverified: no doc comment*
+- `getAttribute?(name: string): string | null` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -48,6 +50,6 @@ interface FmiXmlNode
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/description.ts#L2`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L2)
+- Source [`functions/src/fmi/description.ts#L2`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/description.ts#L2)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:130`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-load.ts#L130)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:130`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L130)
 
 **Usage**
 
 ```ts
-applySoftClusterForce(cluster, force, point)
+applySoftClusterForce(cluster, force, point?)
 ```
 
 Queue a world force in N for the next step, optionally at a world point.
@@ -22,7 +22,9 @@ Queue a world force in N for the next step, optionally at a world point.
 import { applySoftClusterForce } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applySoftClusterForce(cluster: SoftCluster, force: NumericInput, point?: NumericInput): void
@@ -37,6 +39,6 @@ function applySoftClusterForce(cluster: SoftCluster, force: NumericInput, point?
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-load.ts#L130`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-load.ts#L130)
+- Source [`functions/src/continuum/soft-cluster-load.ts#L130`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L130)
 
 <!-- END GENERATED -->

@@ -201,10 +201,19 @@ export function testContact(
   }
   if (near.separation > limit) return;
   let normal = near.normal;
+  // Box2D 3.2.0 evaluates sensor pairs against chains with two-sided distance proxies
+  // rather than one-sided solid surface or corner ownership rules.
+  const sensorPair = !!(a.record.sensor || b.record.sensor);
   const chainA =
-    a.record.cornerPolicy === 'box2d' && B.planar && b.record.shape.type !== 'segment2d';
+    !sensorPair &&
+    a.record.cornerPolicy === 'box2d' &&
+    B.planar &&
+    b.record.shape.type !== 'segment2d';
   const chainB =
-    b.record.cornerPolicy === 'box2d' && A.planar && a.record.shape.type !== 'segment2d';
+    !sensorPair &&
+    b.record.cornerPolicy === 'box2d' &&
+    A.planar &&
+    a.record.shape.type !== 'segment2d';
   if (chainA || chainB) {
     const patch = chainA
       ? chainPatch(a.record, A, B, near, true)

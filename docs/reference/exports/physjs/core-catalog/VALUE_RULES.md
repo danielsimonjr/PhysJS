@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/value-rules.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/value-rules.ts#L21)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/value-rules.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/value-rules.ts#L21)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 VALUE_RULES
 ```
 
-Every {@link ValueRule}, keyed by name.
+Every ValueRule, keyed by name.
 
 ## Import
 
@@ -22,7 +22,9 @@ Every {@link ValueRule}, keyed by name.
 import { VALUE_RULES } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const VALUE_RULES: Readonly<Record<ValueRule, ValueRuleRecord>>
@@ -37,6 +39,6 @@ const VALUE_RULES: Readonly<Record<ValueRule, ValueRuleRecord>>
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/value-rules.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/value-rules.ts#L21)
+- Source [`core/src/catalog/value-rules.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/value-rules.ts#L21)
 
 <!-- END GENERATED -->

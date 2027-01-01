@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sphere.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-sphere.ts#L35)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sphere.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sphere.ts#L35)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Rigid sphere or capsule to shell contact. Stiffnesses and dashpots are per probe
 import type { ShellSphereContact } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShellSphereContact
@@ -41,13 +43,13 @@ interface ShellSphereContact
 <a id="member-maxpenetrationfraction"></a>
 - `readonly maxPenetrationFraction?: number` — Limit relative to the sphere radius plus the panel half thickness. Default 0.9.
 <a id="member-surface"></a>
-- `readonly surface?: "triangles" | "bilinear"` — Use the complete bilinear patch or two triangles split on corners 2–4.
+- `readonly surface?: "bilinear" | "triangles"` — Use the complete bilinear patch or two triangles split on corners 2–4.
 <a id="member-spheres"></a>
 - `readonly spheres: readonly ShellSphere[]` — *Unverified: no doc comment*
-<a id="member-friction"></a>
-- `readonly friction?: number` — Nonnegative Coulomb coefficient, default zero.
 <a id="member-law"></a>
 - `readonly law?: "hertz" | "hooke"` — Hooke is linear in depth. Hertz multiplies the rate and stiffness coefficients by the square root of depth in metres.
+<a id="member-friction"></a>
+- `readonly friction?: number` — Nonnegative Coulomb coefficient, default zero.
 <a id="member-memory"></a>
 - `readonly memory?: "elastic" | "one-step"` — Transport elastic slip between increments (default for a spring) or use only the current displacement and rate (default with shear damping).
 
@@ -60,6 +62,6 @@ interface ShellSphereContact
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-sphere.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-sphere.ts#L35)
+- Source [`functions/src/continuum/shell-sphere.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sphere.ts#L35)
 
 <!-- END GENERATED -->

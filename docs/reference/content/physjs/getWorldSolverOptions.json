@@ -1,0 +1,44 @@
+{
+  "usage": "getWorldSolverOptions(world)",
+  "definition": "Read a copy of the resolved settings for the world's solver.",
+  "details": [
+    "World creation resolves the supplied solver options and stores the result on the world.",
+    "The getter returns a fresh settings object.",
+    "Use `setWorldSolverOptions` to apply changes. That function merges and validates a patch."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getWorldSolverOptions, createWorld, setWorldSolverOptions } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a configured iteration count.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.iterations, 8);\nconsole.log(settings.iterations);",
+      "output": "8",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a sleep setting together with the resolved warm-start setting.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.sleeping, false);\nassert.equal(settings.warmStart, true);\nconsole.log(settings.sleeping, settings.warmStart);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A partial update changes the requested field and retains other settings.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nsetWorldSolverOptions(world, { iterations: 12 });\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.iterations, 12);\nassert.equal(settings.sleeping, false);\nconsole.log(settings.iterations, settings.sleeping);",
+      "output": "12 false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Mutating the settings object returned by the getter leaves the world unchanged.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nconst copy = getWorldSolverOptions(world);\ncopy.iterations = 20;\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.iterations, 8);\nconsole.log(settings.iterations);",
+      "output": "8",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createWorld",
+    "setWorldSolverOptions"
+  ]
+}

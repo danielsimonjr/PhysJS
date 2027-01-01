@@ -1,0 +1,45 @@
+{
+  "usage": "getTorqueConverterState(world, id)",
+  "definition": "`getTorqueConverterState(world, id)` reads the live hydrodynamic map evaluation (`speedRatio`, `slippage`, `capacityFactor`, `torqueRatio`, `flowTorques`, `powerLoss`) alongside live port `positions`/`speeds`, last-step applied `impulses`/`torques`, `enabled`, and optional oil `thermal` telemetry.",
+  "details": [
+    "Separates instantaneous map `flowTorques` (evaluated at current shaft speeds) from the last step's solver-applied `torques` and `impulses`.",
+    "Throws `RangeError(\"unknown torque converter <id>\")` if `id` is not registered on `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addTorqueConverter, createWorld, getTorqueConverterState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect initial `flowTorques` before stepping and applied `torques` after stepping.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nconst before = getTorqueConverterState(world, 'tc');\nstep(world, 0.1);\nconst after = getTorqueConverterState(world, 'tc');\nassert.equal(before.enabled, true);\nassert.equal(before.speedRatio, 0);\nassert.equal(before.torques[1], 0);\nassert.ok(before.flowTorques[1] > 0 && after.torques[1] > 0);\nconsole.log(before.speedRatio, before.flowTorques[1] > 0, after.torques[1] > 0);",
+      "executed": true,
+      "output": "0 true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Exposes `positions` and `speeds` for all three ports (`[pump, turbine, stator]`), with `{ fixed: true }` reported as `0`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nconst st = getTorqueConverterState(world, 'tc');\nassert.deepEqual(st.speeds, [10, 0, 0]);\nassert.equal(st.positions.length, 3);\nassert.equal(st.positions[2], 0);\nconsole.log(JSON.stringify(st.speeds));",
+      "executed": true,
+      "output": "[10,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`slippage` equals `1 - speedRatio` and `powerLoss >= 0`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nstep(world, 0.1);\nconst st = getTorqueConverterState(world, 'tc');\nassert.ok(Math.abs(st.slippage - (1 - st.speedRatio)) < 1e-12);\nassert.ok(st.powerLoss >= 0);\nconsole.log(Math.abs(st.slippage - (1 - st.speedRatio)) < 1e-12, st.powerLoss >= 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown converter ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getTorqueConverterState(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addTorqueConverter`](addTorqueConverter.md), [`evaluateTorqueConverter`](evaluateTorqueConverter.md), and [`removeTorqueConverter`](removeTorqueConverter.md).",
+  "seeAlso": [
+    "addTorqueConverter",
+    "evaluateTorqueConverter",
+    "removeTorqueConverter"
+  ]
+}

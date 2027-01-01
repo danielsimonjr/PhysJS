@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/coupling.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/coupling.ts#L20)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/coupling.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/coupling.ts#L30)
 
 **Usage**
 
 ```ts
-coupleFluid(world, fluid, particleRadius, groups)
+coupleFluid(world, fluid, particleRadius, groups?)
 ```
 
 Resolve discrete no-penetration contact between fluid particles and rigid colliders. Momentum exchange uses the rigid body's full point velocity and its inverse inertia in the world frame. Neither clock is advanced.
@@ -22,7 +22,9 @@ Resolve discrete no-penetration contact between fluid particles and rigid collid
 import { coupleFluid } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function coupleFluid(world: World, fluid: Fluid, particleRadius: number, groups?: InteractionGroups): number
@@ -30,13 +32,13 @@ function coupleFluid(world: World, fluid: Fluid, particleRadius: number, groups?
 
 ## See Also
 
-[`AdaptiveMethod`](AdaptiveMethod.md) · [`AdaptiveModel`](AdaptiveModel.md) · [`AdaptiveStepError`](AdaptiveStepError.md) · [`AdaptiveStepOptions`](AdaptiveStepOptions.md) · [`AdaptiveStepReport`](AdaptiveStepReport.md) · [`addSoftBody`](addSoftBody.md)
+[`coupleGranular`](coupleGranular.md) · [`GranularBoundaryLoad`](GranularBoundaryLoad.md) · [`GranularCouplingOptions`](GranularCouplingOptions.md) · [`GranularCouplingReport`](GranularCouplingReport.md) · [`stepCoupledGranular`](stepCoupledGranular.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/coupling.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/coupling.ts#L20)
+- Source [`functions/src/continuum/coupling.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/coupling.ts#L30)
 
 <!-- END GENERATED -->

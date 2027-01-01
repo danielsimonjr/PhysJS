@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L292)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:342`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L342)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Wheel attached to a vehicle.
 import type { VehicleWheel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VehicleWheel
@@ -41,7 +43,7 @@ interface VehicleWheel
 <a id="member-drivetorque"></a>
 - `readonly driveTorque: number` — Drive torque reaching the wheel in N m, after any flexible half-shaft.
 <a id="member-contact"></a>
-- `readonly contact: WheelContact` — *Unverified: no doc comment*
+- `readonly contact: WheelContact | undefined` — *Unverified: no doc comment*
 <a id="member-angularspeed"></a>
 - `readonly angularSpeed?: number` — End-of-step spin rate and unwrapped angle, rad/s and rad.
 <a id="member-angle"></a>
@@ -71,13 +73,13 @@ interface VehicleWheel
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`Vehicle`](Vehicle.md)
+[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L292)
+- Source [`functions/src/vehicle.ts#L342`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L342)
 
 <!-- END GENERATED -->

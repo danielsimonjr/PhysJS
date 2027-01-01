@@ -1,0 +1,47 @@
+{
+  "usage": "applyArticulatedTrackSoil(world, soil, tracks, dt)",
+  "definition": "`applyArticulatedTrackSoil(world, soil, tracks, dt)` submits every shoe (and any band web segment) of one or more `ArticulatedTrack` instances to `applySoil` as one batch before `step(world, dt)`, returning per-track `{ shoes, web?, area, force, torque }` reactions.",
+  "details": [
+    "Requires an array `tracks` (`TypeError` otherwise) whose chassis bodies are enabled and whose shoe/web bodies are unique across the batch (`RangeError(\"duplicate soil shoe\")` on duplicates).",
+    "Gathers each shoe's colliders and forwards them to `applySoil(world, soil, loads, dt)`, which skips disabled and sensor colliders, then aggregates total active `area` (m^2), world `force` (N), and resultant world `torque` (N m) about each track's chassis origin.",
+    "Submit all tracks sharing the same `Soil` grid together in a single call so multi-track soil deformation and footprints resolve consistently."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyArticulatedTrackSoil, createArticulatedTrack, createSoil, createWorld, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Place an articulated track resting on a deformable Bekker soil grid and evaluate one soil step.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 400, inertia: [200, 300, 200], position: [0, 0.56, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nconst soil = createSoil({\n  origin: [-2, 0, -2], columns: 8, rows: 8, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7,\n  cohesion: 1000, frictionAngle: 0.5, shearLength: 0.02\n});\nconst [res] = applyArticulatedTrackSoil(world, soil, [track], 0.01);\nstep(world, 0.01);\nassert.equal(res.shoes.length, 16);\nassert.equal(res.shoes.length, track.shoes.length);\nassert.equal(res.force.length, 3);\nassert.equal(res.torque.length, 3);\nassert.ok(res.area >= 0 && soil.time === 0.01);\nconsole.log(res.shoes.length, res.area >= 0, soil.time);",
+      "executed": true,
+      "output": "16 true 0.01"
+    },
+    {
+      "section": "Scope",
+      "description": "When the track is elevated above the soil surface, active `area` and `force` are zero while `soil.time` advances.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 3, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nconst soil = createSoil({\n  origin: [-2, 0, -2], columns: 4, rows: 4, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7,\n  cohesion: 1000, frictionAngle: 0.5, shearLength: 0.02\n});\nconst [res] = applyArticulatedTrackSoil(world, soil, [track], 0.01);\nassert.equal(res.area, 0);\nassert.deepEqual(res.force, [0, 0, 0]);\nassert.equal(soil.time, 0.01);\nconsole.log(res.area, JSON.stringify(res.force));",
+      "executed": true,
+      "output": "0 [0,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Submitting an empty track array returns `[]` and still advances `soil.time` by `dt`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst soil = createSoil({\n  origin: [-1, 0, -1], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7,\n  cohesion: 1000, frictionAngle: 0.5, shearLength: 0.02\n});\nconst out = applyArticulatedTrackSoil(world, soil, [], 0.02);\nassert.deepEqual(out, []);\nassert.equal(soil.time, 0.02);\nconsole.log(out.length, soil.time);",
+      "executed": true,
+      "output": "0 0.02"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-array `tracks` argument throws `TypeError`, and passing the same track twice throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 2, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nconst soil = createSoil({\n  origin: [-2, 0, -2], columns: 4, rows: 4, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7,\n  cohesion: 1000, frictionAngle: 0.5, shearLength: 0.02\n});\nconst errs = [];\nfor (const fn of [\n  () => applyArticulatedTrackSoil(world, soil, track, 0.01),\n  () => applyArticulatedTrackSoil(world, soil, [track, track], 0.01)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createArticulatedTrack`](createArticulatedTrack.md) to build the tracks and [`applySoil`](applySoil.md) for the underlying soil step.",
+  "seeAlso": [
+    "createArticulatedTrack",
+    "applySoil",
+    "createSoil",
+    "getArticulatedTrackState"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/exchange.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/exchange.ts#L45)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/exchange.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/exchange.ts#L45)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface FmiExchangeSettings
 import type { FmiExchangeSettings } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface FmiExchangeSettings
@@ -47,9 +49,9 @@ interface FmiExchangeSettings
 <a id="member-structuralparameters"></a>
 - `readonly structuralParameters?: Readonly<Record<string, bigint>>` — Override UInt64 structural parameters in configuration mode before initialization.
 <a id="member-parameters"></a>
-- `readonly parameters?: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly parameters?: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 <a id="member-inputs"></a>
-- `readonly inputs?: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly inputs?: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -60,6 +62,6 @@ interface FmiExchangeSettings
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/exchange.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/exchange.ts#L45)
+- Source [`functions/src/fmi/exchange.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/exchange.ts#L45)
 
 <!-- END GENERATED -->

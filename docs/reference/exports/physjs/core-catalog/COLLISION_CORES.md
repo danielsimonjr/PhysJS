@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/collision-cores.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/collision-cores.ts#L23)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/collision-cores.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/collision-cores.ts#L23)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Every collision core.
 import { COLLISION_CORES } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-const COLLISION_CORES: readonly [{ readonly name: "point"; readonly analytic: true; readonly description: "one point (a degenerate segment)"; }, { readonly name: "segment"; readonly analytic: true; readonly description: "a line segment"; }, { ...; }, { ...; }]
+const COLLISION_CORES: readonly [{ readonly name: 'point'; readonly analytic: true; readonly description: 'one point (a degenerate segment)'; }, { readonly name: 'segment'; readonly analytic: true; readonly description: 'a line segment'; }, { readonly name: 'polytope'; readonly analytic: false; readonly description: 'a convex polytope given by its support'; }, { readonly name: 'halfSpace'; readonly analytic: false; readonly description: 'a closed half-space through the origin'; }]
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ const COLLISION_CORES: readonly [{ readonly name: "point"; readonly analytic: tr
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/collision-cores.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/collision-cores.ts#L23)
+- Source [`core/src/catalog/collision-cores.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/collision-cores.ts#L23)
 
 <!-- END GENERATED -->

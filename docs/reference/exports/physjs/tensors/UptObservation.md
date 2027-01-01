@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L9)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tensor.ts#L9)
 
 **Usage**
 
@@ -22,7 +22,9 @@ SI bindings for UPT evaluateNumerical and the physical target including its pref
 import type { UptObservation } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface UptObservation
@@ -31,9 +33,9 @@ interface UptObservation
 ## Public Members
 
 <a id="member-id"></a>
-- `readonly id: "CE-momentum" | "CE-kinetic-energy"` — *Unverified: no doc comment*
+- `readonly id: "CE-kinetic-energy" | "CE-momentum"` — *Unverified: no doc comment*
 <a id="member-axis"></a>
-- `readonly axis: number` — Zero-based world axis for signed momentum, null for total translational energy.
+- `readonly axis: number | null` — Zero-based world axis for signed momentum, null for total translational energy.
 <a id="member-inputs"></a>
 - `readonly inputs: { readonly dimension: number; readonly tensors: ReadonlyMap<string, number>; }` — *Unverified: no doc comment*
 <a id="member-prefactor"></a>
@@ -50,6 +52,6 @@ interface UptObservation
 - [Public API index](../../../API.md)
 - [Tensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tensor.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L9)
+- Source [`functions/src/tensor.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tensor.ts#L9)
 
 <!-- END GENERATED -->

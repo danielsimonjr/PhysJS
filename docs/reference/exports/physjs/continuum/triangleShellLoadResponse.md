@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:565`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L565)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:565`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L565)
 
 **Usage**
 
 ```ts
-triangleShellLoadResponse(s, u)
+triangleShellLoadResponse(s, u?)
 ```
 
 Additional nodal forces from follower pressures and edge loads. The tangent is d(force)/du. Dead pressures, gravity and point loads remain in s.load.
@@ -22,7 +22,9 @@ Additional nodal forces from follower pressures and edge loads. The tangent is d
 import { triangleShellLoadResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function triangleShellLoadResponse(s: TriangleShell, u?: Float64Array): { force: Float64Array<ArrayBufferLike>; tangent: number[][]; }
@@ -37,6 +39,6 @@ function triangleShellLoadResponse(s: TriangleShell, u?: Float64Array): { force:
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L565`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L565)
+- Source [`functions/src/continuum/triangle-shell.ts#L565`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L565)
 
 <!-- END GENERATED -->

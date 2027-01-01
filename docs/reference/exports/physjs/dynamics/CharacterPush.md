@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:344`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L344)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:646`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L646)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A single impulse applied to a dynamic obstacle, in world coordinates.
 import type { CharacterPush } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface CharacterPush
@@ -48,6 +50,6 @@ interface CharacterPush
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L344`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L344)
+- Source [`functions/src/dynamics/controller.ts#L646`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L646)
 
 <!-- END GENERATED -->

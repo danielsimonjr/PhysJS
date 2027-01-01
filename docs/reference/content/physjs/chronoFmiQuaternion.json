@@ -1,0 +1,49 @@
+{
+  "usage": "chronoFmiQuaternion(name)",
+  "definition": "`chronoFmiQuaternion(name)` returns the four scalar FMI variable names `['<name>.e0', '<name>.e1', '<name>.e2', '<name>.e3']` for a Chrono `ChQuaternion` port in scalar-first order.",
+  "details": [
+    "Returns a fresh four-element array `[name + '.e0', name + '.e1', name + '.e2', name + '.e3']`, matching PhysJS's scalar-first unit quaternion `[w, x, y, z]` (`[cos(theta/2), sin(theta/2) * axis]` in radians) where `e0` is the scalar part and `e1`, `e2`, `e3` are the vector components.",
+    "The quaternion port `<name>.rot` is dimensionless; the paired parent-space quaternion derivative port `<name>.rot_dt` uses the same `.e0`–`.e3` suffixes with units `1/s`.",
+    "`name` is validated verbatim without trimming: a non-string, empty or whitespace-only string, or string containing `'\\0'` throws `TypeError('invalid FMI field name')`.",
+    "Performs string construction only and does not validate unit norm; `chronoFmiFrameValues`, `readChronoFmiFrame`, and `readChronoFmiMovingFrame` enforce the unit-norm check on numeric quaternion values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFmiFrameValues, chronoFmiQuaternion, chronoFmiVector } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Generate the four scalar-first variable names for a rotation port.",
+      "input": "const keys = chronoFmiQuaternion('hub.rot');\nassert.deepEqual(keys, ['hub.rot.e0', 'hub.rot.e1', 'hub.rot.e2', 'hub.rot.e3']);\nassert.equal(keys.length, 4);\nconsole.log(JSON.stringify(keys));",
+      "executed": true,
+      "output": "[\"hub.rot.e0\",\"hub.rot.e1\",\"hub.rot.e2\",\"hub.rot.e3\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Read back the packed rotation values from `chronoFmiFrameValues` using the generated `.rot` keys.",
+      "input": "const values = chronoFmiFrameValues('hub', {\n  position: [1, 2, 3],\n  rotation: [0, 1, 0, 0],\n});\nconst q = chronoFmiQuaternion('hub.rot').map((key) => values[key]);\nassert.deepEqual(q, [0, 1, 0, 0]);\nconsole.log(JSON.stringify(q));",
+      "executed": true,
+      "output": "[0,1,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The same `.e0`–`.e3` suffixes key `<name>.rot_dt`: for identity rotation and `angularVelocity = [0, 0, 2]` rad/s, `q_dot = 0.5 * ([0, w] * q) = [0, 0, 0, 1]`.",
+      "input": "const values = chronoFmiFrameValues('hub', {\n  position: [0, 0, 0],\n  rotation: [1, 0, 0, 0],\n  linearVelocity: [0, 0, 0],\n  angularVelocity: [0, 0, 2],\n});\nconst posKeys = chronoFmiVector('hub.pos');\nconst rotDt = chronoFmiQuaternion('hub.rot_dt').map((key) => values[key]);\nassert.equal(posKeys.length, 3);\nassert.deepEqual(rotDt, [0, 0, 0, 1]);\nconsole.log(posKeys.length, JSON.stringify(rotDt));",
+      "executed": true,
+      "output": "3 [0,0,0,1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A whitespace-only name or a name containing a NUL byte throws `TypeError: invalid FMI field name`.",
+      "input": "const errors = [];\nfor (const bad of ['   ', 'hub\\0.rot']) {\n  try {\n    chronoFmiQuaternion(bad);\n  } catch (err) {\n    errors.push(err.name + ': ' + err.message);\n  }\n}\nassert.deepEqual(errors, [\n  'TypeError: invalid FMI field name',\n  'TypeError: invalid FMI field name',\n]);\nconsole.log(errors.length, errors[0]);",
+      "executed": true,
+      "output": "2 TypeError: invalid FMI field name"
+    }
+  ],
+  "seeAlsoText": "See [`chronoFmiVector`](chronoFmiVector.md) for `.x`/`.y`/`.z` vector port names, [`chronoFmiFrameValues`](chronoFmiFrameValues.md) for packing Chrono frames, and [`readChronoFmiFrame`](readChronoFmiFrame.md) and [`readChronoFmiMovingFrame`](readChronoFmiMovingFrame.md) for reading them back.",
+  "seeAlso": [
+    "chronoFmiVector",
+    "chronoFmiFrameValues",
+    "readChronoFmiFrame",
+    "readChronoFmiMovingFrame",
+    "fmiBodyFrame"
+  ]
+}

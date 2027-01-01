@@ -1,0 +1,105 @@
+{
+  "usage": "convexHull(points)",
+  "definition": "`convexHull(points)` computes the convex hull of a 3-D point cloud and returns a `convexPolyhedron` shape descriptor with outward triangle `indices`. The vertices are translated so that the volume centroid of the hull is the local origin. The function does not rotate the cloud.",
+  "details": [
+    "`points` is a plain array of at least four points of three finite numbers each (m). Each point may be a `number[]` or a typed array such as `Float64Array`. The points can be in any order, and the cloud may hold interior and repeated points. The input is not mutated.",
+    "`vertices` holds only the points that a triangle of the hull uses, in new arrays. The order comes from the triangles, so a vertex does not keep its input index. Points strictly inside the hull are dropped. A point on a face or an edge can stay as an extra vertex; it does not change the solid.",
+    "`indices` lists the triangles of the hull as triples of vertex indices, counter-clockwise when seen from outside. The function applies the strict index check of the engine to them. If rounding makes that check fail, the result has no `indices`, and the engine triangulates the vertices itself.",
+    "The origin of the result is the centroid of the hull volume, not the mean of the points. The function works relative to the first point, so a cloud far from the origin keeps its local precision. The centroid itself is not returned.",
+    "The points are checked before the geometry. An argument that is not a plain array throws `TypeError: points must be an array of points`. Fewer than four points throws `RangeError: points needs at least 4 points; got 3`. A point of the wrong length or with a component that is not a number throws a `TypeError` that names the point. A non-finite component throws `RangeError: points[3][2] must be a finite number; got Infinity`.",
+    "Points that are all in one plane, on one line or at one position throw `RangeError: convexHull requires at least four noncoplanar points`. Coordinates so large that the volume integral overflows throw `RangeError: invalid convex hull centroid`. Still larger coordinates throw `RangeError: massProperties: convexPolyhedron is degenerate (zero volume)`.",
+    "The coplanar test has an absolute tolerance, so a very small solid can also throw the noncoplanar error. A right tetrahedron with legs of 0.2 mm is accepted, and one with legs of 0.05 mm is rejected.",
+    "The result satisfies the centring rule of `addCollider`. A `convexPolyhedron` with the raw points throws `RangeError: convexPolyhedron must be centred on its centroid; it is at [...]` unless it is already centred.",
+    "Centring does not align the axes. On a dynamic body with the default mass frame, `addCollider` throws a `RangeError` when the local axes are not principal inertia axes, as for most asymmetric hulls. Use a body with `massFrame: 'automatic'`, or `principalCompound` with `addColliders`, for such a hull.",
+    "`roundedConvexHull` sweeps a sphere over the hull and keeps every input point in the input order. `convexPolygon` is the 2-D counterpart of this function."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyAngularImpulse, convexHull, createWorld, getAngularVelocity, getMass, roundedConvexHull } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The eight corners of a 2 m by 4 m by 6 m box and one interior point give 8 vertices and 12 triangles. The half extents about the centroid are 1, 2 and 3.",
+      "input": "const corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 12 : 10, i & 2 ? 24 : 20, i & 4 ? 36 : 30]);\nconst shape = convexHull([[11, 22, 33], ...corners]);\nconst half = [0, 1, 2].map((k) => Math.max(...shape.vertices.map((v) => Math.abs(v[k]))));\nassert.equal(shape.type, 'convexPolyhedron');\nassert.equal(shape.vertices.length, 8);\nassert.equal(shape.indices.length, 12);\nassert.ok(half.every((x, k) => Math.abs(x - (k + 1)) < 1e-12));\nconsole.log(shape.type, shape.vertices.length, shape.indices.length);\nconsole.log(half.map((x) => x.toFixed(6)).join(' '));",
+      "output": "convexPolyhedron 8 12\n1.000000 2.000000 3.000000",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A right tetrahedron with legs of 4 m has its centroid 1 m from each of the three coordinate planes, so the corner at the origin moves to [-1, -1, -1].",
+      "input": "const shape = convexHull([[0, 0, 0], [4, 0, 0], [0, 4, 0], [0, 0, 4]]);\nconst expected = [[-1, -1, -1], [-1, -1, 3], [-1, 3, -1], [3, -1, -1]];\nconst sorted = shape.vertices.map((v) => v.map((x) => Math.round(x * 1e9) / 1e9)).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);\nassert.deepEqual(sorted, expected);\nconsole.log(JSON.stringify(sorted));",
+      "output": "[[-1,-1,-1],[-1,-1,3],[-1,3,-1],[3,-1,-1]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A solid grid of 27 points is a legal cloud. The centre point is dropped, and the volume is that of the 2 m cube: 8 kg at density 1.",
+      "input": "const grid = Array.from({ length: 27 }, (_, i) => [i % 3, Math.floor(i / 3) % 3, Math.floor(i / 9)]);\nconst shape = convexHull(grid);\nconst world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape, density: 1 });\nconst mass = getMass(world, body);\nconst hasCentre = shape.vertices.some((v) => Math.hypot(...v) < 0.5);\nassert.ok(shape.vertices.length < 27);\nassert.equal(hasCentre, false);\nassert.ok(Math.abs(mass - 8) < 1e-9);\nconsole.log(shape.vertices.length < 27, hasCentre, mass.toFixed(6));",
+      "output": "true false 8.000000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The triangles are outward: the sum of the signed tetrahedron volumes over `indices` is the positive volume of the box, 48 m^3.",
+      "input": "const corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 12 : 10, i & 2 ? 24 : 20, i & 4 ? 36 : 30]);\nconst { vertices, indices } = convexHull(corners);\nconst volume = indices.reduce((sum, [i, j, k]) => {\n  const [a, b, c] = [vertices[i], vertices[j], vertices[k]];\n  return sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;\n}, 0);\nassert.ok(Math.abs(volume - 48) < 1e-9);\nconsole.log(volume.toFixed(6));",
+      "output": "48.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The result goes directly into `addCollider`. The box at density 2 has a mass of 96 kg and principal moments of 416, 320 and 160 kg m^2, so an equal angular impulse gives 1 rad/s about each axis.",
+      "input": "const corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 12 : 10, i & 2 ? 24 : 20, i & 4 ? 36 : 30]);\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: convexHull(corners), density: 2 });\napplyAngularImpulse(world, body, [416, 320, 160]);\nconst mass = getMass(world, body);\nconst spin = getAngularVelocity(world, body);\nassert.ok(Math.abs(mass - 96) < 1e-9);\nassert.ok(spin.every((w) => Math.abs(w - 1) < 1e-9));\nconsole.log(mass.toFixed(6), spin.map((w) => w.toFixed(6)).join(' '));",
+      "output": "96.000000 1.000000 1.000000 1.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The centring rule: `addCollider` rejects the raw corners, whose centroid is at [11, 22, 33], and accepts the returned hull.",
+      "input": "const corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 12 : 10, i & 2 ? 24 : 20, i & 4 ? 36 : 30]);\nconst world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic' });\nlet rejected = 'accepted';\ntry {\n  addCollider(world, body, { shape: { type: 'convexPolyhedron', vertices: corners }, density: 1 });\n} catch (e) {\n  rejected = e.name + ': ' + e.message;\n}\naddCollider(world, body, { shape: convexHull(corners), density: 1 });\nconst mass = getMass(world, body);\nconst offCentre = rejected.startsWith('RangeError: convexPolyhedron must be centred on its centroid; it is at [');\nconst centroid = rejected.match(/\\[(.*)\\]/)[1].split(',').map(Number);\nassert.equal(offCentre, true);\nassert.ok(centroid.every((x, k) => Math.abs(x - 11 * (k + 1)) < 1e-9));\nassert.ok(Math.abs(mass - 48) < 1e-9);\nconsole.log(offCentre, mass.toFixed(6));",
+      "output": "true 48.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`roundedConvexHull` keeps all 9 points of a cloud with one interior point. `convexHull` keeps the 8 corners.",
+      "input": "const corners = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);\nconst cloud = [...corners, [0, 0, 0]];\nconst sharp = convexHull(cloud);\nconst rounded = roundedConvexHull(cloud, 0.1);\nassert.equal(sharp.vertices.length, 8);\nassert.equal(rounded.vertices.length, 9);\nconsole.log(sharp.vertices.length, rounded.vertices.length);",
+      "output": "8 9",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Too few points, coplanar points and a non-finite component each throw a `RangeError` with their own message.",
+      "input": "const messages = [];\nconst attempt = (points) => {\n  try {\n    convexHull(points);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0, 0], [1, 0, 0], [0, 1, 0]]);\nattempt([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]]);\nattempt([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, Infinity]]);\nassert.deepEqual(messages, [\n  'RangeError: points needs at least 4 points; got 3',\n  'RangeError: convexHull requires at least four noncoplanar points',\n  'RangeError: points[3][2] must be a finite number; got Infinity',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "RangeError: points needs at least 4 points; got 3\nRangeError: convexHull requires at least four noncoplanar points\nRangeError: points[3][2] must be a finite number; got Infinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Very large coordinates fail in the volume integral. A right tetrahedron with legs of 1e50 m is accepted, and legs of 1e100 m and 1e200 m each throw a `RangeError`.",
+      "input": "const attempt = (leg) => {\n  try {\n    convexHull([[0, 0, 0], [leg, 0, 0], [0, leg, 0], [0, 0, leg]]);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst fine = attempt(1e50);\nconst large = attempt(1e100);\nconst larger = attempt(1e200);\nassert.equal(fine, 'accepted');\nassert.equal(large, 'RangeError: invalid convex hull centroid');\nassert.equal(larger, 'RangeError: massProperties: convexPolyhedron is degenerate (zero volume)');\nconsole.log(fine);\nconsole.log(large);\nconsole.log(larger);",
+      "output": "accepted\nRangeError: invalid convex hull centroid\nRangeError: massProperties: convexPolyhedron is degenerate (zero volume)",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An asymmetric hull is centred, but its axes are not principal. A dynamic body with the default mass frame rejects it, and `massFrame: 'automatic'` accepts it. The volume of this tetrahedron is 1 m^3.",
+      "input": "const shape = convexHull([[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3]]);\nconst world = createWorld({ dims: 3 });\nconst plain = addBody(world, { type: 'dynamic' });\nlet rejected = 'accepted';\ntry {\n  addCollider(world, plain, { shape, density: 1 });\n} catch (e) {\n  rejected = e.name + ': ' + e.message;\n}\nconst fitted = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, fitted, { shape, density: 1 });\nconst mass = getMass(world, fitted);\nconst notPrincipal = rejected.startsWith('RangeError: compound axes must be principal inertia axes');\nassert.equal(notPrincipal, true);\nassert.ok(Math.abs(mass - 1) < 1e-9);\nconsole.log(notPrincipal, mass.toFixed(6));",
+      "output": "true 1.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The coplanar test does not scale with the cloud. A tetrahedron with legs of 5e-5 m is a valid solid, but it throws; build it at a larger scale. See [PhysJS #281](https://github.com/danielsimonjr/PhysJS/issues/281).",
+      "input": "const attempt = (leg) => {\n  try {\n    return convexHull([[0, 0, 0], [leg, 0, 0], [0, leg, 0], [0, 0, leg]]).vertices.length + ' vertices';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst larger = attempt(2e-4);\nconst smaller = attempt(5e-5);\nassert.equal(larger, '4 vertices');\nassert.equal(smaller, 'RangeError: convexHull requires at least four noncoplanar points');\nconsole.log(larger);\nconsole.log(smaller);",
+      "output": "4 vertices\nRangeError: convexHull requires at least four noncoplanar points",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`convexPolygon`](convexPolygon.md) for the 2-D counterpart, [`roundedConvexHull`](roundedConvexHull.md) for a sphere-swept hull, [`frustumHull`](frustumHull.md) for a hull from a view frustum, [`principalCompound`](principalCompound.md) for hulls with other principal axes, [`validateShape`](validateShape.md) for standalone shape checks, and [`addCollider`](addCollider.md) for insertion.",
+  "seeAlso": [
+    "convexPolygon",
+    "roundedConvexHull",
+    "frustumHull",
+    "principalCompound",
+    "validateShape",
+    "addCollider"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/bridge.ts#L33)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/bridge.ts#L33)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface Ros2BridgeOptions
 import type { Ros2BridgeOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Ros2BridgeOptions
@@ -56,6 +58,6 @@ interface Ros2BridgeOptions
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/bridge.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/bridge.ts#L33)
+- Source [`functions/src/ros2/bridge.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/bridge.ts#L33)
 
 <!-- END GENERATED -->

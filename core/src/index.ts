@@ -37,6 +37,7 @@ export type {
   BodyEventName,
   EventTypeName,
   EventTypeRecord,
+  JointEventName,
   PairEventName,
 } from './catalog/events';
 export { INTEGRATOR_CATALOG } from './catalog/integrators';
@@ -92,6 +93,7 @@ export type {
   PairEvent,
   ContactForceEvent,
   HitEvent,
+  JointThresholdEvent,
   PhysicsEvent,
 } from './types/events';
 export type {
@@ -107,7 +109,9 @@ export type {
   JointAxisControl,
   JointAxisControls,
   JointAxisMotor,
+  JointConstraintTuning,
   JointDescriptor,
+  JointEventThresholds,
   JointHandle,
   JointRecord,
   PlanetaryRecord,
@@ -130,6 +134,7 @@ export type {
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,
+  SegmentShape,
   Segment2dShape,
   HalfSpaceShape,
   HalfSpace2dShape,

@@ -1,0 +1,45 @@
+{
+  "usage": "setChainVertices(world, handle, vertices, topology)",
+  "definition": "Replace the body-local vertices of a live chain and update its segment colliders.",
+  "details": [
+    "The function updates the chain on the same body. Omit topology options to retain the current open or closed setting.",
+    "Segment collider handles and settings follow the segment index. New segments inherit the last segment's settings.",
+    "Use `getChainSegments` to read the live collider handles after an edit."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { setChainVertices, createWorld, addBody, addChain, getChain, getChainSegments, removeChain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Raise one vertex while keeping the same number of segments.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0], [1, 0], [2, 0], [3, 0]];\nconst chain = addChain(world, body, vertices);\nsetChainVertices(world, chain, [[0, 0], [1, 1], [2, 0], [3, 0]]);\nconst record = getChain(world, chain);\nassert.ok(record);\nassert.deepEqual(record.vertices[1], [1, 1]);\nconst parts = getChainSegments(world, chain);\nassert.equal(parts.length, 3);\nconsole.log(JSON.stringify(record.vertices[1]), parts.length);",
+      "output": "[1,1] 3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Append a vertex to increase the segment count.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0], [1, 0], [2, 0], [3, 0]];\nconst chain = addChain(world, body, vertices);\nsetChainVertices(world, chain, [...vertices, [4, 0]]);\nconst parts = getChainSegments(world, chain);\nassert.equal(parts.length, 4);\nconsole.log(parts.length);",
+      "output": "4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare segment handles before and after a same-size edit.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0], [1, 0], [2, 0], [3, 0]];\nconst chain = addChain(world, body, vertices);\nconst before = getChainSegments(world, chain);\nsetChainVertices(world, chain, [[0, 0], [1, 1], [2, 0], [3, 0]]);\nconst after = getChainSegments(world, chain);\nassert.deepEqual(after, before);\nassert.equal(after.length, 3);\nconsole.log(after.length);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The chain handle must remain live.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0], [1, 0], [2, 0], [3, 0]];\nconst chain = addChain(world, body, vertices);\nremoveChain(world, chain);\nassert.throws(() => setChainVertices(world, chain, vertices), RangeError);\nconsole.log('removed chain rejected');",
+      "output": "removed chain rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "addChain",
+    "getChainSegments",
+    "spliceChainVertices"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "stepTMeasyTire(tire, input, bristles, dt)",
+  "definition": "`stepTMeasyTire(tire, input, bristles, dt)` advances a prescribed `TMeasyModel` wheel by one timestep `dt`, updating its two-component elastic tread bristle memory `[sx, sy]` (m) and returning `TireForces` plus `{ next: [sx, sy] }` without mutating `bristles`.",
+  "details": [
+    "Requires `tire.model === \"tmeasy\"` (`RangeError(\"expected a TMeasy tire\")` otherwise), a 2-component finite `bristles` vector `[longitudinal, lateral]` in metres, and positive `dt`.",
+    "Evaluates combined-slip TMeasy curves interpolated across `nominalLoad` and `2 * nominalLoad`, applies optional `startup` ramp at `input.time`, and updates elastic tread deflection for smooth low-speed/standstill traction.",
+    "Returns all `TireForces` fields together with `next`, a fresh 2-element array to pass as `bristles` on the next step."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepTMeasyTire } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a TMeasy tire from relaxed bristles `[0, 0]` and carry `next` into a second step.",
+      "input": "const tmeasy = {\n  model: 'tmeasy',\n  nominalLoad: 4000,\n  maxLoad: 12000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  width: 0.22,\n  longitudinal: {\n    stiffness: [80000, 140000],\n    peakForce: [4400, 8200],\n    slidingForce: [3400, 6200],\n    peakSlip: [0.12, 0.14],\n    slidingSlip: [0.6, 0.7]\n  },\n  lateral: {\n    stiffness: [65000, 110000],\n    peakForce: [4000, 7400],\n    slidingForce: [3200, 5800],\n    peakSlip: [0.14, 0.16],\n    slidingSlip: [0.6, 0.7]\n  }\n};\nconst input = { normalLoad: 4000, friction: 0.8, radius: 0.33, longitudinalSpeed: 8, lateralSpeed: 0.4, angularSpeed: 26 };\nconst r1 = stepTMeasyTire(tmeasy, input, [0, 0], 0.01);\nconst r2 = stepTMeasyTire(tmeasy, input, r1.next, 0.01);\nassert.equal(r1.next.length, 2);\nassert.ok(r1.longitudinalForce > 0 && r1.lateralForce < 0);\nassert.ok(r2.longitudinalForce > 0 && r2.effectiveRadius < 0.33);\nconsole.log(r1.longitudinalForce > 0, r1.lateralForce < 0, r2.effectiveRadius < 0.33);",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports `camber` (rad) when `width` is specified, producing an `overturningMoment` and reporting `camber`.",
+      "input": "const tmeasy = {\n  model: 'tmeasy',\n  nominalLoad: 4000,\n  maxLoad: 12000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  width: 0.22,\n  longitudinal: {\n    stiffness: [80000, 140000],\n    peakForce: [4400, 8200],\n    slidingForce: [3400, 6200],\n    peakSlip: [0.12, 0.14],\n    slidingSlip: [0.6, 0.7]\n  },\n  lateral: {\n    stiffness: [65000, 110000],\n    peakForce: [4000, 7400],\n    slidingForce: [3200, 5800],\n    peakSlip: [0.14, 0.16],\n    slidingSlip: [0.6, 0.7]\n  }\n};\nconst r = stepTMeasyTire(tmeasy, {\n  normalLoad: 4000, friction: 0.8, radius: 0.33,\n  longitudinalSpeed: 10, lateralSpeed: 0, angularSpeed: 10 / 0.31, camber: 0.05\n}, [0, 0], 0.01);\nassert.equal(r.camber, 0.05);\nassert.ok(Number.isFinite(r.overturningMoment));\nconsole.log(r.camber, Number.isFinite(r.overturningMoment));",
+      "executed": true,
+      "output": "0.05 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The input `bristles` array is never mutated in place.",
+      "input": "const tmeasy = {\n  model: 'tmeasy',\n  nominalLoad: 4000,\n  maxLoad: 12000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  width: 0.22,\n  longitudinal: {\n    stiffness: [80000, 140000],\n    peakForce: [4400, 8200],\n    slidingForce: [3400, 6200],\n    peakSlip: [0.12, 0.14],\n    slidingSlip: [0.6, 0.7]\n  },\n  lateral: {\n    stiffness: [65000, 110000],\n    peakForce: [4000, 7400],\n    slidingForce: [3200, 5800],\n    peakSlip: [0.14, 0.16],\n    slidingSlip: [0.6, 0.7]\n  }\n};\nconst bristles = [0.001, -0.002];\nconst r = stepTMeasyTire(tmeasy, {\n  normalLoad: 4000, friction: 0.8, radius: 0.33,\n  longitudinalSpeed: 5, lateralSpeed: 0.2, angularSpeed: 16\n}, bristles, 0.01);\nassert.deepEqual(bristles, [0.001, -0.002]);\nassert.equal(r.next.length, 2);\nconsole.log(JSON.stringify(bristles), r.next.length);",
+      "executed": true,
+      "output": "[0.001,-0.002] 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-TMeasy model, non-positive `dt`, or wrong bristle length throws.",
+      "input": "const tmeasy = {\n  model: 'tmeasy',\n  nominalLoad: 4000,\n  maxLoad: 12000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  width: 0.22,\n  longitudinal: {\n    stiffness: [80000, 140000],\n    peakForce: [4400, 8200],\n    slidingForce: [3400, 6200],\n    peakSlip: [0.12, 0.14],\n    slidingSlip: [0.6, 0.7]\n  },\n  lateral: {\n    stiffness: [65000, 110000],\n    peakForce: [4000, 7400],\n    slidingForce: [3200, 5800],\n    peakSlip: [0.14, 0.16],\n    slidingSlip: [0.6, 0.7]\n  }\n};\nconst input = { normalLoad: 4000, friction: 0.8, radius: 0.33, longitudinalSpeed: 5, lateralSpeed: 0, angularSpeed: 15 };\nconst errs = [];\nfor (const fn of [\n  () => stepTMeasyTire({ ...tmeasy, model: 'tmsimple' }, input, [0, 0], 0.01),\n  () => stepTMeasyTire(tmeasy, input, [0, 0], 0),\n  () => stepTMeasyTire(tmeasy, input, [0], 0.01)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`tmeasyNormalForce`](tmeasyNormalForce.md) for the static vertical force law and [`evaluateTire`](evaluateTire.md) for stateless evaluation.",
+  "seeAlso": [
+    "tmeasyNormalForce",
+    "evaluateTire",
+    "stepTMsimpleTire"
+  ]
+}

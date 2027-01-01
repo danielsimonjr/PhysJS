@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:667`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L667)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:777`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/model.ts#L777)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Named shaft devices shared by local models and multi-tree transmissions.
 import type { MultibodyShaftDevices } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type MultibodyShaftDevices = Pick<
@@ -40,6 +42,6 @@ type MultibodyShaftDevices = Pick<
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L667`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L667)
+- Source [`functions/src/multibody/model.ts#L777`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/model.ts#L777)
 
 <!-- END GENERATED -->

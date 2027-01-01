@@ -1,0 +1,56 @@
+{
+  "api": {
+    "name": "PhysJS",
+    "typescript": "node_modules/typescript-api",
+    "htmlOut": "site/reference",
+    "entries": [
+      {
+        "id": "physjs",
+        "packageDir": "functions",
+        "entryFile": "functions/src/index.ts"
+      }
+    ],
+    "categories": {
+      "core/src/catalog/": "Core Catalog",
+      "core/src/types/": "Core Types",
+      "core/src/config.ts": "Core Configuration",
+      "core/src/index.ts": "Core",
+      "functions/src/world/": "World",
+      "functions/src/dynamics/": "Dynamics",
+      "functions/src/collision/": "Collision",
+      "functions/src/joints/": "Joints",
+      "functions/src/multibody/": "Multibody",
+      "functions/src/continuum/": "Continuum",
+      "functions/src/fmi/": "FMI",
+      "functions/src/ros2/": "ROS 2",
+      "functions/src/box-": "Box2D Compatibility",
+      "functions/src/vehicle": "Vehicles",
+      "functions/src/tire": "Tires",
+      "functions/src/pac": "Tires",
+      "functions/src/tm": "Tires",
+      "functions/src/chrono-fiala": "Tires",
+      "functions/src/shell-tire": "Tires",
+      "functions/src/track": "Tracked Vehicles",
+      "functions/src/articulated-track": "Tracked Vehicles",
+      "functions/src/tread-state": "Tracked Vehicles",
+      "functions/src/hydraulic": "Hydraulics",
+      "functions/src/soil": "Soil & Terramechanics",
+      "functions/src/urdf": "URDF",
+      "functions/src/soft-": "Soft Bodies",
+      "functions/src/scenario": "Scenarios",
+      "functions/src/instrument": "Instruments & Sensors",
+      "functions/src/sensor-noise": "Instruments & Sensors",
+      "functions/src/navigation": "Navigation & Geomagnetics",
+      "functions/src/geomagnetic": "Navigation & Geomagnetics",
+      "functions/src/wmm2025": "Navigation & Geomagnetics",
+      "functions/src/wasm": "WebAssembly",
+      "functions/src/index.ts": "Package Root",
+      "functions/src/acquisition.ts": "Acquisition",
+      "functions/src/debug-render.ts": "Debug Rendering",
+      "functions/src/diagnostics.ts": "Diagnostics",
+      "functions/src/pid.ts": "PID Control",
+      "functions/src/poses.ts": "Poses",
+      "functions/src/tensor.ts": "Tensors"
+    }
+  }
+}

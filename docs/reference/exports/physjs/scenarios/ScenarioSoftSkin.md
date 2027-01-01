@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:256`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L256)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:261`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario.ts#L261)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Surface binding saved with a soft body.
 import type { ScenarioSoftSkin } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftSkin
@@ -37,7 +39,7 @@ interface ScenarioSoftSkin
 <a id="member-body"></a>
 - `readonly body: string` — *Unverified: no doc comment*
 <a id="member-binding"></a>
-- `readonly binding: DirectSkinOptions | SoftSkinOptions | { readonly mode: "refine"; readonly subdivisions?: number; }` — *Unverified: no doc comment*
+- `readonly binding: DirectSkinOptions | SoftSkinOptions | { readonly mode: 'refine'; readonly subdivisions?: number; }` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -48,6 +50,6 @@ interface ScenarioSoftSkin
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L256`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L256)
+- Source [`functions/src/scenario.ts#L261`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario.ts#L261)
 
 <!-- END GENERATED -->

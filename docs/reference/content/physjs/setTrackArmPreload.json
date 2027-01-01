@@ -1,0 +1,46 @@
+{
+  "usage": "setTrackArmPreload(world, arm, torque)",
+  "definition": "`setTrackArmPreload(world, arm, torque)` updates the torsion-bar preload torque (N m) at the assembled angle on an independent road-wheel `TrackArm` without moving the carrier or changing its angular velocity.",
+  "details": [
+    "Validates that `arm.pivot` is a live hinge with a servo and limits and that `arm.wheel.axle` is attached to `arm.body` (`RangeError(\"expected a live track arm and wheel\")` otherwise).",
+    "Calls `setJointServo` on `arm.pivot` with new angular setpoint `target = torque / stiffness` while preserving `stiffness`, `damping`, and `maxEffort`.",
+    "`torque` must be finite and signed, with `|torque / stiffness| < pi` (`RangeError`; `TypeError` if not a number)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackArmState, setTrackArmPreload } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Update the torsion-bar preload on a track road arm and read it back via `getTrackArmState`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadArm: {\n    pivot: [0, 0.08, -0.18],\n    center: [0, 0.04, -0.09],\n    mass: 8,\n    inertia: [0.1, 0.1, 0.1],\n    stiffness: 1500,\n    damping: 40,\n    preload: 120,\n    limits: [-0.35, 0.35],\n    shock: { chassis: [0, 0.25, -0.05], arm: [0, 0.04, -0.05], damping: 600 }\n  }\n});\nsetTrackArmPreload(world, track.arms[0], 300);\nconst st = getTrackArmState(world, track.arms[0]);\nassert.ok(Math.abs(st.preload - 300) < 1e-9);\nassert.ok(Math.abs(st.angle) < 1e-12);\nconsole.log(Number(st.preload.toFixed(1)), Number(st.angle.toFixed(4)));",
+      "executed": true,
+      "output": "300 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports signed (negative or zero) torsion-bar preloads.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadArm: {\n    pivot: [0, 0.08, -0.18],\n    center: [0, 0.04, -0.09],\n    mass: 8,\n    inertia: [0.1, 0.1, 0.1],\n    stiffness: 1500,\n    damping: 40,\n    preload: 120,\n    limits: [-0.35, 0.35],\n    shock: { chassis: [0, 0.25, -0.05], arm: [0, 0.04, -0.05], damping: 600 }\n  }\n});\nsetTrackArmPreload(world, track.arms[1], -75);\nconst st = getTrackArmState(world, track.arms[1]);\nassert.ok(Math.abs(st.preload - (-75)) < 1e-9);\nconsole.log(Number(st.preload.toFixed(1)));",
+      "executed": true,
+      "output": "-75"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing preload updates stored `elasticEnergy` at zero angle to `0.5 * torque^2 / stiffness`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadArm: {\n    pivot: [0, 0.08, -0.18],\n    center: [0, 0.04, -0.09],\n    mass: 8,\n    inertia: [0.1, 0.1, 0.1],\n    stiffness: 1500,\n    damping: 40,\n    preload: 120,\n    limits: [-0.35, 0.35],\n    shock: { chassis: [0, 0.25, -0.05], arm: [0, 0.04, -0.05], damping: 600 }\n  }\n});\nsetTrackArmPreload(world, track.arms[0], 300);\nconst st = getTrackArmState(world, track.arms[0]);\nassert.ok(Math.abs(st.elasticEnergy - (0.5 * 300 * 300 / 1500)) < 1e-9);\nconsole.log(Number(st.elasticEnergy.toFixed(2)));",
+      "executed": true,
+      "output": "30"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite `torque` or a detached arm handle throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadArm: {\n    pivot: [0, 0.08, -0.18],\n    center: [0, 0.04, -0.09],\n    mass: 8,\n    inertia: [0.1, 0.1, 0.1],\n    stiffness: 1500,\n    damping: 40,\n    preload: 120,\n    limits: [-0.35, 0.35],\n    shock: { chassis: [0, 0.25, -0.05], arm: [0, 0.04, -0.05], damping: 600 }\n  }\n});\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setTrackArmPreload(world, track.arms[0], NaN),\n  () => setTrackArmPreload(other, track.arms[0], 100)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getTrackArmState`](getTrackArmState.md) to read torsion-bar and shock telemetry and [`createArticulatedTrack`](createArticulatedTrack.md) to configure `roadArm`.",
+  "seeAlso": [
+    "getTrackArmState",
+    "createArticulatedTrack",
+    "setTrackPreload"
+  ]
+}

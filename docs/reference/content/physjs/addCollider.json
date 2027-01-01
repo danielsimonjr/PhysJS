@@ -1,0 +1,86 @@
+{
+  "usage": "addCollider(world, body, descriptor, options?)",
+  "definition": "`addCollider(world, body, descriptor, options?)` attaches one collision shape to `body` and returns the handle of the new collider.",
+  "details": [
+    "`descriptor` needs `shape` and `density` (kg/m^3, greater than 0; in 2-D it is the mass per unit area, kg/m^2). Optional fields set the local pose (`offset`, `rotation`), the material (`friction`, `restitution`, rolling terms, `youngModulus`, `poissonRatio`, `adhesion`, `userMaterialId`), and the interaction settings.",
+    "By default, a mass-bearing collider on a dynamic body replaces the explicit `mass` and `inertia` of the body. The new values are the sum over all mass-bearing colliders, plus an additional mass from `setAdditionalMass`.",
+    "This calculation includes a check. For a dynamic body without `massFrame: \"automatic\"`, the mass-bearing colliders must keep their common centre of mass at the body origin. In 3-D their common axes must also be principal axes. If not, the function throws a `RangeError` and the world does not change.",
+    "A body with `massFrame: \"automatic\"` accepts each layout. By default, the solver frame moves to the new centre of mass and the authored frame stays.",
+    "A collider with `contributesMass: false` adds no mass and can have each offset.",
+    "`options.updateMass` is `true` by default. With `{ updateMass: false }`, the call attaches the collider and does no mass work: the mass, the inertia and the automatic mass frame of the body stay, and there is no check of the centre of mass or the axes. The next collider edit that computes the mass of the body, or a call of `applyMassFromShapes`, uses all the mass-bearing colliders and does the check then. An unknown option field throws a `TypeError`, and so does an `updateMass` value that is not a boolean.",
+    "The shape must have the dimension of the world: for example `circle` and `rectangle` in 2-D, `sphere` and `box` in 3-D. A shape of the other dimension throws a `RangeError`.",
+    "The default friction is 0.5 and the default restitution is 0.",
+    "Smooth contact (SMC) needs a finite `youngModulus` (Pa) on one or both colliders of a pair. Without it, the contact is rigid. In smooth contact, `poissonRatio` defaults to 0.3 and `adhesion` to 0. `userMaterialId` is a non-negative safe integer for your own mixing code, with a default of 0.",
+    "`fixInternalEdges` is for a box, a rectangle, a polygon, a convex polyhedron or a triangle. `oneSided` is for a `segment2d` or a triangle.",
+    "A new solid, enabled collider wakes the body. A sensor or a disabled collider does not, with one exception: a mass-bearing collider on a body with `massFrame: \"automatic\"` also wakes it when the call updates the mass, because the frame is computed again.",
+    "An unknown field throws a `TypeError`. The function copies the shape, so a later change of the descriptor has no effect.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyMassFromShapes, createWorld, getCollider, getMass, removeBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A circle of radius 1 m and density 2 kg/m^2 gives the body a mass of 2 pi = 6.283185 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 2 });\nconst mass = getMass(world, body);\nassert.ok(Math.abs(mass - 2 * Math.PI) < 1e-9);\nconsole.log(mass.toFixed(6));",
+      "executed": true,
+      "output": "6.283185"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, a box with half sizes of 0.5 m and a density of 1000 kg/m^3 has a mass of 1000 kg.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1000 });\nconst mass = getMass(world, body);\nassert.ok(Math.abs(mass - 1000) < 1e-9);\nconsole.log(mass.toFixed(3));",
+      "executed": true,
+      "output": "1000.000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The collider replaces an explicit mass of 50 kg. A second collider with `contributesMass: false` changes nothing: the mass is 1 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 50 });\nconst square = { type: 'rectangle', halfExtents: [0.5, 0.5] };\naddCollider(world, body, { shape: square, density: 1 });\naddCollider(world, body, { shape: square, density: 7, offset: [3, 0], contributesMass: false });\nconst mass = getMass(world, body);\nassert.equal(mass, 1);\nconsole.log(mass);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `updateMass: false`, two parts that do not balance alone can be attached one at a time. The mass stays 50 kg until `applyMassFromShapes` computes 2 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 50 });\nconst shape = { type: 'rectangle', halfExtents: [0.5, 0.5] };\naddCollider(world, body, { shape, density: 1, offset: [-1, 0] }, { updateMass: false });\naddCollider(world, body, { shape, density: 1, offset: [1, 0] }, { updateMass: false });\nconst before = getMass(world, body);\napplyMassFromShapes(world, body);\nconst after = getMass(world, body);\nassert.deepEqual([before, after], [50, 2]);\nconsole.log([before, after]);",
+      "executed": true,
+      "output": "[50,2]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An offset on the only mass-bearing collider moves the centre of mass from the body origin, and the call throws. Use `massFrame: \"automatic\"`, `principalCompound` or `updateMass: false`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nlet message = '';\ntry {\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [1, 0] });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 3-D shape in a 2-D world throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nlet message = '';\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });\n} catch (error) {\n  message = error.message;\n}\nassert.equal(message, 'sphere is a 3-D shape; this world is 2-D');\nconsole.log(message);",
+      "executed": true,
+      "output": "sphere is a 3-D shape; this world is 2-D"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The handle of a removed body is not live, and the call throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nremoveBody(world, body);\nlet message = '';\ntry {\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: body handle 0 is not a live body in this world"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body handle carries no world identity. With a handle from world `a`, the collider goes to the unrelated first body of world `b`, which gets 1 collider.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\nconst other = addBody(b, { type: 'static' });\nconst h = addCollider(b, fromA, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst owner = getCollider(b, h).body;\nassert.equal(owner, other);\nconst count = b.colliders.byHandle.size;\nassert.equal(count, 1);\nconsole.log(owner === other, count);",
+      "executed": true,
+      "output": "true 1"
+    }
+  ],
+  "seeAlsoText": "See [`addColliders`](addColliders.md) for more than one shape, [`principalCompound`](principalCompound.md) to centre a compound, [`removeCollider`](removeCollider.md), [`getCollider`](getCollider.md) and [`setDensity`](setDensity.md).",
+  "seeAlso": [
+    "addColliders",
+    "principalCompound",
+    "removeCollider",
+    "getCollider",
+    "setDensity"
+  ]
+}

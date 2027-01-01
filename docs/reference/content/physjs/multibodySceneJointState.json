@@ -1,0 +1,44 @@
+{
+  "usage": "multibodySceneJointState(joint)",
+  "definition": "`multibodySceneJointState(joint)` reads the live anchor geometry, constraint error/speed, coordinate/limit/motor reactions, and optional cable telemetry of a `MultibodySceneJoint`.",
+  "details": [
+    "Evaluates `forwardKinematics` on `modelA` and `modelB` and passes the live frames into `sceneState`, returning world `pointA`/`pointB`, scalar `error` and `speed`, last-step `impulse` and `force`, and `angularError`, `angularSpeed`, `angularImpulse`, `torque`, `limitError`, `limitImpulse` and `driveEffort`. `coordinate`/`rate`, `cable` and `transmission` appear only for joints that have them."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodySceneJoint, createWorld, multibodySceneJointState, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read live error, point coordinates, and reaction force of a cross-mechanism `point` joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'pin', type: 'point', linkA: 'a', linkB: 'b', anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0]\n});\nstepMultibodyScenes([sc1, sc2], 0.05, { joints: [sj] });\nconst st = multibodySceneJointState(sj);\nassert.ok(Math.abs(st.error) < 1e-6);\nassert.deepEqual(st.pointA, [1, 0, 0]);\nassert.deepEqual(st.pointB, [1, 0, 0]);\nassert.equal(st.force.length, 3);\nconsole.log(Math.abs(st.error) < 1e-6, st.force.length);",
+      "executed": true,
+      "output": "true 3"
+    },
+    {
+      "section": "Scope",
+      "description": "For a revolute scene joint, read the signed angle from coordinate in radians and its derivative from rate in radians per second.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'h', type: 'revolute', linkA: 'a', linkB: 'b',\n  anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0], axis: [0, 0, 1]\n});\nconst st = multibodySceneJointState(sj);\nassert.equal(st.coordinate, 0);\nassert.equal(st.rate, -10);\nconsole.log(st.coordinate, Number(st.rate.toFixed(1)));",
+      "executed": true,
+      "output": "0 -10"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Before stepping, `force` and `impulse` are zero vectors.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'rod', type: 'distance', linkA: 'a', linkB: 'b', length: 1\n});\nconst st = multibodySceneJointState(sj);\nassert.deepEqual(st.force, [0, 0, 0]);\nassert.deepEqual(st.impulse, [0, 0, 0]);\nconsole.log(JSON.stringify(st.force));",
+      "executed": true,
+      "output": "[0,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a plain object instead of a `MultibodySceneJoint` throws `TypeError`.",
+      "input": "let errName = '';\ntry { multibodySceneJointState({}); } catch (e) { errName = e.name; }\nassert.equal(errName, 'TypeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "TypeError"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodySceneJoint`](createMultibodySceneJoint.md) and [`setMultibodySceneJointDrive`](setMultibodySceneJointDrive.md).",
+  "seeAlso": [
+    "createMultibodySceneJoint",
+    "setMultibodySceneJointDrive",
+    "stepMultibodyScenes"
+  ]
+}

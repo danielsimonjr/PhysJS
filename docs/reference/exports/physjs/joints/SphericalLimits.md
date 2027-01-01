@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/settings.ts:147`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/settings.ts#L147)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/settings.ts:149`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/settings.ts#L149)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Bounds on spherical joint rotation.
 import type { SphericalLimits } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SphericalLimits = Pick<JointDescriptor, 'coneAngle' | 'twistLimits'>;
@@ -37,6 +39,6 @@ type SphericalLimits = Pick<JointDescriptor, 'coneAngle' | 'twistLimits'>;
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/settings.ts#L147`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/settings.ts#L147)
+- Source [`functions/src/joints/settings.ts#L149`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/settings.ts#L149)
 
 <!-- END GENERATED -->

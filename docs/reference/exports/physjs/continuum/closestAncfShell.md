@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-contact.ts:245`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-contact.ts#L245)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-contact.ts:245`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-contact.ts#L245)
 
 **Usage**
 
 ```ts
-closestAncfShell(m, point, elements)
+closestAncfShell(m, point, elements?)
 ```
 
 Closest position on the configured contact surface without its swept radius. With no contact configuration, use the physical element midsurface.
@@ -22,7 +22,9 @@ Closest position on the configured contact surface without its swept radius. Wit
 import { closestAncfShell } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function closestAncfShell(m: Model, point: readonly number[], elements?: readonly number[]): { element: number; xi: number; eta: number; position: V; distance: number; }
@@ -37,6 +39,6 @@ function closestAncfShell(m: Model, point: readonly number[], elements?: readonl
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-contact.ts#L245`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-contact.ts#L245)
+- Source [`functions/src/continuum/ancf-shell-contact.ts#L245`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-contact.ts#L245)
 
 <!-- END GENERATED -->

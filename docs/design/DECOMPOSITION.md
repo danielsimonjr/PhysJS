@@ -23,7 +23,7 @@ const handles = addColliders(world, panel, frame);
 
 In this planar scene a disk of radius 0.25 m at [3, 2] can move 0.75 m to the right before reaching the edge of the opening.
 
-For a dynamic body, use [principalCompound](COLLIDERS.md#compound-rigid-bodies) to put the centre of mass at the body origin and align the principal axes. MathTS computes the mass properties. Interiors of the pieces are disjoint, so the body counts each occupied region once.
+For a dynamic body, use [principalCompound](COLLIDERS.md#compound-rigid-bodies) to put the centre of mass at the body origin and align the principal axes. MathTS computes the mass properties. The exact and sampled partitions give pieces with disjoint interiors, so the body counts each occupied region once. [V-HACD](#fitted-hulls-v-hacd) hulls can overlap, and the body counts an overlap once for each piece that covers it.
 
 ```ts
 const parts = decomposeMesh(vertices, indices, { density: 7800 });
@@ -49,6 +49,19 @@ The implementation uses floating-point predicates. It translates and scales the 
 Use `decomposeMesh(vertices, indices, { resolution: 48 })` when many boundary planes make a geometric split expensive. The longest bounding-box axis gets the requested number of samples, from 1 to 512. Each other axis uses a proportional whole count rounded up. Sampling tests cell centres by parity along X, merges consecutive occupied runs through Y and then merges matching rectangles through Z. The output consists of solid boxes. This is a different algorithm from Rapier's VHACD and exposes its own controls.
 
 Mass, inertia and surfaces in this mode describe the sampled solid. A thin gap can close and a thin wall can disappear. Curved and sloping boundaries acquire steps. Check clearances using `shapeCast` and compare mass at successive resolutions. Increasing resolution can increase the number of boxes. An empty sample or a result over `maxConvexHulls` raises an error.
+
+## Fitted hulls (V-HACD)
+
+Use `decomposeMesh(vertices, indices, { mode: 'vhacd' })` to fit convex hulls to a voxel grid. The code splits the most concave piece at a grid plane until each piece is within `concavity` or the count reaches `maxConvexHulls`. It then merges neighbors whose joint hull stays within `concavity`.
+
+- A closed convex mesh returns one hull with the source corners. Sampling does not apply to it. A mesh counts as convex when its volume is within 10⁻⁶ of the volume of its hull, which allows for the rounding of single-precision vertices. Some curved single-precision meshes still give several pieces.
+- On other meshes, voxel steps on an oblique face count as concavity. Increase `resolution` or `concavity` if a mesh gives too many pieces.
+- The default resolution is 16. A grid above 262,144 cells throws a `RangeError`. A grid with equal sides reaches this limit at resolution 64. The run time increases with the resolution and the number of pieces.
+- `maxConvexHulls` is a budget in this mode. Splitting stops at the budget, so a piece can cover a gap. A voxel grid with more separate components than the budget throws.
+- `fillMode: 'flood'` is the default and fills every enclosed cavity. `'raycast'` keeps the cavities of a closed mesh. `'surface'` keeps only the voxels that the triangles touch. Use it for open meshes.
+- Hulls can overlap, because a hull can cover a gap that contains another piece. The mass and inertia of a compound count that overlap more than once. Hulls also fill gaps, which adds mass.
+- `maxVerticesPerHull` removes corners without an error limit. The smaller hull loses volume and mass. A box with a limit of 4 keeps at most one third of its volume.
+- A mesh that is flat along a coordinate axis throws in every mode.
 
 ## Internal face filtering
 

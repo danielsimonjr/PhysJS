@@ -1,0 +1,45 @@
+{
+  "usage": "getShaftEngineState(world, id)",
+  "definition": "`getShaftEngineState(world, id)` reads the live status, command, firing state (`running`), manifold `opening`, port positions/speeds, `relativeSpeed` (rad/s), `combustionTorque`, `starterTorque`, `lossTorque`, and net port `impulses`/`torques` of a shaft engine.",
+  "details": [
+    "Returns `{ enabled, command, running, opening, positions, speeds, relativeSpeed, combustionTorque, starterTorque, lossTorque, impulses, torques }`.",
+    "Throws `RangeError(\"unknown shaft engine <id>\")` if `id` is not registered on `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftEngine, createWorld, getShaftEngineState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect combustion torque, parasitic loss torque, and net shaft torque after one step.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, {\n  id: 'eng', ports: [s1, { fixed: true }],\n  torqueCurve: [[0, 50], [100, 50]],\n  lossCurve: [[0, 0], [10, -5], [100, -5]],\n  throttle: 1\n});\nstep(world, 0.1);\nconst st = getShaftEngineState(world, 'eng');\nassert.equal(st.running, true);\nassert.ok(Math.abs(st.combustionTorque - 50) < 1e-6);\nassert.ok(Math.abs(st.lossTorque - (-5)) < 1e-6);\nassert.ok(Math.abs(st.torques[0] - 45) < 1e-6);\nconsole.log(Number(st.combustionTorque.toFixed(1)), Number(st.lossTorque.toFixed(1)), Number(st.torques[0].toFixed(1)));",
+      "executed": true,
+      "output": "50 -5 45"
+    },
+    {
+      "section": "Scope",
+      "description": "Before stepping, `running` is `false` and torques are `0`, while `relativeSpeed` already reflects live shaft velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s1, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nconst st = getShaftEngineState(world, 'eng');\nassert.equal(st.enabled, true);\nassert.equal(st.relativeSpeed, 10);\nassert.equal(st.torques[0], 0);\nassert.equal(st.running, false);\nassert.deepEqual(st.torques, [0, 0]);\nconsole.log(st.enabled, st.relativeSpeed, st.torques[0]);",
+      "executed": true,
+      "output": "true 10 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Returned `command` is a copy so mutating it does not alter the engine.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s1, { fixed: true }], torqueCurve: [[0, 40], [100, 40]], throttle: 0.25 });\nconst st = getShaftEngineState(world, 'eng');\nst.command.throttle = 1;\nassert.equal(getShaftEngineState(world, 'eng').command.throttle, 0.25);\nconsole.log(getShaftEngineState(world, 'eng').command.throttle);",
+      "executed": true,
+      "output": "0.25"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown engine ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getShaftEngineState(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addShaftEngine`](addShaftEngine.md), [`setShaftEngine`](setShaftEngine.md), and [`removeShaftEngine`](removeShaftEngine.md).",
+  "seeAlso": [
+    "addShaftEngine",
+    "setShaftEngine",
+    "removeShaftEngine"
+  ]
+}

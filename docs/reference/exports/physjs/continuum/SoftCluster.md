@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster.ts#L24)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Selection of particles from one soft body.
 import type { SoftCluster } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoftCluster
@@ -33,7 +35,7 @@ interface SoftCluster
 <a id="member-body"></a>
 - `readonly body: SoftBody` — *Unverified: no doc comment*
 <a id="member-frame"></a>
-- `readonly frame?: "fit" | "cell"` — Use the corotated cell frame for exact simplex selections. Defaults to a mass-weighted fit.
+- `readonly frame?: "cell" | "fit"` — Use the corotated cell frame for exact simplex selections. Defaults to a mass-weighted fit.
 <a id="member-particles"></a>
 - `readonly particles: readonly number[]` — Unique particle indices on the parent lattice, in selection order.
 <a id="member-origin"></a>
@@ -50,6 +52,6 @@ interface SoftCluster
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster.ts#L24)
+- Source [`functions/src/continuum/soft-cluster.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster.ts#L24)
 
 <!-- END GENERATED -->

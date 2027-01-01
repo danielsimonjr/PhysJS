@@ -1,0 +1,46 @@
+{
+  "usage": "tmsimpleNormalForce(model, radius, deflection)",
+  "definition": "`tmsimpleNormalForce(model, radius, deflection)` evaluates the static vertical load law (N) of a `TMsimpleModel` at radial deflection `deflection` (m) on a wheel of unloaded `radius` (m), including optional quadratic stiffness and rim bottoming.",
+  "details": [
+    "Applies the same static radial load curve as `tmeasyNormalForce`: `deflection * (radialStiffness + (radialQuadratic ?? 0) * deflection)` plus linear rim bottoming beyond `radius - bottoming.radius`.",
+    "Pairs directly with `estimateTMsimpleTire`, whose generated model includes a rim bottoming stop at `rimRadius + 0.01 m` with `5 * radialStiffness`.",
+    "Throws `RangeError` if `model.model !== \"tmsimple\"`, `deflection < 0`, `deflection > radius`, or `bottoming.radius >= radius`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { estimateTMsimpleTire, tmsimpleNormalForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate static vertical force on an estimated passenger TMsimple tire.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst fz = tmsimpleNormalForce(tire, radius, 0.02);\nassert.ok(Math.abs(fz - tire.radialStiffness * 0.02) < 1e-6);\nassert.equal(Math.round(fz), 5814);\nconsole.log(Math.round(fz));",
+      "executed": true,
+      "output": "5814"
+    },
+    {
+      "section": "Scope",
+      "description": "Compression past the rim clearance engages the stiffer bottoming stop.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst clearance = radius - tire.bottoming.radius;\nconst atStop = tmsimpleNormalForce(tire, radius, clearance);\nconst pastStop = tmsimpleNormalForce(tire, radius, clearance + 0.01);\nconst extra = pastStop - atStop;\nassert.ok(extra > 5 * tire.radialStiffness * 0.01);\nconsole.log(extra > 5 * tire.radialStiffness * 0.01);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Static vertical force is monotonically non-decreasing with deflection and zero at zero deflection.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'truck', ratedLoad: 25000, mass: 45, width: 0.295, aspectRatio: 0.8, rimDiameter: 0.5715\n});\nconst f0 = tmsimpleNormalForce(tire, radius, 0);\nconst f1 = tmsimpleNormalForce(tire, radius, 0.01);\nconst f2 = tmsimpleNormalForce(tire, radius, 0.02);\nassert.equal(f0, 0);\nassert.ok(f2 > f1 && f1 > 0);\nconsole.log(f0, f2 > f1);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a wrong model type or deflection exceeding `radius` throws `RangeError`.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst errs = [];\nfor (const fn of [\n  () => tmsimpleNormalForce({ ...tire, model: 'tmeasy' }, radius, 0.01),\n  () => tmsimpleNormalForce(tire, radius, radius + 0.01)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`estimateTMsimpleTire`](estimateTMsimpleTire.md) and [`stepTMsimpleTire`](stepTMsimpleTire.md) for TMsimple modeling.",
+  "seeAlso": [
+    "estimateTMsimpleTire",
+    "stepTMsimpleTire",
+    "tmeasyNormalForce"
+  ]
+}

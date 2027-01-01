@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-links.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-links.ts#L20)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A bidirectional restriction. Positive flow goes from A to B. Use zero-based driv
 import type { HydraulicLink } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HydraulicLink<Drive extends number | string = number>
@@ -33,11 +35,11 @@ interface HydraulicLink<Drive extends number | string = number>
 <a id="member-drivea"></a>
 - `readonly driveA: Drive` — *Unverified: no doc comment*
 <a id="member-chambera"></a>
-- `readonly chamberA: "rod" | "piston"` — *Unverified: no doc comment*
+- `readonly chamberA: "piston" | "rod"` — *Unverified: no doc comment*
 <a id="member-driveb"></a>
 - `readonly driveB: Drive` — *Unverified: no doc comment*
 <a id="member-chamberb"></a>
-- `readonly chamberB: "rod" | "piston"` — *Unverified: no doc comment*
+- `readonly chamberB: "piston" | "rod"` — *Unverified: no doc comment*
 <a id="member-opening"></a>
 - `readonly opening?: number` — Fraction of the full orifice area exposed, from 0 to 1. Default 1.
 <a id="member-diameter"></a>
@@ -51,13 +53,13 @@ interface HydraulicLink<Drive extends number | string = number>
 
 ## See Also
 
-[`HydraulicLinkReport`](HydraulicLinkReport.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`getHydraulicMotion`](getHydraulicMotion.md) · [`HydraulicAttachment`](HydraulicAttachment.md) · [`HydraulicCircuit`](HydraulicCircuit.md) · [`HydraulicDrive`](HydraulicDrive.md)
+[`HydraulicLinkReport`](HydraulicLinkReport.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`darcyFrictionFactor`](darcyFrictionFactor.md) · [`effectiveBulkModulus`](effectiveBulkModulus.md) · [`effectiveViscosity`](effectiveViscosity.md) · [`getHydraulicMotion`](getHydraulicMotion.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-links.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-links.ts#L18)
+- Source [`functions/src/hydraulic-links.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-links.ts#L20)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:309`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L309)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:520`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/queries.ts#L520)
 
 **Usage**
 
 ```ts
-overlap(world, shape, position, rotation, filter)
+overlap(world, shape, position, rotation?, filter?)
 ```
 
 Colliders that overlap or touch `shape` placed at `position` with `rotation` (a `[w, x, y, z]` quaternion, normalized), in handle order.
@@ -26,7 +26,7 @@ import { overlap } from '@danielsimonjr/physjs';
 
 - ```ts overlap(world, { type: 'sphere', radius: 1 }, [0, 0, 0]); // [handles...] ```
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function overlap(world: World, shape: ShapeDescriptor, position: NumericInput, rotation?: NumericInput, filter?: QueryFilter): ColliderHandle[]
@@ -34,13 +34,13 @@ function overlap(world: World, shape: ShapeDescriptor, position: NumericInput, r
 
 ## See Also
 
-[`CastOptions`](CastOptions.md) · [`CastVisit`](CastVisit.md) · [`characterContactPatches`](characterContactPatches.md) · [`characterContacts`](characterContacts.md) · [`collideMover`](collideMover.md) · [`FeatureProjection`](FeatureProjection.md)
+[`BodyOverlapOptions`](BodyOverlapOptions.md) · [`castMover`](castMover.md) · [`CastOptions`](CastOptions.md) · [`CastVisit`](CastVisit.md) · [`characterContactPatches`](characterContactPatches.md) · [`characterContacts`](characterContacts.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L309`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L309)
+- Source [`functions/src/collision/queries.ts#L520`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/queries.ts#L520)
 
 <!-- END GENERATED -->

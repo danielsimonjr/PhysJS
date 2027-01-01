@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/contact.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/contact.ts#L64)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/contact.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/contact.ts#L67)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A positive normal impulse acts on B along contact.normal. The other side receive
 import type { MultibodyContact } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface MultibodyContact
@@ -33,9 +35,9 @@ interface MultibodyContact
 <a id="member-substep"></a>
 - `readonly substep?: { readonly offset: number; readonly dt: number; }` — Time from the start of a continuous scene step and duration of this contact solve, in seconds.
 <a id="member-linka"></a>
-- `readonly linkA: string` — A missing link ID denotes an ordinary world body.
+- `readonly linkA: string | undefined` — A missing link ID denotes an ordinary world body.
 <a id="member-linkb"></a>
-- `readonly linkB: string` — *Unverified: no doc comment*
+- `readonly linkB: string | undefined` — *Unverified: no doc comment*
 <a id="member-angularimpulse"></a>
 - `readonly angularImpulse: number[]` — Free angular impulse on B from rolling and twisting resistance.
 <a id="member-recycled"></a>
@@ -66,6 +68,6 @@ interface MultibodyContact
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/contact.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/contact.ts#L64)
+- Source [`functions/src/multibody/contact.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/contact.ts#L67)
 
 <!-- END GENERATED -->

@@ -1,0 +1,48 @@
+{
+  "usage": "startFmi3ScheduledExecution(model, unit, settings?)",
+  "definition": "`startFmi3ScheduledExecution(model, unit, settings?)` runs a synchronous FMI 3.0 Scheduled Execution unit over its parsed clock schedule, activating model partitions in priority order up to requested end times.",
+  "details": [
+    "`model` must be an `Fmi3ScheduleDescription` with `mode === 'ScheduledExecution'` (`TypeError('expected scheduled execution')` otherwise). `unit` provides `activateModelPartition(reference, time, clockUpdate)` plus `getClock` when output clocks are declared (`TypeError('missing FMI getClock')`).",
+    "`settings` extends `Fmi3Experiment` with `observe` (non-clock variables sampled after each activation; naming a clock throws `TypeError('observe ticking clocks through activation outputs')`), `maxActivations` (safe integer >= 1, default `100000`), and `intervals` (initial positive periods for externally specified `'fixed'`/`'tunable'` periodic clocks, forwarded via `setIntervalDecimal`).",
+    "`runUntil(end, triggers?)` advances the absolute clock schedule to `end` (rejecting `end < time` or `end > stopTime`), merging periodic ticks, countdown/changing clocks, and caller-supplied `triggers` for `'triggered'` input clocks. Equal-time activations coalesce within `2 * Number.EPSILON * max(|a|, |b|)` and execute in ascending `priority` then XML order, returning `{ time, clock, outputs, values }[]`.",
+    "`setInterval(name, h)` retunes an externally `'tunable'` periodic clock between runs while keeping any already-scheduled first shift and rejecting intervals that would repeat a closed instant (`RangeError('new interval would repeat a closed instant')`).",
+    "When `canRestore` is `true` (`serializedState` plus `getFmuState`/`setFmuState`), `snapshot()`/`restore()` capture both FMU bytes and clock slots, and failed `runUntil`/`setInterval` transactions roll back automatically; without rollback, a failure marks the scheduler unavailable (`ended === true`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseFmi3ScheduledExecutionDescription, startFmi3ScheduledExecution } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Run a constant 0.25 s clock to `t = 1` s and verify the 5 activations, observed counter, and `nextTime`.",
+      "input": "const nod = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst desc = parseFmi3ScheduledExecutionDescription(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Timing', instantiationToken: 't' }, [\n  nod('ScheduledExecution', { modelIdentifier: 'Timing', canGetAndSetFMUState: 'true', canSerializeFMUState: 'true' }),\n  nod('ModelVariables', {}, [\n    nod('Clock', { name: 'c', valueReference: '1001', causality: 'input', priority: '0', intervalVariability: 'constant', intervalDecimal: '0.25' }),\n    nod('Int32', { name: 'n', valueReference: '2001', causality: 'output' }),\n  ]),\n]));\nlet count = 0;\nconst ok = () => 'ok';\nconst unit = { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: () => new Float64Array(0), setFloat64: ok, getInt32: () => Int32Array.of(count), getFmuState: () => new Uint8Array(Int32Array.of(count).buffer), setFmuState: (b) => { count = new Int32Array(b.slice().buffer)[0]; return 'ok'; }, activateModelPartition: () => { count += 1; return 'ok'; } };\nconst session = startFmi3ScheduledExecution(desc, unit, { observe: ['n'] });\nconst trace = session.runUntil(1);\nassert.equal(trace.length, 5);\nassert.equal(session.time, 1);\nassert.equal(session.steps, 5);\nassert.equal(session.nextTime, 1.25);\nassert.equal(session.read('n'), 5);\nconsole.log(trace.length, session.nextTime, session.read('n'));",
+      "executed": true,
+      "output": "5 1.25 5"
+    },
+    {
+      "section": "Scope",
+      "description": "Drive a `'triggered'` input clock with per-trigger input payloads and verify accumulated outputs.",
+      "input": "const nod = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst desc = parseFmi3ScheduledExecutionDescription(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Trig', instantiationToken: 't' }, [\n  nod('ScheduledExecution', { modelIdentifier: 'Trig' }),\n  nod('ModelVariables', {}, [\n    nod('Clock', { name: 'go', valueReference: '1001', causality: 'input', priority: '0', intervalVariability: 'triggered' }),\n    nod('Int32', { name: 'u', valueReference: '2001', causality: 'input' }),\n    nod('Int32', { name: 'y', valueReference: '2002', causality: 'output' }),\n  ]),\n]));\nlet u = 0, y = 0;\nconst ok = () => 'ok';\nconst unit = { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: () => new Float64Array(0), setFloat64: ok, getInt32: (r) => Int32Array.of(r[0] === 2001 ? u : y), setInt32: (_r, v) => { u = v[0]; return 'ok'; }, activateModelPartition: () => { y += u; return 'ok'; } };\nconst session = startFmi3ScheduledExecution(desc, unit, { observe: ['y'] });\nconst trace = session.runUntil(2.5, [{ clock: 'go', time: 1, inputs: { u: 5 } }, { clock: 'go', time: 2.5, inputs: { u: 4 } }]);\nassert.deepEqual(trace.map((e) => [e.time, e.values.y]), [[1, 5], [2.5, 9]]);\nassert.equal(session.nextTime, Infinity);\nconsole.log(JSON.stringify(trace.map((e) => [e.time, e.values.y])));",
+      "executed": true,
+      "output": "[[1,5],[2.5,9]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Retune a `'tunable'` clock via `settings.intervals` and `setInterval`, and rewind state + timer slots with `snapshot()`/`restore()`.",
+      "input": "const nod = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst desc = parseFmi3ScheduledExecutionDescription(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Tune', instantiationToken: 't' }, [\n  nod('ScheduledExecution', { modelIdentifier: 'Tune', canGetAndSetFMUState: 'true', canSerializeFMUState: 'true' }),\n  nod('ModelVariables', {}, [nod('Clock', { name: 'c', valueReference: '1001', causality: 'input', priority: '0', intervalVariability: 'tunable', intervalDecimal: '0.25' })]),\n]));\nconst ok = () => 'ok';\nconst unit = { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: () => new Float64Array(0), setFloat64: ok, setIntervalDecimal: ok, getFmuState: () => new Uint8Array(1), setFmuState: ok, activateModelPartition: ok };\nconst session = startFmi3ScheduledExecution(desc, unit, { intervals: { c: 0.5 } });\nconst t1 = session.runUntil(1).map((e) => e.time);\nconst cp = session.snapshot();\nsession.setInterval('c', 0.25);\nconst t2 = session.runUntil(1.5).map((e) => e.time);\nsession.restore(cp);\nassert.deepEqual(t1, [0, 0.5, 1]);\nassert.deepEqual(t2, [1.25, 1.5]);\nassert.equal(session.nextTime, 1.5);\nconsole.log(JSON.stringify(t1), JSON.stringify(t2), session.nextTime);",
+      "executed": true,
+      "output": "[0,0.5,1] [1.25,1.5] 1.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Observing a clock directly, invalid `maxActivations`, or exceeding `maxActivations` throws (rolling back when `canRestore` is true).",
+      "input": "const nod = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst desc = parseFmi3ScheduledExecutionDescription(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Lim', instantiationToken: 't' }, [\n  nod('ScheduledExecution', { modelIdentifier: 'Lim', canGetAndSetFMUState: 'true', canSerializeFMUState: 'true' }),\n  nod('ModelVariables', {}, [nod('Clock', { name: 'c', valueReference: '1001', causality: 'input', priority: '0', intervalVariability: 'constant', intervalDecimal: '0.25' })]),\n]));\nconst ok = () => 'ok';\nconst unit = { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: () => new Float64Array(0), setFloat64: ok, getFmuState: () => new Uint8Array(1), setFmuState: ok, activateModelPartition: ok };\nconst errs = [];\ntry { startFmi3ScheduledExecution(desc, unit, { maxActivations: 0 }); } catch (e) { errs.push(e.name + ': ' + e.message); }\ntry { startFmi3ScheduledExecution(desc, unit, { observe: ['c'] }); } catch (e) { errs.push(e.name + ': ' + e.message); }\nconst s = startFmi3ScheduledExecution(desc, unit, { maxActivations: 2 });\ntry { s.runUntil(1); } catch (e) { errs.push(e.name + ': ' + e.message); }\nassert.deepEqual(errs, [\n  'RangeError: invalid clock activation limit',\n  'TypeError: observe ticking clocks through activation outputs',\n  'RangeError: clock activation limit exceeded',\n]);\nassert.equal(s.time, 0);\nassert.equal(s.ended, false);\nconsole.log(errs.length, s.time, s.ended);",
+      "executed": true,
+      "output": "3 0 false"
+    }
+  ],
+  "seeAlsoText": "See [`parseFmi3ScheduledExecutionDescription`](parseFmi3ScheduledExecutionDescription.md) for parsing the clock schedule, and [`startFmi3`](startFmi3.md) and [`startFmi3ModelExchange`](startFmi3ModelExchange.md) for the CoSimulation and Model Exchange session drivers.",
+  "seeAlso": [
+    "parseFmi3ScheduledExecutionDescription",
+    "startFmi3",
+    "startFmi3ModelExchange"
+  ]
+}

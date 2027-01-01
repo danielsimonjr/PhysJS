@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:158`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L158)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:219`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L219)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A packed box. The integer upper bound is exclusive. Each hidden face patch is an
 import type { VoxelBlock } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VoxelBlock
@@ -39,7 +41,7 @@ interface VoxelBlock
 <a id="member-hidden"></a>
 - `readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[]` — *Unverified: no doc comment*
 <a id="member-adjacent"></a>
-- `readonly adjacent?: readonly { readonly body: BodyHandle; readonly collider: ColliderHandle; readonly offset: readonly number[]; readonly patch: VoxelBlock["hidden"][number]; }[]` — Cached faces at the rest shift. An empty list marks a linked box that may meet another chunk after motion.
+- `readonly adjacent?: readonly { readonly body: BodyHandle; readonly collider: ColliderHandle; readonly offset: readonly number[]; readonly patch: VoxelBlock['hidden'][number]; }[]` — Cached faces at the rest shift. An empty list marks a linked box that may meet another chunk after motion.
 
 ## See Also
 
@@ -50,6 +52,6 @@ interface VoxelBlock
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L158`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L158)
+- Source [`core/src/types/collider.ts#L219`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L219)
 
 <!-- END GENERATED -->

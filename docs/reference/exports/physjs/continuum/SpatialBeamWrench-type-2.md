@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-wrench.ts#L40)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-wrench.ts#L40)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A moving point wrench, or a uniform load per reference metre. Coordinates run ov
 import type { SpatialBeamWrench } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SpatialBeamWrench = {
@@ -36,7 +38,12 @@ type SpatialBeamWrench = {
   readonly offset?: readonly number[];
   /** The default enforces exact virtual work. The native rule selects
    * midpoint line integration, nodal body-axis moments and Chrono 10
-...
+   * active block indexing. Fully fixed controls can shift the applied load. */
+  readonly convention?: 'variational' | 'chrono-10';
+} & (
+  | { readonly at: number; readonly interval?: never }
+  | { readonly interval: readonly number[]; readonly at?: never }
+);
 ```
 
 ## See Also
@@ -48,6 +55,6 @@ type SpatialBeamWrench = {
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-wrench.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-wrench.ts#L40)
+- Source [`functions/src/continuum/beam-wrench.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-wrench.ts#L40)
 
 <!-- END GENERATED -->

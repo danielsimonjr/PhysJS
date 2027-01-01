@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:87`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L87)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L94)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Trial response and updated history of one material point.
 import type { FinitePlasticPointResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface FinitePlasticPointResponse
@@ -31,7 +33,7 @@ interface FinitePlasticPointResponse
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "tetra" | "hexa"` — *Unverified: no doc comment*
+- `readonly type: "hexa" | "tetra"` — *Unverified: no doc comment*
 <a id="member-jacobian"></a>
 - `jacobian: number` — Current/reference volume and deformation gradient.
 <a id="member-deformation"></a>
@@ -60,6 +62,12 @@ interface FinitePlasticPointResponse
 - `readonly equivalentPlasticStrain: number` — *Unverified: no doc comment*
 <a id="member-deviatoricplasticwork"></a>
 - `readonly deviatoricPlasticWork?: number` — Non-associated flow stores the accumulated q Δλ per reference volume in Pa.
+<a id="member-capplasticstrain"></a>
+- `readonly capPlasticStrain?: number` — Accumulated compressive cap plastic volumetric compaction strain (>= 0).
+<a id="member-capplasticwork"></a>
+- `readonly capPlasticWork?: number` — Accumulated elliptical cap plastic dissipation density in Pa.
+<a id="member-tensionplasticstrain"></a>
+- `readonly tensionPlasticStrain?: number` — Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0).
 
 ## See Also
 
@@ -70,6 +78,6 @@ interface FinitePlasticPointResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L87`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L87)
+- Source [`functions/src/continuum/finite-plastic.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L94)
 
 <!-- END GENERATED -->

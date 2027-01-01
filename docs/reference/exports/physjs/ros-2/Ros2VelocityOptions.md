@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/velocity.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/velocity.ts#L6)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/velocity.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/velocity.ts#L6)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface Ros2VelocityOptions
 import type { Ros2VelocityOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Ros2VelocityOptions
@@ -37,13 +39,13 @@ interface Ros2VelocityOptions
 
 ## See Also
 
-[`createRos2VelocityController`](createRos2VelocityController.md) · [`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md) · [`encodeRos2Mcap`](encodeRos2Mcap.md) · [`readRos2ChangeState`](readRos2ChangeState.md)
+[`createRos2VelocityController`](createRos2VelocityController.md) · [`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md) · [`createRos2ServiceHost`](createRos2ServiceHost.md) · [`encodeRos2Mcap`](encodeRos2Mcap.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/velocity.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/velocity.ts#L6)
+- Source [`functions/src/ros2/velocity.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/velocity.ts#L6)
 
 <!-- END GENERATED -->

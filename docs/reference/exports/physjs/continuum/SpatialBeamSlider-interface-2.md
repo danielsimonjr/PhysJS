@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-slider.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-slider.ts#L21)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-slider.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-slider.ts#L21)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Two frictionless constraints, free to slide through a prescribed or node-mounted
 import type { SpatialBeamSlider } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SpatialBeamSlider
@@ -39,7 +41,7 @@ interface SpatialBeamSlider
 <a id="member-rotation"></a>
 - `readonly rotation?: readonly number[]` — Reference scalar-first unit quaternion. Local X follows the guide axis.
 <a id="member-rule"></a>
-- `readonly rule?: "normal" | "chrono-10"` — Exact intersection with normal reactions by default. The native rule samples six points per span and constrains transverse velocity increments in dynamics.
+- `readonly rule?: "chrono-10" | "normal"` — Exact intersection with normal reactions by default. The native rule samples six points per span and constrains transverse velocity increments in dynamics.
 
 ## See Also
 
@@ -50,6 +52,6 @@ interface SpatialBeamSlider
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-slider.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-slider.ts#L21)
+- Source [`functions/src/continuum/beam-slider.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-slider.ts#L21)
 
 <!-- END GENERATED -->

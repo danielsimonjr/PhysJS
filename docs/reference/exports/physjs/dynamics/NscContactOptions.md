@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/nsc.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/nsc.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/nsc.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/nsc.ts#L24)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Per-step settings for non-smooth contact. Supply the same settings after restori
 import type { NscContactOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface NscContactOptions
@@ -41,13 +43,13 @@ interface NscContactOptions
 <a id="member-bouncephase"></a>
 - `readonly bouncePhase?: "free" | "incoming"` — Measure the rebound target before external loads (default) or after the free velocity update.
 <a id="member-spinprojection"></a>
-- `readonly spinProjection?: "chrono10" | "bounded"` — Defaults to 'bounded'. The 'chrono10' diagnostic requires warmStart: false. WARNING: With rollingFriction > 0 and spinningFriction = 0, it applies an unbounded twist reaction even at separated, unloaded contact points.
+- `readonly spinProjection?: "bounded" | "chrono10"` — Defaults to 'bounded'. The 'chrono10' diagnostic requires warmStart: false. WARNING: With rollingFriction > 0 and spinningFriction = 0, it applies an unbounded twist reaction even at separated, unloaded contact points.
 <a id="member-boxplaneenvelope"></a>
 - `readonly boxPlaneEnvelope?: number` — Per-body envelope in metres for box faces against 3D half-spaces. At most half the world contact margin. Zero by default.
 <a id="member-boxcylindermargin"></a>
 - `readonly boxCylinderMargin?: number` — Inside corner radius (metres) for solid box/cylinder pairs, with a single closest witness. Zero by default, preserving ordinary contact patches.
 <a id="member-boxcylindersearch"></a>
-- `readonly boxCylinderSearch?: "closest" | "chrono10"` — The optional Chrono 10 diagnostic uses a bounded finite-volume simplex criterion. Requires a positive boxCylinderMargin.
+- `readonly boxCylinderSearch?: "chrono10" | "closest"` — The optional Chrono 10 diagnostic uses a bounded finite-volume simplex criterion. Requires a positive boxCylinderMargin.
 <a id="member-boxcylinderseed"></a>
 - `readonly boxCylinderSeed?: readonly number[]` — Explicit unit seed from box toward cylinder, in world axes. Enables fixed-order radial arithmetic for the chrono10 search.
 <a id="member-boxcylinderpersistence"></a>
@@ -64,6 +66,6 @@ interface NscContactOptions
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/nsc.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/nsc.ts#L24)
+- Source [`functions/src/dynamics/nsc.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/nsc.ts#L24)
 
 <!-- END GENERATED -->

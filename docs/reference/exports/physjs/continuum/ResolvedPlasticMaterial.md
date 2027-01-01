@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L52)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:53`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L53)
 
 **Usage**
 
@@ -22,7 +22,9 @@ type ResolvedPlasticMaterial
 import type { ResolvedPlasticMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ResolvedPlasticMaterial = PlasticMaterial & { readonly hardening: number };
@@ -37,6 +39,6 @@ type ResolvedPlasticMaterial = PlasticMaterial & { readonly hardening: number };
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L52)
+- Source [`functions/src/continuum/plastic.ts#L53`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L53)
 
 <!-- END GENERATED -->

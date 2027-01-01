@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-checkpoint.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-checkpoint.ts#L64)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-checkpoint.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-checkpoint.ts#L64)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Capture the accepted state, including current and previous load targets.
 import { spatialBeamCheckpoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialBeamCheckpoint(s: Model): SpatialBeamCheckpoint
@@ -37,6 +39,6 @@ function spatialBeamCheckpoint(s: Model): SpatialBeamCheckpoint
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-checkpoint.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-checkpoint.ts#L64)
+- Source [`functions/src/continuum/beam-checkpoint.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-checkpoint.ts#L64)
 
 <!-- END GENERATED -->

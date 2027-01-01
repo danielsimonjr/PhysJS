@@ -5,6 +5,8 @@ coverage
 bun.lock
 docs
 CHANGELOG.md
+# Keep the vendored API reference checker byte-for-byte with upstream.
+tools/api-docs/check-reference.mjs
 *.tgz
 # Pre-existing prose this change does not edit.
 SECURITY.md

@@ -1,0 +1,47 @@
+{
+  "usage": "addClutch(world, spec)",
+  "definition": "`addClutch(world, spec)` connects two continuous-angle rotary joints (or brakes one joint against `{ fixed: true }`) with a passive dry-friction clutch under a controllable `torqueLimit` and `modulation`.",
+  "details": [
+    "Accepts `spec = { id, ports: [portA, portB], torqueLimit, modulation?, thermal? }`. Each live port must be a continuous-angle hinge/revolute joint; at most one port may be `{ fixed: true }` (turning the clutch into a brake).",
+    "`torqueLimit` may be a non-negative scalar `cap` (symmetric `[-cap, cap]` N m) or a signed `[min, max]` pair containing zero (enabling one-way/overrunning clutches). `modulation` defaults to `1` and clamps to `[0, 1]`.",
+    "Throws `RangeError` for duplicate `id`, non-continuous joints, invalid limits not containing zero, or out-of-range `thermal` values (wrong value types or unknown keys throw `TypeError`); wakes connected shafts if active."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addClutch, addJoint, createWorld, getClutchState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Connect two coaxial shafts with a dry-friction clutch and verify momentum transfer during a step.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 40 });\nstep(world, 0.2);\nconst st = getClutchState(world, 'c1');\nassert.equal(st.status, 'locked');\nassert.ok(Math.abs(st.speeds[0] - 5) < 1e-6 && Math.abs(st.speeds[1] - 5) < 1e-6);\nconsole.log(st.status, Number(st.speeds[0].toFixed(2)), Number(st.speeds[1].toFixed(2)));",
+      "executed": true,
+      "output": "locked 5 5"
+    },
+    {
+      "section": "Scope",
+      "description": "Use `{ fixed: true }` on the second port to create a shaft brake; `modulation` scales the available braking torque.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'brake', ports: [s1, { fixed: true }], torqueLimit: 20, modulation: 0.5 });\nstep(world, 0.1);\nconst st = getClutchState(world, 'brake');\nassert.equal(st.modulation, 0.5);\nassert.ok(Math.abs(st.speeds[0] - 9) < 1e-6);\nconsole.log(st.status, Number(st.speeds[0].toFixed(2)));",
+      "executed": true,
+      "output": "slipping 9"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `modulation: 0`, the clutch is `\"released\"` and transmits zero torque.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 50, modulation: 0 });\nstep(world, 0.1);\nconst st = getClutchState(world, 'c1');\nassert.equal(st.status, 'released');\nassert.equal(st.speeds[1], 0);\nassert.deepEqual(st.torques, [0, 0]);\nconsole.log(st.status, st.speeds[1]);",
+      "executed": true,
+      "output": "released 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Duplicate clutch IDs, joints without `continuousAngle: true`, or torque limits that exclude zero throw `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst nonCont = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1] });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 10 });\nconst errs = [];\nfor (const fn of [\n  () => addClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 10 }),\n  () => addClutch(world, { id: 'c2', ports: [s1, nonCont], torqueLimit: 10 }),\n  () => addClutch(world, { id: 'c3', ports: [s1, s2], torqueLimit: [5, 10] })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setClutch`](setClutch.md), [`getClutchState`](getClutchState.md), and [`removeClutch`](removeClutch.md).",
+  "seeAlso": [
+    "setClutch",
+    "getClutchState",
+    "removeClutch",
+    "addPlanetary"
+  ]
+}

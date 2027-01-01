@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-load.ts#L67)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L67)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Instantaneous motion and world inertia of unpinned particles. Returns null for a
 import { softClusterMotion } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function softClusterMotion(cluster: SoftCluster): { mass: number; position: number[]; velocity: number[]; angularVelocity: number[]; worldInertia: number[][]; worldInverseInertia: number[][]; }
+function softClusterMotion(cluster: SoftCluster): { mass: number; position: number[]; velocity: number[]; angularVelocity: number[]; worldInertia: number[][]; worldInverseInertia: number[][]; } | null
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function softClusterMotion(cluster: SoftCluster): { mass: number; position: numb
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-load.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-load.ts#L67)
+- Source [`functions/src/continuum/soft-cluster-load.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L67)
 
 <!-- END GENERATED -->

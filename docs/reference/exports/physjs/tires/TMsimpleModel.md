@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L71)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tmeasy.ts#L71)
 
 **Usage**
 
@@ -22,7 +22,9 @@ TMsimple derives the peak location from the initial slope and sliding limit.
 import type { TMsimpleModel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TMsimpleModel
@@ -70,6 +72,6 @@ interface TMsimpleModel
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L71)
+- Source [`functions/src/tmeasy.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tmeasy.ts#L71)
 
 <!-- END GENERATED -->

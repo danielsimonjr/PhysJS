@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:169`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L169)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:169`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L169)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Spatial element with optional finite-rotation midpoint interpolation.
 import type { SpatialBeamElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SpatialBeamElement
@@ -31,7 +33,7 @@ interface SpatialBeamElement
 ## Public Members
 
 <a id="member-corotation"></a>
-- `readonly corotation?: "energy" | "chrono-10"` — 'chrono-10' projects the mean Y director and rotates local end actions directly. A stretched member with shear can then exert a net moment. Defaults to the work-conjugate law. Requires a prismatic Timoshenko section.
+- `readonly corotation?: "chrono-10" | "energy"` — 'chrono-10' projects the mean Y director and rotates local end actions directly. A stretched member with shear can then exert a net moment. Defaults to the work-conjugate law. Requires a prismatic Timoshenko section.
 <a id="member-cosserat"></a>
 - `readonly cosserat?: CosseratBeam` — Enable a linear or B-spline Cosserat element. Defaults to the ordinary corotational law.
 <a id="member-nodes"></a>
@@ -84,6 +86,6 @@ interface SpatialBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L169`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L169)
+- Source [`functions/src/continuum/spatial-beam.ts#L169`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L169)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L11)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A bounded speed command or implicit spring-damper for one coordinate.
 import type { JointAxisMotor } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface JointAxisMotor
@@ -41,17 +43,17 @@ interface JointAxisMotor
 <a id="member-maxeffort"></a>
 - `readonly maxEffort: number` — Physical force (N) or torque (N m) cap for this motor alone.
 <a id="member-model"></a>
-- `readonly model?: "force" | "acceleration"` — Acceleration gains are scaled by the row effective mass. Defaults to force.
+- `readonly model?: "acceleration" | "force"` — Acceleration gains are scaled by the row effective mass. Defaults to force.
 
 ## See Also
 
-[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointHandle`](JointHandle.md) · [`JointRecord`](JointRecord.md)
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointConstraintTuning`](JointConstraintTuning.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointEventThresholds`](JointEventThresholds.md) · [`JointHandle`](JointHandle.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L11)
+- Source [`core/src/types/joint.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L11)
 
 <!-- END GENERATED -->

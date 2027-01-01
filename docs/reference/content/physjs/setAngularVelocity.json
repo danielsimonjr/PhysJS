@@ -1,0 +1,59 @@
+{
+  "usage": "setAngularVelocity(world, handle, value)",
+  "definition": "`setAngularVelocity(world, handle, value)` sets the world angular velocity of a body, in rad/s, and wakes the body.",
+  "details": [
+    "`value` is the world vector `[wx, wy, wz]` in 3-D and `[w]` about +z in 2-D. The direction of the vector is the axis of the turn, by the right-hand rule.",
+    "The vector is in the world frame, not in the body frame.",
+    "The body can be dynamic or kinematic-velocity.",
+    "A static or kinematic-position body accepts only a zero velocity, linear and angular. Another velocity throws a `RangeError`, because the step does not move these bodies by their velocity.",
+    "A locked rotation axis stays at zero spin.",
+    "The default integrator keeps the world angular velocity of a free body constant. It has no gyroscopic term.",
+    "A value of the wrong length or type throws a `TypeError`. A component that is not finite throws a `RangeError`. The body does not change in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getAngularVelocity, getRotation, setAngularVelocity, setAxisLocks, step, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A spin of 2 rad/s for 0.5 s turns the body by 1 rad.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAngularVelocity(world, body, [2]);\nstep(world, 0.5);\nconst [angle] = getRotation(world, body);\nassert.ok(Math.abs(angle - 1) < 1e-12);\nconsole.log(angle.toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, pi/2 rad/s about x for 1 s moves the body y axis to world z.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAngularVelocity(world, body, [Math.PI / 2, 0, 0]);\nstep(world, 1);\nconst tip = worldPoint(world, body, [0, 1, 0]);\nassert.ok(Math.abs(tip[0]) < 1e-12 && Math.abs(tip[1]) < 1e-12 && Math.abs(tip[2] - 1) < 1e-12);\nconsole.log(tip.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.000000\",\"1.000000\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A lock on the rotation keeps the spin at 0 rad/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: true });\nsetAngularVelocity(world, body, [3]);\nconst w = getAngularVelocity(world, body);\nassert.deepEqual(w, [0]);\nconsole.log(w);",
+      "executed": true,
+      "output": "[0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 2-D world needs an array with 1 number. A plain number throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nlet message = '';\ntry {\n  setAngularVelocity(world, body, 3);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'TypeError: angularVelocity must be an array of 1 numbers; got 3');\nconsole.log(message);",
+      "executed": true,
+      "output": "TypeError: angularVelocity must be an array of 1 numbers; got 3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` spins the unrelated first body of world `b` at 6 rad/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetAngularVelocity(b, fromA, [6]);\nconst w = [getAngularVelocity(a, fromA)[0], getAngularVelocity(b, other)[0]];\nassert.deepEqual(w, [0, 6]);\nconsole.log(w);",
+      "executed": true,
+      "output": "[0,6]"
+    }
+  ],
+  "seeAlsoText": "See [`getAngularVelocity`](getAngularVelocity.md), [`setLinearVelocity`](setLinearVelocity.md), [`applyAngularImpulse`](applyAngularImpulse.md), and [`setRotation`](setRotation.md) for a jump.",
+  "seeAlso": [
+    "getAngularVelocity",
+    "setLinearVelocity",
+    "applyAngularImpulse",
+    "setRotation"
+  ]
+}

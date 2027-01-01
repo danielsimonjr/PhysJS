@@ -1,0 +1,45 @@
+{
+  "usage": "setSphericalLimits(world, handle, limits?)",
+  "definition": "`setSphericalLimits(world, handle, limits?)` sets or replaces the swing `coneAngle` (rad) and/or `twistLimits` (`[min, max]` rad) on a 3-D `spherical` joint, or releases both stops when `limits` is omitted.",
+  "details": [
+    "Requires a live 3-D `spherical` joint (`RangeError` otherwise). Allowed keys are `coneAngle` and `twistLimits`; unknown keys throw `TypeError`.",
+    "Swing cone angle and twist limits are measured in radians from the joint's reference orientation. `coneAngle` lies in `[0, pi]`; `twistLimits` are ordered and lie within `±0.99 pi`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setSphericalLimits } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Configure a 45-degree (`pi/4` rad) swing cone and symmetric twist stops on a 3-D spherical joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nsetSphericalLimits(world, j, { coneAngle: Math.PI / 4, twistLimits: [-0.5, 0.5] });\nconst rec = getJoint(world, j);\nassert.ok(Math.abs(rec.coneAngle - Math.PI / 4) < 1e-12);\nassert.deepEqual(rec.twistLimits, [-0.5, 0.5]);\nconsole.log(Number(rec.coneAngle.toFixed(4)), JSON.stringify(rec.twistLimits));",
+      "executed": true,
+      "output": "0.7854 [-0.5,0.5]"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `limits` removes both `coneAngle` and `twistLimits`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0], coneAngle: 0.5 });\nsetSphericalLimits(world, j);\nconst rec = getJoint(world, j);\nassert.equal(rec.coneAngle, undefined);\nassert.equal(rec.twistLimits, undefined);\nconsole.log(rec.coneAngle, rec.twistLimits);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Can set only `coneAngle` while leaving twist unconstrained.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nsetSphericalLimits(world, j, { coneAngle: 0.6 });\nconst rec = getJoint(world, j);\nassert.equal(rec.coneAngle, 0.6);\nassert.equal(rec.twistLimits, undefined);\nconsole.log(rec.coneAngle, rec.twistLimits);",
+      "executed": true,
+      "output": "0.6 undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative `coneAngle` throws `RangeError`, and unknown keys throw `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setSphericalLimits(world, j, { coneAngle: -0.1 }),\n  () => setSphericalLimits(world, j, { maxCone: 0.5 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getSphericalAngles`](getSphericalAngles.md) to measure current swing and twist and [`setSphericalDrive`](setSphericalDrive.md) to drive the joint.",
+  "seeAlso": [
+    "getSphericalAngles",
+    "setSphericalDrive",
+    "addJoint"
+  ]
+}

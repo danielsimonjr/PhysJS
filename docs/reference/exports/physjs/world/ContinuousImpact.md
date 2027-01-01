@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/continuous.ts#L45)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/continuous.ts#L54)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Contact manifold with the time of first contact in the interval.
 import type { ContinuousImpact } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ContinuousImpact
@@ -56,6 +58,6 @@ interface ContinuousImpact
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/continuous.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/continuous.ts#L45)
+- Source [`functions/src/world/continuous.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/continuous.ts#L54)
 
 <!-- END GENERATED -->

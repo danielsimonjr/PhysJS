@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L39)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L39)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Material controls for a soft body.
 import type { SoftMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoftMaterial
@@ -47,7 +49,7 @@ interface SoftMaterial
 <a id="member-tearsmoothing"></a>
 - `readonly tearSmoothing?: number` — Exponential filter time constant for normalized breaking load (seconds).
 <a id="member-tearsampling"></a>
-- `readonly tearSampling?: "rapier" | "end"` — End-of-step sampling (default) or Rapier's initial strain and adjacent peak force.
+- `readonly tearSampling?: "end" | "rapier"` — End-of-step sampling (default) or Rapier's initial strain and adjacent peak force.
 <a id="member-plasticyield"></a>
 - `readonly plasticYield?: number` — Edge plastic flow, relative yield strain, rate per second and relative limit.
 <a id="member-plasticcreep"></a>
@@ -55,7 +57,7 @@ interface SoftMaterial
 <a id="member-plasticmax"></a>
 - `readonly plasticMax?: number` — *Unverified: no doc comment*
 <a id="member-plasticflow"></a>
-- `readonly plasticFlow?: "both" | "tension" | "compression"` — Restrict permanent changes to tensile or compressive strain.
+- `readonly plasticFlow?: "both" | "compression" | "tension"` — Restrict permanent changes to tensile or compressive strain.
 <a id="member-plasticmodel"></a>
 - `readonly plasticModel?: "exponential" | "rapier"` — Exponential relaxation of final strain or Rapier's rate-limited initial return.
 
@@ -68,6 +70,6 @@ interface SoftMaterial
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L39)
+- Source [`functions/src/continuum/soft-body.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L39)
 
 <!-- END GENERATED -->

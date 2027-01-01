@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:247`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-modes.ts#L247)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:247`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/sparse-modes.ts#L247)
 
 **Usage**
 
 ```ts
-sparseStructureModes(s, count, options)
+sparseStructureModes(s, count, options?)
 ```
 
 Lowest undamped modes of K φ = ω² M φ by locally optimal block preconditioned conjugate gradients.
@@ -22,7 +22,9 @@ Lowest undamped modes of K φ = ω² M φ by locally optimal block preconditione
 import { sparseStructureModes } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function sparseStructureModes(s: SparseStructure, count: number, options?: SparseModeOptions): { modes: StructuralMode[]; report: SparseModeReport; }
@@ -37,6 +39,6 @@ function sparseStructureModes(s: SparseStructure, count: number, options?: Spars
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-modes.ts#L247`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-modes.ts#L247)
+- Source [`functions/src/continuum/sparse-modes.ts#L247`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/sparse-modes.ts#L247)
 
 <!-- END GENERATED -->

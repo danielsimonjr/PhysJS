@@ -113,15 +113,19 @@ function capture(world: World) {
   };
   const items: Leaf[] = [];
   const planes: Leaf[] = [];
+  const raySegments = new Set<ColliderHandle>();
   for (const [handle, record] of scene.colliders.byHandle) {
     if (!activeCollider(scene, record)) continue;
     freeze(record);
+    if (record.shape.type === 'segment') raySegments.add(handle);
     const leaves = isHalfSpace(record.shape) ? planes : items;
-    leaves.push({ handle, box: colliderAabb(scene, record) });
+    const pad = record.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
+    leaves.push({ handle, box: colliderAabb(scene, record, pad) });
   }
   return {
     scene,
     planes,
+    raySegments,
     root: items.length ? tree(items) : undefined,
     size: items.length + planes.length,
   };
@@ -186,15 +190,17 @@ export function queryCapture(world: World) {
     revision = 1;
 
   // Use the standard scene queries for filtering, tie-breaking and narrowphase.
-  // They receive only leaves that survived all ancestor box tests.
-  function select(test: (box: Aabb) => boolean): World {
+  // Ray queries also include the 3-D segments, whose tolerance depends on the ray.
+  function select(test: (box: Aabb) => boolean, raySegments?: ReadonlySet<ColliderHandle>): World {
     const { root, scene } = data;
     // Unbounded leaves have no finite centroid for the median split.
     const handles: ColliderHandle[] = data.planes.map((p) => p.handle);
+    if (raySegments) for (const handle of raySegments) handles.push(handle);
     function visit(node: Node) {
       if (!test(node.box)) return;
-      if ('handle' in node) handles.push(node.handle);
-      else {
+      if ('handle' in node) {
+        if (!raySegments?.has(node.handle)) handles.push(node.handle);
+      } else {
         visit(node.left);
         visit(node.right);
       }
@@ -280,15 +286,18 @@ export function queryCapture(world: World) {
       revision++;
     },
     raycast(origin, direction, limit, filter) {
-      const scene = select(rayTest(data.scene, origin, direction, limit));
+      const scene = select(rayTest(data.scene, origin, direction, limit), data.raySegments);
       return queries.raycast(scene, origin, direction, limit, filter);
     },
     raycastAll(origin, direction, limit, filter) {
-      const scene = select(rayTest(data.scene, origin, direction, limit));
+      const scene = select(rayTest(data.scene, origin, direction, limit), data.raySegments);
       return queries.raycastAll(scene, origin, direction, limit, filter);
     },
     visitRayHits(origin, translation, visitor, filter) {
-      const scene = select(rayTest(data.scene, origin, translation, 'translation'));
+      const scene = select(
+        rayTest(data.scene, origin, translation, 'translation'),
+        data.raySegments
+      );
       return queries.visitRayHits(scene, origin, translation, visitor, filter);
     },
     projectPoint(point, filter) {

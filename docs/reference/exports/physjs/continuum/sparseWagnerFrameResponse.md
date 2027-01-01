@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L214)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:471`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L471)
 
 **Usage**
 
 ```ts
-sparseWagnerFrameResponse(s, u)
+sparseWagnerFrameResponse(s, u?)
 ```
 
 > **Unverified:** no doc comment in source.
@@ -22,10 +22,12 @@ sparseWagnerFrameResponse(s, u)
 import { sparseWagnerFrameResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function sparseWagnerFrameResponse(s: SparseWagnerFrame, u?: Float64Array<ArrayBufferLike>): { tangent: CsrMatrix; internal: Float64Array<ArrayBufferLike>; elastic: number; }
+function sparseWagnerFrameResponse(s: SparseWagnerFrame, u?: Float64Array<ArrayBufferLike>): { internal: Float64Array<ArrayBufferLike>; elastic: number; tangent: CsrMatrix; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function sparseWagnerFrameResponse(s: SparseWagnerFrame, u?: Float64Array<ArrayB
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L214)
+- Source [`functions/src/continuum/wagner-frame.ts#L471`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L471)
 
 <!-- END GENERATED -->

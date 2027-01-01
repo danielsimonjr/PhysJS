@@ -1,0 +1,77 @@
+{
+  "usage": "setKinematicTarget(world, body, position, rotation?)",
+  "definition": "`setKinematicTarget(world, body, position, rotation?)` sets the pose that a `kinematic-position` body reaches at the end of the next step. The step moves the body with a velocity, so the body pushes the bodies that it touches.",
+  "details": [
+    "`position` is the target of the centre of mass in world coordinates, in metres: `[x, y, z]` in 3-D and `[x, y]` in 2-D. `getPosition` reads the same point.",
+    "`rotation` is a quaternion `[w, x, y, z]` in 3-D, and `[angle]` about +z in radians in 2-D. The function normalizes the quaternion. Without `rotation`, the target keeps the current orientation of the body.",
+    "During the step the body has the linear velocity `(target - position) / dt` in m/s and a spin in rad/s. The spin is the shortest turn to the target divided by `dt`.",
+    "At the end of the step the body has the target pose, and its velocities are 0. The target is then removed, so the body stays at rest in the next step.",
+    "A second call before the step replaces the complete target.",
+    "Contacts do not stop the body. The solver gives a body of this type an infinite mass.",
+    "The function stores no motion record. `getKinematicMotion` gives zeros after the step. Use `setKinematicOriginTarget` when the velocity is necessary later.",
+    "The body must have the type `kinematic-position`. Any other type throws a `RangeError`.",
+    "The step does not use the target of a disabled body. The target waits until the body is enabled again.",
+    "A `position` or `rotation` with a wrong length throws a `TypeError`. A component that is not finite throws a `RangeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodyOriginPose, getLinearVelocity, getPosition, getRotation, setKinematicTarget, step, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A platform moves 1 m along x in one step of 0.5 s. In the next step it stays at `[1, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicTarget(world, lift, [1, 0]);\nstep(world, 0.5);\nconst first = getPosition(world, lift);\nstep(world, 0.5);\nconst second = getPosition(world, lift);\nassert.deepEqual([first, second], [[1, 0], [1, 0]]);\nconsole.log(first, second);",
+      "executed": true,
+      "output": "[1,0] [1,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A 3-D target can include a turn. The quaternion `[cos(a/2), 0, 0, sin(a/2)]` with `a = pi/2` moves the body point `[1, 0, 0]` to `[0, 1, 0]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst table = addBody(world, { type: 'kinematic-position' });\nconst half = Math.PI / 4;\nsetKinematicTarget(world, table, [0, 0, 0], [Math.cos(half), 0, 0, Math.sin(half)]);\nstep(world, 1);\nconst p = worldPoint(world, table, [1, 0, 0]);\nassert.ok(Math.hypot(p[0] - 0, p[1] - 1, p[2] - 0) < 1e-9);\nconsole.log(p.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"1.000000\",\"0.000000\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "The body transfers its velocity in a contact. A wall that moves 0.1 m in 0.1 s pushes a ball to 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'kinematic-position' });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 1] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetKinematicTarget(world, wall, [0.1, 0]);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, ball);\nassert.ok(Math.abs(v[0] - 1) < 1e-9);\nconsole.log(v[0].toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The target is the centre of mass. When the mass centre is 1 m from the body origin, a target of `[3, 0]` puts the origin at `[2, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });\nsetKinematicTarget(world, body, [3, 0]);\nstep(world, 0.1);\nconst centre = getPosition(world, body);\nconst origin = getBodyOriginPose(world, body).position;\nassert.deepEqual([centre, origin], [[3, 0], [2, 0]]);\nconsole.log({ centre, origin });",
+      "executed": true,
+      "output": "{\"centre\":[3,0],\"origin\":[2,0]}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A call without `rotation` replaces an earlier pending turn. The final angle is 0 rad, not 0.5 rad.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\nsetKinematicTarget(world, body, [0, 0], [0.5]);\nsetKinematicTarget(world, body, [1, 0]);\nstep(world, 0.1);\nconst angle = getRotation(world, body)[0];\nassert.ok(Math.abs(angle) < 1e-12);\nconsole.log(Math.abs(angle));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `kinematic-velocity` body is not accepted. Set the velocity of that body instead.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-velocity' });\nlet message = '';\ntry {\n  setKinematicTarget(world, body, [1, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: expected kinematic-position body');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: expected kinematic-position body"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` moves an unrelated body of world `b` to `[7, 0]`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'kinematic-position' });\nconst other = addBody(b, { type: 'kinematic-position' });\nsetKinematicTarget(b, fromA, [7, 0]);\nstep(b, 0.1);\nconst p = getPosition(b, other);\nassert.deepEqual(p, [7, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[7,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for a target of the body origin, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) to read the pending target, [`setPosition`](setPosition.md) for a move without a velocity, [`setLinearVelocity`](setLinearVelocity.md) for a `kinematic-velocity` body, and [`step`](step.md).",
+  "seeAlso": [
+    "setKinematicOriginTarget",
+    "getNextBodyOriginPose",
+    "setPosition",
+    "setLinearVelocity",
+    "step"
+  ]
+}

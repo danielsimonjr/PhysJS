@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L22)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L22)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface Fmi3Clock
 import type { Fmi3Clock } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3Clock
@@ -39,7 +41,7 @@ interface Fmi3Clock
 <a id="member-priority"></a>
 - `readonly priority: number` — *Unverified: no doc comment*
 <a id="member-kind"></a>
-- `readonly kind: "fixed" | "constant" | "tunable" | "changing" | "countdown" | "triggered"` — *Unverified: no doc comment*
+- `readonly kind: "changing" | "constant" | "countdown" | "fixed" | "triggered" | "tunable"` — *Unverified: no doc comment*
 <a id="member-period"></a>
 - `readonly period?: number` — *Unverified: no doc comment*
 <a id="member-shift"></a>
@@ -56,6 +58,6 @@ interface Fmi3Clock
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L22)
+- Source [`functions/src/fmi/schedule.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L22)
 
 <!-- END GENERATED -->

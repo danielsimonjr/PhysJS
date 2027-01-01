@@ -1,0 +1,48 @@
+{
+  "usage": "separateScenarioSoftBody(scene, parent, names)",
+  "definition": "`separateScenarioSoftBody(scene, parent, names)` promotes disconnected structural components of the named soft body `parent` in `scene` into independent named `SoftBody` owners, assigning `names` in descending mass order while keeping `parent` on the heaviest piece, and records the separation history for scenario checkpoints.",
+  "details": [
+    "Computes disconnected components via `softPieces(body)`. `names` must contain exactly `groups.length - 1` distinct non-empty strings not already present in `scene.softBodies`; otherwise throws a `RangeError` (`'invalid soft piece name'` or `'soft piece count mismatch'`).",
+    "Returns an array of `SoftPiece` objects (`{ body, particleIndices, edgeIndices, cellIndices }`) where index `0` stays registered under `parent` (the heaviest component, breaking ties by lowest original particle index) and indices `1..names.length` are registered in `scene.softBodies` under `names[0..names.length-1]`. No world body handles are created or retired.",
+    "Records the separation entry in an internal history log so `scenarioSoftOrigin`, `scenarioSoftPieces`, `snapshotScenario`, and `restoreScenario` track and replay the split deterministically.",
+    "Throws a `RangeError` (`'unknown soft parent'`) if `parent` is not a live soft body in `scene`, or `RangeError('cannot separate named skins or clusters')` if `parent` has any bound `softSkins` or `softClusters` (for fracture-driven skin/cluster transfer during stepping, use `stepScenarioSoftBodies` with `splitSkins`/`splitClusters`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, scenarioSoftOrigin, scenarioSoftPieces, separateScenarioSoftBody, tearSoftEdges } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Cut a 4-particle 2-D soft rope in the middle with `tearSoftEdges` and promote the detached piece to a new named soft body.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\nconst rope = scene.softBodies.get('rope');\ntearSoftEdges(rope, [1]);\nconst pieces = separateScenarioSoftBody(scene, 'rope', ['ropeTail']);\nassert.equal(pieces.length, 2);\nassert.equal(scene.softBodies.size, 2);\nassert.equal(scene.softBodies.get('ropeTail'), pieces[1].body);\nassert.equal(pieces[0].particleIndices.length, 2);\nassert.equal(pieces[1].particleIndices.length, 2);\nconsole.log(pieces.length, scene.softBodies.size, pieces[0].particleIndices.length, pieces[1].particleIndices.length);",
+      "executed": true,
+      "output": "2 2 2 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Splitting a rope into three disconnected pieces requires two child names, and both lineage helpers (`scenarioSoftOrigin` and `scenarioSoftPieces`) reflect the split.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'cable',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('cable'), [2, 4]);\nconst pieces = separateScenarioSoftBody(scene, 'cable', ['mid', 'tip']);\nassert.equal(pieces.length, 3);\nassert.deepEqual(scenarioSoftPieces(scene, 'cable'), ['mid', 'tip']);\nassert.equal(scenarioSoftOrigin(scene, 'mid'), 'cable');\nassert.equal(scenarioSoftOrigin(scene, 'tip'), 'cable');\nassert.deepEqual(pieces.map((p) => p.particleIndices.length), [3, 2, 1]);\nconsole.log(pieces.map((p) => p.particleIndices.length), scenarioSoftPieces(scene, 'cable'));",
+      "executed": true,
+      "output": "[3,2,1] [\"mid\",\"tip\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Separations recorded by `separateScenarioSoftBody` round-trip cleanly through `snapshotScenario` and `restoreScenario`.",
+      "input": "import { restoreScenario, snapshotScenario } from '@danielsimonjr/physjs';\nconst scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nseparateScenarioSoftBody(scene, 'rope', ['partB']);\nconst restored = restoreScenario(snapshotScenario(scene));\nassert.equal(restored.softBodies.has('partB'), true);\nassert.equal(scenarioSoftOrigin(restored, 'partB'), 'rope');\nassert.deepEqual(scenarioSoftPieces(restored, 'rope'), ['partB']);\nassert.equal(restored.softBodies.size, 2);\nconsole.log(restored.softBodies.size, scenarioSoftOrigin(restored, 'partB'));",
+      "executed": true,
+      "output": "2 rope"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing the wrong number of child names throws a `RangeError`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nlet countMismatch = false;\ntry {\n  separateScenarioSoftBody(scene, 'rope', ['a', 'b']);\n} catch (err) {\n  countMismatch = err instanceof RangeError;\n}\nassert.equal(countMismatch, true);\nconsole.log(countMismatch);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`scenarioSoftOrigin`](scenarioSoftOrigin.md), [`scenarioSoftPieces`](scenarioSoftPieces.md), [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), and [`separateSoftPieces`](../continuum/separateSoftPieces.md).",
+  "seeAlso": [
+    "scenarioSoftOrigin",
+    "scenarioSoftPieces",
+    "stepScenarioSoftBodies",
+    "separateSoftPieces"
+  ]
+}

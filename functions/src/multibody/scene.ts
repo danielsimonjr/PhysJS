@@ -20,6 +20,7 @@ import { solveRows, type Row, type SolverBatch } from '../dynamics/solver';
 import { requireSlot } from '../world/handles';
 import { wakeSlot } from '../dynamics/sleep';
 import { jointLinks } from '../joints/rows';
+import { updateHingeAngles } from '../joints/joints';
 import {
   solveLinkContacts,
   wakeLinkContacts,
@@ -27,6 +28,7 @@ import {
   type ContactLink,
   type ContactMechanism,
 } from './contact';
+import { collectBridgeJoints, wakeLinkJoints } from './scene-world-joints';
 import { continuousSceneStep, linkImpact, type MultibodyContinuousOptions } from './continuous';
 import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
@@ -349,7 +351,7 @@ function advanceOnce(
       m.velocity,
       m.motorEffort,
       m.limitImpulse,
-      ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force, l.angularImpulse, l.torque]),
       ...(m.mimics ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.clutches ?? []).flatMap((l) => [
         l.impulse,
@@ -412,9 +414,8 @@ function advanceOnce(
   const checkStops = accelerated ? limitProbe(groups.mechanisms, dt, impulseDuration!) : undefined;
   let retry = 1;
   for (const [body, owner] of owners) if (owner.index >= 0) links.set(body, groups.link(owner));
-  for (const joint of world.joints.byHandle.values())
-    if (links.has(joint.bodyA) || links.has(joint.bodyB))
-      throw new RangeError('cannot attach a world joint to a mapped link');
+  const bridgeJoints = collectBridgeJoints(world, links);
+  const skipJoints = bridgeJoints.size ? new Set(bridgeJoints.keys()) : undefined;
 
   const saved = snapshot(world);
   try {
@@ -455,7 +456,8 @@ function advanceOnce(
       () => {
         if (accelerated) retry = contactFraction(world, links, coupled, dt, impulseDuration!);
         wakeLinkContacts(world, links, coupled, dt);
-        if (sharedSlots && coupled.length)
+        wakeLinkJoints(world, links, bridgeJoints);
+        if (sharedSlots && (coupled.length || bridgeJoints.size))
           collectStacks(world, links, coupled, ordinary, sharedSlots);
         phases.velocity(world, dt);
       },
@@ -469,7 +471,8 @@ function advanceOnce(
           iterations,
           previous,
           undefined,
-          phase
+          phase,
+          bridgeJoints
         );
         contacts = reportLinks();
         phases.position(world, dt);
@@ -494,7 +497,10 @@ function advanceOnce(
       undefined,
       sharedSlots,
       undefined,
-      phase === 'impact'
+      phase === 'impact',
+      undefined,
+      undefined,
+      skipJoints
     );
     if (retry < 1) {
       restore(world, saved);
@@ -535,7 +541,8 @@ function advanceOnce(
           ...(phases.pair && { pair: phases.pair }),
           bodies: pending.bodies,
         },
-        phase
+        phase,
+        bridgeJoints
       );
     } else solveRows(pending.batch, phases.pair);
     const report = pending.finish();
@@ -551,6 +558,7 @@ function advanceOnce(
       sync(scene, forwardKinematics(model));
       return prepareCommit(scene.multibody, model, dt);
     });
+    if (skipJoints) updateHingeAngles(world, undefined, skipJoints);
     if (before) {
       const fraction = linkImpact(
         before,

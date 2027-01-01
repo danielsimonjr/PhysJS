@@ -1,0 +1,46 @@
+{
+  "usage": "sampleTireSinglePoint(world, options, filter?)",
+  "definition": "`sampleTireSinglePoint(world, options, filter?)` queries single-point disc contact against a 3-D `+Y`-up world at a prescribed hub pose `{ center, axle, radius }` without applying forces or waking bodies, returning `TireSinglePointContact | undefined`.",
+  "details": [
+    "Requires a 3-D world (`world.dims === 3`), finite 3-component `center`, positive `radius`, and a non-vertical `axle` vector (`hypot(axle[0], axle[2]) > 1e-9`; normalized internally).",
+    "Projects a vertical foot ray below the disc bottom to get the local terrain normal, projects that normal into the wheel plane to compute radial overlap `depth`, then casts a second terrain sample at the projected support to return `{ center, forward, lateral, camber, depth, foot, hit }`.",
+    "Sensors and disabled colliders are always excluded; `filter` (`QueryFilter`) can additionally exclude chassis or other colliders. Returns `undefined` when the disc is above the terrain or misses all supports."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, sampleTireSinglePoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample a `0.35 m` radius wheel whose hub is `0.33 m` above flat `y = 0` ground (`0.02 m` overlap).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst contact = sampleTireSinglePoint(world, { center: [0, 0.33, 0], axle: [1, 0, 0], radius: 0.35 });\nassert.ok(contact !== undefined);\nassert.ok(Math.abs(contact.depth - 0.02) < 1e-12);\nassert.ok(Math.abs(contact.camber) < 1e-12);\nconsole.log(Number(contact.depth.toFixed(4)), Number(contact.camber.toFixed(4)));",
+      "executed": true,
+      "output": "0.02 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `undefined` when the wheel is airborne above the ground or filtered out via `excludeBody`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst airborne = sampleTireSinglePoint(world, { center: [0, 0.5, 0], axle: [1, 0, 0], radius: 0.35 });\nconst filtered = sampleTireSinglePoint(world, { center: [0, 0.33, 0], axle: [1, 0, 0], radius: 0.35 }, { excludeBody: ground });\nassert.equal(airborne, undefined);\nassert.equal(filtered, undefined);\nconsole.log(airborne, filtered);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Tilting `axle` produces a nonzero `camber` angle (rad) relative to the flat terrain normal.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst tilt = 0.1;\nconst contact = sampleTireSinglePoint(world, {\n  center: [0, 0.32, 0], axle: [Math.cos(tilt), Math.sin(tilt), 0], radius: 0.35\n});\nassert.ok(contact !== undefined && Math.abs(Math.abs(contact.camber) - tilt) < 1e-12);\nconsole.log(Number(Math.abs(contact.camber).toFixed(4)));",
+      "executed": true,
+      "output": "0.1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A vertical axle (`[0, 1, 0]`), a 2-D world, or unknown option keys throw.",
+      "input": "const w3 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst w2 = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst errs = [];\nfor (const fn of [\n  () => sampleTireSinglePoint(w3, { center: [0, 0.3, 0], axle: [0, 1, 0], radius: 0.35 }),\n  () => sampleTireSinglePoint(w2, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0.35 }),\n  () => sampleTireSinglePoint(w3, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0.35, width: 0.2 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`sampleTireFourPoint`](sampleTireFourPoint.md), [`sampleTireEnvelope`](sampleTireEnvelope.md), and [`sampleTireTread`](sampleTireTread.md) for higher-fidelity terrain contact queries.",
+  "seeAlso": [
+    "sampleTireFourPoint",
+    "sampleTireEnvelope",
+    "sampleTireTread"
+  ]
+}

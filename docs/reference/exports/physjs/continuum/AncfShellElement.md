@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L119)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L119)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface AncfShellElement
 import type { AncfShellElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfShellElement
@@ -47,9 +49,9 @@ interface AncfShellElement
 <a id="member-followerpressure"></a>
 - `readonly followerPressure?: number` — Uniform follower pressure in Pa at the stack center.
 <a id="member-pressurearea"></a>
-- `readonly pressureArea?: "reference" | "current"` — *Unverified: no doc comment*
+- `readonly pressureArea?: "current" | "reference"` — *Unverified: no doc comment*
 <a id="member-pressurenormal"></a>
-- `readonly pressureNormal?: "geometric" | "director"` — *Unverified: no doc comment*
+- `readonly pressureNormal?: "director" | "geometric"` — *Unverified: no doc comment*
 <a id="member-pressureorder"></a>
 - `readonly pressureOrder?: 1 | 2 | 3 | 4 | 5 | 7` — *Unverified: no doc comment*
 
@@ -62,6 +64,6 @@ interface AncfShellElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L119)
+- Source [`functions/src/continuum/ancf-shell.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L119)
 
 <!-- END GENERATED -->

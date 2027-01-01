@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:268`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L268)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:273`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario.ts#L273)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Join grids after their instance poses have been resolved.
 import type { ScenarioVoxelLink } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioVoxelLink
@@ -39,7 +41,7 @@ interface ScenarioVoxelLink
 <a id="member-gridb"></a>
 - `readonly gridB: string` — *Unverified: no doc comment*
 <a id="member-mode"></a>
-- `readonly mode?: "surface" | "lattice"` — Defaults to whole-cell lattice links. Surface links use the live poses.
+- `readonly mode?: "lattice" | "surface"` — Defaults to whole-cell lattice links. Surface links use the live poses.
 <a id="member-shift"></a>
 - `readonly shift?: NumericInput` — *Unverified: no doc comment*
 
@@ -52,6 +54,6 @@ interface ScenarioVoxelLink
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L268`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L268)
+- Source [`functions/src/scenario.ts#L273`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario.ts#L273)
 
 <!-- END GENERATED -->

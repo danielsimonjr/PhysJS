@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:154`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L154)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:199`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L199)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A stored joint. Local vectors are in each body's frame.
 import type { JointRecord } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface JointRecord
@@ -31,7 +33,7 @@ interface JointRecord
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "filter" | "wheel" | "revolute" | "prismatic" | "cylind...` — Joint type.
+- `readonly type: "cylindrical" | "distance" | "filter" | "fixed" | "gear" | "generic" | "hinge" | "motor" | "mover" | "parallel" | "planar" | "pogo" | "pointOnLine" | "pointOnPlane" | "prismatic" | "pulley" | "rackPinion" | "revolute" | "rope" | "screw" | "spherical" | "spring" | "universal" | "wheel"` — Joint type.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>
@@ -53,19 +55,23 @@ interface JointRecord
 <a id="member-idlerramp"></a>
 - `readonly idlerRamp?: { readonly initial: number; readonly distance: number; readonly duration: number; readonly elapsed: number; }` — Linear motion of the tensioner rod, advanced only on completed solves.
 <a id="member-pinbushing"></a>
-- `readonly pinBushing?: { readonly band?: true; readonly integration: "implicit" | "linearized"; readonly stiffness: number; readonly damping: number; readonly tiltStiffness: number; readonly tiltDamping: number; }` — Compliant track hinge. Three translation and two tilt directions are elastic.
+- `readonly pinBushing?: { readonly band?: true; readonly integration: 'implicit' | 'linearized'; readonly stiffness: number; readonly damping: number; readonly tiltStiffness: number; readonly tiltDamping: number; }` — Compliant track hinge. Three translation and two tilt directions are elastic.
 <a id="member-bushing"></a>
 - `readonly bushing?: { readonly stiffness: readonly number[]; readonly damping: readonly number[]; readonly yieldForce: readonly number[]; readonly offset: readonly number[]; readonly plasticWork: number; }` — An independent elastoplastic spring and viscous damper per generic translation axis.
 <a id="member-mimic"></a>
 - `readonly mimic?: { readonly joint: JointHandle; readonly multiplier: number; readonly offset: number; readonly backlash?: number; }` — Relative coordinate tracks multiplier * source coordinate + offset.
 <a id="member-transmission"></a>
-- `readonly transmission?: { readonly kind: "gear"; readonly ratio: number; } | { readonly kind: "pulley"; readonly radiusA: number; readonly radiusB: number; }` — Ideal rolling connection between shafts, with centres at the anchors.
+- `readonly transmission?: { readonly kind: 'gear'; readonly ratio: number; } | { readonly kind: 'pulley'; readonly radiusA: number; readonly radiusB: number; } | { readonly kind: 'rackPinion'; readonly pitchRadius: number; }` — Ideal rolling connection between shafts or rack-and-pinion pairs.
+<a id="member-pitch"></a>
+- `readonly pitch?: number` — Signed helical lead in metres per revolution for `screw` joints.
+<a id="member-rotary"></a>
+- `readonly rotary?: { readonly limits?: readonly [number, number]; readonly motor?: { readonly speed: number; readonly maxEffort: number; }; readonly servo?: { readonly target: number; readonly stiffness: number; readonly damping: number; readonly maxEffort: number; }; readonly spring?: FrequencySpring & { readonly target: number; }; }` — Optional rotary axis controls for dual-actuated `cylindrical` joints.
 <a id="member-localsecondarya"></a>
 - `readonly localSecondaryA?: readonly number[]` — Generic joint frame Y direction in body A.
 <a id="member-lockedaxes"></a>
 - `readonly lockedAxes?: number` — *Unverified: no doc comment*
 <a id="member-axiscontrols"></a>
-- `readonly axisControls?: Readonly<Partial<Record<"LinX" | "LinY" | "LinZ" | "AngX" | "AngY" | "AngZ", JointAxisControl>>>` — *Unverified: no doc comment*
+- `readonly axisControls?: Readonly<Partial<Record<"AngX" | "AngY" | "AngZ" | "LinX" | "LinY" | "LinZ", JointAxisControl>>>` — *Unverified: no doc comment*
 <a id="member-reference"></a>
 - `readonly reference: readonly [number, number, number, number]` — Relative rotation `conj(qA) qB` when the joint was added.
 <a id="member-continuousaxis"></a>
@@ -74,6 +80,18 @@ interface JointRecord
 - `readonly unwrappedAngle?: number` — Last completed step's continuous hinge angle or twist.
 <a id="member-collideconnected"></a>
 - `readonly collideConnected: boolean` — Whether the bodies collide with each other.
+<a id="member-enabled"></a>
+- `readonly enabled?: boolean` — Omitted when enabled; false while paused via setJointEnabled.
+<a id="member-forcethreshold"></a>
+- `readonly forceThreshold?: number` — Inclusive reaction force threshold in newtons (>= 0) for emitting `jointThreshold` events.
+<a id="member-torquethreshold"></a>
+- `readonly torqueThreshold?: number` — Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events.
+<a id="member-constrainthertz"></a>
+- `readonly constraintHertz?: number` — Soft constraint spring frequency in Hz (>= 0).
+<a id="member-constraintdampingratio"></a>
+- `readonly constraintDampingRatio?: number` — Soft constraint damping ratio (>= 0).
+<a id="member-springmodel"></a>
+- `readonly springModel?: "acceleration" | "force"` — Integration model for spring joints. Omitted for explicit force loads.
 <a id="member-stiffness"></a>
 - `readonly stiffness: number` — Spring, elastic rope or wheel stiffness in N/m.
 <a id="member-damping"></a>
@@ -89,7 +107,7 @@ interface JointRecord
 <a id="member-mover"></a>
 - `readonly mover?: { readonly velocity: readonly number[]; readonly cap: readonly number[]; }` — World-frame velocity and component force caps of the centre-of-mass drive.
 <a id="member-pogo"></a>
-- `readonly pogo?: { readonly normal: readonly number[]; readonly hertz: number; readonly dampingRatio: number; readonly maxTensionForce: number; readonly maxCompressionForce: number; readonly impulse: number; readon...` — Pogo contact row and its persistent spring state.
+- `readonly pogo?: { readonly normal: readonly number[]; readonly hertz: number; readonly dampingRatio: number; readonly maxTensionForce: number; readonly maxCompressionForce: number; readonly impulse: number; readonly velocity: number; }` — Pogo contact row and its persistent spring state.
 <a id="member-coneangle"></a>
 - `readonly coneAngle?: number` — *Unverified: no doc comment*
 <a id="member-twistlimits"></a>
@@ -99,7 +117,7 @@ interface JointRecord
 <a id="member-suspension"></a>
 - `readonly suspension?: FrequencySpring` — *Unverified: no doc comment*
 <a id="member-axle"></a>
-- `readonly axle?: { readonly a: readonly number[]; readonly b: readonly number[]; readonly steeringAngle: number; readonly steeringLimits?: readonly [number, number]; readonly steeringSpring?: FrequencySpring; reado...` — Wheel spin axes in body frames and steering command in radians.
+- `readonly axle?: { readonly a: readonly number[]; readonly b: readonly number[]; readonly steeringAngle: number; readonly steeringLimits?: readonly [number, number]; readonly steeringSpring?: FrequencySpring; readonly maxSteeringTorque?: number; }` — Wheel spin axes in body frames and steering command in radians.
 <a id="member-maxtorque"></a>
 - `readonly maxTorque?: number` — *Unverified: no doc comment*
 <a id="member-lineardrive"></a>
@@ -117,17 +135,17 @@ interface JointRecord
 <a id="member-breaktorque"></a>
 - `readonly breakTorque?: number` — *Unverified: no doc comment*
 <a id="member-reaction"></a>
-- `readonly reaction?: JointReaction & { readonly idlerStopForce?: number; readonly motor?: JointReaction; readonly mimic?: JointReaction; readonly planetary?: JointReaction & { readonly gears?: ReadonlyMap<string, reado...` — World reaction force and pure couple applied to B at its anchor.
+- `readonly reaction?: JointReaction & { readonly idlerStopForce?: number; readonly motor?: JointReaction; readonly mimic?: JointReaction; readonly planetary?: JointReaction & { readonly gears?: ReadonlyMap<string, readonly number[]>; }; readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]>; }; readonly shaftGearbox?: JointReaction & { readonly gearboxes?: ReadonlyMap<string, readonly number[]>; }; readonly shaftEngine?: JointReaction & { readonly engines?: ReadonlyMap<string, readonly number[]>; }; readonly torqueConverter?: JointReaction & { readonly converters?: ReadonlyMap<string, readonly number[]>; }; readonly spring?: JointReaction; readonly steering?: JointReaction; }` — World reaction force and pure couple applied to B at its anchor.
 
 ## See Also
 
-[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointHandle`](JointHandle.md)
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointConstraintTuning`](JointConstraintTuning.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointEventThresholds`](JointEventThresholds.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L154`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L154)
+- Source [`core/src/types/joint.ts#L199`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L199)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:684`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L684)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:684`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L684)
 
 **Usage**
 
 ```ts
-sparseAncfShellContactResponse(s, u, dt, velocity)
+sparseAncfShellContactResponse(s, u?, dt?, velocity?)
 ```
 
 Combined shell and probe contact load and its sparse derivative.
@@ -22,10 +22,12 @@ Combined shell and probe contact load and its sparse derivative.
 import { sparseAncfShellContactResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function sparseAncfShellContactResponse(s: SparseAncfShell, u?: Float64Array<ArrayBufferLike>, dt?: number, velocity?: Float64Array<ArrayBufferLike>): { tangent: CsrMatrix; points: AncfShellContactPoint[]; load: Float64Array<ArrayBufferLike>; pressureEnergy: number; dampingPower: number; frictionPower: number; }
+function sparseAncfShellContactResponse(s: SparseAncfShell, u?: Float64Array<ArrayBufferLike>, dt?: number, velocity?: Float64Array<ArrayBufferLike>): { points: AncfShellContactPoint[]; load: Float64Array<ArrayBufferLike>; pressureEnergy: number; dampingPower: number; frictionPower: number; tangent: CsrMatrix; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function sparseAncfShellContactResponse(s: SparseAncfShell, u?: Float64Array<Arr
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L684`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L684)
+- Source [`functions/src/continuum/ancf-shell.ts#L684`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L684)
 
 <!-- END GENERATED -->

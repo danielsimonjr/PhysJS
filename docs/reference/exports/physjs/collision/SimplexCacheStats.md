@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/simplex-cache.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/simplex-cache.ts#L6)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/simplex-cache.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/simplex-cache.ts#L6)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Work performed by the last completed distance or time-of-impact query.
 import type { SimplexCacheStats } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SimplexCacheStats
@@ -43,13 +45,13 @@ interface SimplexCacheStats
 
 ## See Also
 
-[`createSimplexCache`](createSimplexCache.md) · [`SimplexCache`](SimplexCache.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md)
+[`createSimplexCache`](createSimplexCache.md) · [`SimplexCache`](SimplexCache.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/simplex-cache.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/simplex-cache.ts#L6)
+- Source [`functions/src/collision/simplex-cache.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/simplex-cache.ts#L6)
 
 <!-- END GENERATED -->

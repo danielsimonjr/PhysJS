@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L13)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/joints.ts#L13)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Bitwise OR selects the locked degrees of freedom in a generic joint.
 import { JointAxesMask } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const JointAxesMask: { readonly LinX: 1; readonly LinY: 2; readonly LinZ: 4; readonly AngX: 8; readonly AngY: 16; readonly AngZ: 32; }
@@ -37,6 +39,6 @@ const JointAxesMask: { readonly LinX: 1; readonly LinY: 2; readonly LinZ: 4; rea
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L13)
+- Source [`core/src/catalog/joints.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/joints.ts#L13)
 
 <!-- END GENERATED -->

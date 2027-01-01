@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addSoftBody, addSoftCluster, addSoftClusterMesh, createWorld, softClusterMeshes, updateSoftSkin } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register a collision segment with one vertex on each selected particle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nconst binding = { mode: 'direct' as const, particles: [0, 1], indices: [0, 1] };\n\nconst registered = addSoftClusterMesh(cluster, binding);\nconst meshes = softClusterMeshes(cluster);\nassert.equal(meshes.length, 1);\nassert.equal(meshes[0], registered);\nconsole.log(meshes.length);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Scope",
+      "description": "A direct binding must use particles in the cluster.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nassert.throws(() => addSoftClusterMesh(cluster, {\n  mode: 'direct', particles: [0, 2], indices: [0, 1],\n}));\nassert.equal(softClusterMeshes(cluster).length, 0);\nconsole.log(softClusterMeshes(cluster).length);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A direct binding and a nearest binding give the same world positions here. Nearest vertices use rest coordinates relative to the cluster origin at [1, 0].",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nconst binding = { mode: 'direct' as const, particles: [0, 1], indices: [0, 1] };\n\nassert.deepEqual(Array.from(cluster.origin), [1, 0]);\nconst onParticles = addSoftClusterMesh(cluster, binding);\nconst nearest = addSoftClusterMesh(cluster, {\n  mode: 'nearest', vertices: [-1, 0, 1, 0], indices: [0, 1],\n});\nconst positions = [onParticles, nearest].map(({ skin }) =>\n  Array.from(updateSoftSkin(skin).positions),\n);\nassert.deepEqual(positions, [[0, 0, 2, 0], [0, 0, 2, 0]]);\nconsole.log(JSON.stringify(positions));",
+      "executed": true,
+      "output": "[[0,0,2,0],[0,0,2,0]]"
+    }
+  ]
+}

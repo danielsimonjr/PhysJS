@@ -1,0 +1,47 @@
+{
+  "usage": "stepPac02Tire(tire, input, bristles, dt, previousSlip?)",
+  "definition": "`stepPac02Tire(tire, input, bristles, dt, previousSlip?)` advances a prescribed PAC2002 (`Pac02Model`) tire by one timestep `dt`, updating its 2-component road-frame bristle memory `[sx, sy]` (m) and, when `tire.relaxation` is configured, its transported transient slip state `[relaxedSlipRatio, relaxedSlipAngle]`.",
+  "details": [
+    "Requires `tire.model === \"pac02\"` (`RangeError(\"expected a PAC02 tire\")` otherwise), 2-component finite `bristles` (m), and positive `dt`.",
+    "For steady-state PAC02 tires (`tire.relaxation === undefined`), `previousSlip` must be omitted (passing it throws `RangeError(\"slip memory requires PAC02 relaxation\")`).",
+    "For transient PAC02 tires (`tire.relaxation` set to `\"backwardEuler\"` or `\"exponential\"`), `previousSlip` must be passed (`[0, 0]` initially, then `result.nextSlip` thereafter). Omitting it throws `TypeError`; a value outside the calibrated slip range throws `RangeError`. The returned object includes `next` (bristle memory) and `nextSlip: [relaxedSlipRatio, relaxedSlipAngle]`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepPac02Tire } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a steady-state PAC02 tire and inspect longitudinal/lateral forces and `next` bristles.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst res = stepPac02Tire(pac02, {\n  normalLoad: 4000, friction: 0.8, radius: 0.32,\n  longitudinalSpeed: 10, lateralSpeed: 0.5, angularSpeed: 33\n}, [0, 0], 0.01);\nassert.ok(res.longitudinalForce > 0 && res.lateralForce < 0);\nassert.equal(res.next.length, 2);\nassert.equal(res.nextSlip, undefined);\nconsole.log(res.longitudinalForce > 0, res.lateralForce < 0, res.nextSlip === undefined);",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Enable `relaxation` on a PAC02 tire and carry both `next` and `nextSlip` across steps.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst transient = { ...pac02, relaxation: 'exponential' };\nconst inp = { normalLoad: 4000, friction: 0.8, radius: 0.32, longitudinalSpeed: 10, lateralSpeed: 0.6, angularSpeed: 33 };\nconst r1 = stepPac02Tire(transient, inp, [0, 0], 0.01, [0, 0]);\nconst r2 = stepPac02Tire(transient, inp, r1.next, 0.01, r1.nextSlip);\nassert.equal(r1.nextSlip.length, 2);\nassert.ok(Math.abs(r2.relaxedSlipAngle) > Math.abs(r1.relaxedSlipAngle));\nconsole.log(r1.nextSlip.length, Math.abs(r2.relaxedSlipAngle) > Math.abs(r1.relaxedSlipAngle));",
+      "executed": true,
+      "output": "2 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Accepts `side: \"left\" | \"right\"` to mirror asymmetric PAC02 measurements onto the opposite wheel side.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst inp = { normalLoad: 4000, friction: 0.8, radius: 0.32, longitudinalSpeed: 10, lateralSpeed: 0.4, angularSpeed: 32 };\nconst left = stepPac02Tire(pac02, { ...inp, side: 'left' }, [0, 0], 0.01);\nconst right = stepPac02Tire(pac02, { ...inp, side: 'right' }, [0, 0], 0.01);\nassert.ok(Number.isFinite(left.lateralForce) && Number.isFinite(right.lateralForce));\nconsole.log(Number.isFinite(left.lateralForce), Number.isFinite(right.lateralForce));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `previousSlip` without `tire.relaxation`, omitting `previousSlip` when `relaxation` is set, or passing a non-PAC02 tire throws.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst inp = { normalLoad: 4000, friction: 0.8, radius: 0.32, longitudinalSpeed: 10, lateralSpeed: 0, angularSpeed: 31 };\nconst errs = [];\nfor (const fn of [\n  () => stepPac02Tire(pac02, inp, [0, 0], 0.01, [0, 0]),\n  () => stepPac02Tire({ ...pac02, relaxation: 'exponential' }, inp, [0, 0], 0.01),\n  () => stepPac02Tire({ ...pac02, model: 'pac89' }, inp, [0, 0], 0.01)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`loadPac02Tir`](loadPac02Tir.md) to import `.tir` files, [`pac02NormalForce`](pac02NormalForce.md) for vertical load, and [`pac02RelaxationLengths`](pac02RelaxationLengths.md) for relaxation length fits.",
+  "seeAlso": [
+    "loadPac02Tir",
+    "pac02NormalForce",
+    "pac02RelaxationLengths",
+    "evaluateTire"
+  ]
+}

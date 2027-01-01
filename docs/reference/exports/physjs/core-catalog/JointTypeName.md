@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L339)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:400`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/joints.ts#L400)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A joint type name.
 import type { JointTypeName } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type JointTypeName = (typeof JOINT_TYPES)[number]['name'];
@@ -37,6 +39,6 @@ type JointTypeName = (typeof JOINT_TYPES)[number]['name'];
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L339)
+- Source [`core/src/catalog/joints.ts#L400`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/joints.ts#L400)
 
 <!-- END GENERATED -->

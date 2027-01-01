@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/planar-beam.ts#L445)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/planar-beam.ts#L445)
 
 **Usage**
 
 ```ts
-stepSparsePlanarBeam(s, dt, options)
+stepSparsePlanarBeam(s, dt, options?)
 ```
 
 Backward Euler with sparse LU and lumped translational and rotary inertia.
@@ -22,7 +22,9 @@ Backward Euler with sparse LU and lumped translational and rotary inertia.
 import { stepSparsePlanarBeam } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepSparsePlanarBeam(s: SparsePlanarBeam, dt: number, options?: SparsePlanarBeamSolverOptions): SparsePlanarBeamSolveResult
@@ -37,6 +39,6 @@ function stepSparsePlanarBeam(s: SparsePlanarBeam, dt: number, options?: SparseP
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/planar-beam.ts#L445)
+- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/planar-beam.ts#L445)
 
 <!-- END GENERATED -->

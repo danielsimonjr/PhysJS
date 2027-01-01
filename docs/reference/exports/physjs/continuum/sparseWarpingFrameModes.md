@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:610`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L610)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:610`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L610)
 
 **Usage**
 
 ```ts
-sparseWarpingFrameModes(frame, count, options)
+sparseWarpingFrameModes(frame, count, options?)
 ```
 
 The default preconditioner retains the full skyline for narrow frame chains. Explicit preconditioner settings override this choice.
@@ -22,7 +22,9 @@ The default preconditioner retains the full skyline for narrow frame chains. Exp
 import { sparseWarpingFrameModes } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function sparseWarpingFrameModes(frame: SparseWarpingFrame, count: number, options?: SparseModeOptions): { modes: StructuralMode[]; report: SparseModeReport; }
@@ -37,6 +39,6 @@ function sparseWarpingFrameModes(frame: SparseWarpingFrame, count: number, optio
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L610`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L610)
+- Source [`functions/src/continuum/warping-frame.ts#L610`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L610)
 
 <!-- END GENERATED -->

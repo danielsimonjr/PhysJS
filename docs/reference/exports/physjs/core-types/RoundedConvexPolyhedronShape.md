@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:130`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L130)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:136`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/shape.ts#L136)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A sphere-swept convex hull with vertices relative to the final centroid.
 import type { RoundedConvexPolyhedronShape } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface RoundedConvexPolyhedronShape
@@ -34,10 +36,10 @@ interface RoundedConvexPolyhedronShape
 - `readonly type: "roundedConvexPolyhedron"` — *Unverified: no doc comment*
 <a id="member-borderradius"></a>
 - `readonly borderRadius: number` — Positive radius added outside the hull, in metres.
-<a id="member-vertices"></a>
-- `readonly vertices: readonly NumericInput[]` — *Unverified: no doc comment*
 <a id="member-indices"></a>
 - `readonly indices?: readonly NumericInput[]` — Optional outward-wound index triples of a closed convex surface. Their order defines face and edge identifiers for feature queries.
+<a id="member-vertices"></a>
+- `readonly vertices: readonly NumericInput[]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -48,6 +50,6 @@ interface RoundedConvexPolyhedronShape
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/shape.ts#L130`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L130)
+- Source [`core/src/types/shape.ts#L136`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/shape.ts#L136)
 
 <!-- END GENERATED -->

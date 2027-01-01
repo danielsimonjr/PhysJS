@@ -1,0 +1,47 @@
+{
+  "usage": "soilHeight(soil, x, z)",
+  "definition": "`soilHeight(soil, x, z)` returns the current deformed surface elevation `rest[k] - sinkage[k]` (m) of the soil cell containing `(x, z)`, or `undefined` if `(x, z)` lies outside the grid.",
+  "details": [
+    "Maps `(x, z)` to cell indices `i = floor((x - origin[0]) / cellSize)` and `j = floor((z - origin[2]) / cellSize)`. Coordinates with `i < 0`, `j < 0`, `i >= columns`, or `j >= rows` return `undefined`.",
+    "Non-finite `x` or `z` throws `RangeError` before indexing.",
+    "While a cell is actively loaded, `soilHeight` reflects total `sinkage` (`rest - sinkage`); after elastic unloading (`stepSoil(soil, [], dt)`), `sinkage` rebounds to `rut` and `soilHeight` equals `soilUnloadedHeight`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, soilHeight, soilUnloadedHeight, stepSoil } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Query surface elevation inside and outside a 2x2 grid with per-cell initial height offsets.",
+      "input": "const soil = createSoil({\n  origin: [0, 1, 0], columns: 2, rows: 2, cellSize: 0.5, heights: [0, 0.2, 0.1, 0.3],\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst h0 = soilHeight(soil, 0.25, 0.25);\nconst h1 = soilHeight(soil, 0.75, 0.25);\nconst out = soilHeight(soil, 2, 0.25);\nassert.equal(h0, 1);\nassert.ok(Math.abs(h1 - 1.2) < 1e-12);\nassert.equal(out, undefined);\nconsole.log(h0, h1.toFixed(1), out);",
+      "executed": true,
+      "output": "1 1.2 undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Under a pressing footprint, `soilHeight` drops to the loaded depth; unloading rebounds it to `soilUnloadedHeight`.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nstepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6 }], 0.01);\nconst loaded = soilHeight(soil, 0.1, 0.1);\nconst unloaded = soilUnloadedHeight(soil, 0.1, 0.1);\nstepSoil(soil, [], 0.01);\nconst after = soilHeight(soil, 0.1, 0.1);\nassert.ok(Math.abs(loaded - (-0.05)) < 1e-12);\nassert.ok(unloaded > loaded && unloaded < 0);\nassert.equal(after, unloaded);\nconsole.log(loaded.toFixed(3), after.toFixed(4));",
+      "executed": true,
+      "output": "-0.050 -0.0450"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Cell boundaries are half-open `[min, max)`: `origin[0]` is inside cell 0 while `origin[0] + columns * cellSize` is outside.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst atMin = soilHeight(soil, 0, 0);\nconst atMax = soilHeight(soil, 2, 0);\nassert.equal(atMin, 0);\nassert.equal(atMax, undefined);\nconsole.log(atMin, atMax);",
+      "executed": true,
+      "output": "0 undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite `x` or `z` throws `RangeError`.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nlet msg = '';\ntry { soilHeight(soil, NaN, 0); } catch (e) { msg = e.name; }\nassert.equal(msg, 'RangeError');\nconsole.log(msg);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`soilUnloadedHeight`](soilUnloadedHeight.md) for the rebounded elevation after elastic unloading, [`soilSample`](soilSample.md) for full cell state, and [`createSoil`](createSoil.md) to initialize a grid.",
+  "seeAlso": [
+    "soilUnloadedHeight",
+    "soilSample",
+    "createSoil",
+    "stepSoil"
+  ]
+}

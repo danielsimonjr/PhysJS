@@ -1,0 +1,45 @@
+{
+  "usage": "removeShaftGearbox(world, id)",
+  "definition": "`removeShaftGearbox(world, id)` removes the named shaft gearbox from `world` and wakes its connected shafts.",
+  "details": [
+    "Deletes `id` from `world.joints.shaftGearboxes` (deleting the map when empty) and wakes connected shaft bodies.",
+    "Throws `RangeError(\"unknown shaft gearbox <id>\")` if `id` does not exist."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftGearbox, createWorld, getShaftGearboxState, removeShaftGearbox } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add and remove a shaft gearbox cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 });\nremoveShaftGearbox(world, 'gb');\nassert.equal(world.joints.shaftGearboxes, undefined);\nlet errName = '';\ntry { getShaftGearboxState(world, 'gb'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(world.joints.shaftGearboxes, errName);",
+      "executed": true,
+      "output": "undefined RangeError"
+    },
+    {
+      "section": "Scope",
+      "description": "Preserves the underlying input and output rotary joints.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 });\nremoveShaftGearbox(world, 'gb');\nassert.equal(world.joints.byHandle.size, 2);\nconsole.log(world.joints.byHandle.size);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Allows adding a replacement gearbox under the same `id`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 });\nremoveShaftGearbox(world, 'gb');\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [4, 2], torqueLimit: 90, synchronizerTorque: 30 });\nassert.equal(getShaftGearboxState(world, 'gb').ratio, 4);\nconsole.log(getShaftGearboxState(world, 'gb').ratio);",
+      "executed": true,
+      "output": "4"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing an unknown gearbox ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { removeShaftGearbox(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addShaftGearbox`](addShaftGearbox.md), [`setShaftGearbox`](setShaftGearbox.md), and [`getShaftGearboxState`](getShaftGearboxState.md).",
+  "seeAlso": [
+    "addShaftGearbox",
+    "setShaftGearbox",
+    "getShaftGearboxState"
+  ]
+}

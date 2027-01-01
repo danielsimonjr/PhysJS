@@ -1,0 +1,47 @@
+{
+  "usage": "createMultibody(descriptor)",
+  "definition": "`createMultibody(descriptor)` validates and compiles a reduced-coordinate articulated rigid-body tree (`Multibody`) with optional floating base, joint limits/drives/mimics, closed kinematic `loops`, and shaft devices (`planetaries`, `clutches`, `torqueConverters`, `shaftEngines`, `shaftGearboxes`).",
+  "details": [
+    "Requires a `links` array (it may be empty only with a `floatingBase`). Each `parent` must name an earlier link or the floating base; a link without `parent` attaches to the floating base, or to the world when there is none. Each `type` is `\"fixed\"`, `\"revolute\"`, `\"hinge\"`, `\"prismatic\"` or `\"spherical\"`, with positive `mass` and positive principal `inertia` that satisfies the triangle inequality.",
+    "Allocates contiguous `position`, `velocity`, `motorEffort`, and `limitImpulse` `Float64Array` buffers. Floating bases occupy 7 position slots (`[x, y, z, qw, qx, qy, qz]` scalar-first unit quaternion) and 6 velocity DOFs; spherical joints occupy 4 position slots (`[w, x, y, z]`) and 3 velocity DOFs; scalar joints occupy 1 each.",
+    "Validates optional `gravity` (default standard gravity along `-Y`, about `[0, -9.80665, 0]`), `loops`, `mimic` graphs, and internal shaft devices, initializing `time = 0`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a single-link planar pendulum multibody and inspect its generalized coordinates and initial time.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nassert.equal(arm.links.length, 1);\nassert.equal(arm.position.length, 1);\nassert.equal(arm.velocity.length, 1);\nassert.equal(arm.time, 0);\nconsole.log(arm.links.length, arm.position.length, arm.time);",
+      "executed": true,
+      "output": "1 1 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Create a floating-base multibody with a spherical child link (7+4=11 position entries, 6+3=9 velocity DOFs).",
+      "input": "const m = createMultibody({\n  gravity: [0, -9.81, 0],\n  floatingBase: { id: 'trunk', mass: 5, inertia: [1, 1, 1], position: [0, 1, 0], rotation: [1, 0, 0, 0] },\n  links: [{ id: 'head', parent: 'trunk', type: 'spherical', origin: [0, 0.5, 0], mass: 1, inertia: [0.1, 0.1, 0.1] }]\n});\nassert.equal(m.position.length, 11);\nassert.equal(m.velocity.length, 9);\nconsole.log(m.position.length, m.velocity.length);",
+      "executed": true,
+      "output": "11 9"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Fixed links contribute inertia to their parent subtree without adding generalized DOFs.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'arm', type: 'hinge', axis: [0, 0, 1], mass: 2, inertia: [1, 1, 1] },\n    { id: 'payload', parent: 'arm', type: 'fixed', origin: [1, 0, 0], mass: 3, inertia: [0.5, 0.5, 0.5] }\n  ]\n});\nassert.equal(m.links.length, 2);\nassert.equal(m.velocity.length, 1);\nconsole.log(m.links.length, m.velocity.length);",
+      "executed": true,
+      "output": "2 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A duplicate link ID throws `TypeError`. An unknown parent or a non-positive mass throws `RangeError`.",
+      "input": "const errs = [];\nfor (const desc of [\n  { links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }, { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] },\n  { links: [{ id: 'a', parent: 'missing', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] },\n  { links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 0, inertia: [1, 1, 1] }] }\n]) {\n  try { createMultibody(desc); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepMultibody`](stepMultibody.md), [`forwardKinematics`](forwardKinematics.md), [`forwardDynamics`](forwardDynamics.md), and [`createMultibodyScene`](createMultibodyScene.md).",
+  "seeAlso": [
+    "stepMultibody",
+    "forwardKinematics",
+    "forwardDynamics",
+    "createMultibodyScene"
+  ]
+}

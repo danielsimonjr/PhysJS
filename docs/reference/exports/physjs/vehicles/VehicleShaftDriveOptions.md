@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-shafts.ts#L47)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-shafts.ts#L47)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Optional crank, turbine, stepped transmission and open differentials. All engine
 import type { VehicleShaftDriveOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VehicleShaftDriveOptions
@@ -45,13 +47,13 @@ interface VehicleShaftDriveOptions
 <a id="member-losscurve"></a>
 - `readonly lossCurve?: readonly NumericInput[]` — Engine braking map [rad/s, nonpositive N m].
 <a id="member-governor"></a>
-- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTim...` — *Unverified: no doc comment*
+- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTime: number; readonly cutoffSpeed?: number; }` — *Unverified: no doc comment*
 <a id="member-converter"></a>
 - `readonly converter: TorqueConverterMap` — *Unverified: no doc comment*
 <a id="member-oilcirculation"></a>
 - `readonly oilCirculation?: OilCirculation` — Optional common oil circuit connecting the converter to the wet gearbox.
 <a id="member-gearbox"></a>
-- `readonly gearbox: Omit<ShaftGearboxDescriptor<string>, "gears" | "reverseRatio" | "id" | "ports">` — The gearbox uses the vehicle's forward, reverse and final reductions.
+- `readonly gearbox: Omit<ShaftGearboxDescriptor<string>, "gears" | "id" | "ports" | "reverseRatio">` — The gearbox uses the vehicle's forward, reverse and final reductions.
 <a id="member-lockuptorque"></a>
 - `readonly lockupTorque?: number` — Maximum converter bypass clutch capacity at full command, N m.
 <a id="member-limitedsliptorque"></a>
@@ -66,6 +68,6 @@ interface VehicleShaftDriveOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-shafts.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-shafts.ts#L47)
+- Source [`functions/src/vehicle-shafts.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-shafts.ts#L47)
 
 <!-- END GENERATED -->

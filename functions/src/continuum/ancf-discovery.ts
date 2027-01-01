@@ -78,7 +78,7 @@ interface Edge {
   length: number;
 }
 function network(m: Model) {
-  const edges = Array.from({ length: m.rest.length / 6 }, (): Edge[] => []);
+  const edges = Array.from({ length: m.rest.length / m.dofsPerNode }, (): Edge[] => []);
   for (const { nodes, length } of m.elements) {
     const a = nodes[0]!,
       b = nodes[1]!;

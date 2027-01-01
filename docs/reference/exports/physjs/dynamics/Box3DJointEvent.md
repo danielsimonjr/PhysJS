@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L141)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/box-planar.ts#L152)
 
 **Usage**
 
@@ -22,7 +22,9 @@ First qualifying compression load for an ordered spatial frame.
 import type { Box3DJointEvent } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type Box3DJointEvent = Box2DJointEvent;
@@ -37,6 +39,6 @@ type Box3DJointEvent = Box2DJointEvent;
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L141)
+- Source [`functions/src/dynamics/box-planar.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/box-planar.ts#L152)
 
 <!-- END GENERATED -->

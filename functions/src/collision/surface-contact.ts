@@ -49,8 +49,9 @@ export function resolveSurfaceContact(
   allowProjection = false,
   otherProxy?: Proxy
 ): TriangleContactDecision {
+  const sensorPair = !!(other && (c.sensor || other.sensor));
   if (c.oneSided && c.shape.type === 'segment2d')
-    return { action: acceptChainContact(c, proxy, near, isA) ? 'accept' : 'reject' };
+    return { action: acceptChainContact(c, proxy, near, isA, sensorPair) ? 'accept' : 'reject' };
   if (c.shape.type === 'triangle' && (c.oneSided || c.triangleEdges)) {
     if (c.sensor || other?.sensor) {
       const accepted = acceptTriangleSensor(c, proxy, near, isA, otherProxy);

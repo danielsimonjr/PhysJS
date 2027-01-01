@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBrickPoint, createSparseAncfBrick } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the position and reference Jacobian at the center of an undeformed unit cube.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst point = ancfBrickPoint(model, 0, 0, 0, 0);\nassert.deepEqual(point.position, [0.5, 0.5, 0.5]);\nassert.ok(Math.abs(point.referenceJacobian - 0.125) < 1e-12);\nconsole.log(JSON.stringify({ position: point.position, jacobian: point.referenceJacobian }));",
+      "executed": true,
+      "output": "{\"position\":[0.5,0.5,0.5],\"jacobian\":0.125}"
+    },
+    {
+      "section": "Scope",
+      "description": "Query the positive corner of the natural coordinate domain. A coordinate beyond the corner is rejected.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst point = ancfBrickPoint(model, 0, 1, 1, 1);\nassert.deepEqual(point.position, [1, 1, 1]);\nassert.throws(() => ancfBrickPoint(model, 0, 1, 1, 1.01), RangeError);\nconsole.log(JSON.stringify(point.position));",
+      "executed": true,
+      "output": "[1,1,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Extend the cube uniformly along X. The axial Green strain is half the difference between the squared stretch and one.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst stretch = 1.125;\nfor (let i = 0; i < model.rest.length; i += 3) {\n  model.displacement[i] = (stretch - 1) * model.rest[i]!;\n}\nconst point = ancfBrickPoint(model, 0, 0, 0, 0);\nconst strain = point.referenceStrain[0]![0]!;\nassert.ok(Math.abs(point.position[0]! - 0.5625) < 1e-12);\nassert.ok(Math.abs(strain - (stretch ** 2 - 1) / 2) < 1e-12);\nconsole.log(point.position[0]!.toFixed(4), strain.toFixed(7));",
+      "executed": true,
+      "output": "0.5625 0.1328125"
+    }
+  ]
+}

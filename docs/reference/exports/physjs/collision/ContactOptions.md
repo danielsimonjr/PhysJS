@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contacts.ts#L46)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/contacts.ts#L47)
 
 **Usage**
 
@@ -22,7 +22,9 @@ What `findContacts` takes.
 import type { ContactOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ContactOptions
@@ -37,7 +39,7 @@ interface ContactOptions
 <a id="member-boxcylindermargin"></a>
 - `readonly boxCylinderMargin?: number` — Inward rounding in metres for one closest witness per solid box/cylinder pair. Zero (default) keeps ordinary manifold clipping.
 <a id="member-boxcylindersearch"></a>
-- `readonly boxCylinderSearch?: "closest" | "chrono10"` — Bounded finite-volume GJK stopping for the Chrono 10 diagnostic. Requires positive boxCylinderMargin. Defaults to the closest pair.
+- `readonly boxCylinderSearch?: "chrono10" | "closest"` — Bounded finite-volume GJK stopping for the Chrono 10 diagnostic. Requires positive boxCylinderMargin. Defaults to the closest pair.
 <a id="member-boxcylinderseed"></a>
 - `readonly boxCylinderSeed?: readonly number[]` — Explicit unit seed from box toward cylinder, in world axes. Enables fixed-order radial arithmetic for the chrono10 search.
 <a id="member-boxcylinderpersistence"></a>
@@ -47,13 +49,13 @@ interface ContactOptions
 
 ## See Also
 
-[`findContacts`](findContacts.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md) · [`castShapePair`](castShapePair.md)
+[`findContacts`](findContacts.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md) · [`BodyMoverOptions`](BodyMoverOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contacts.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contacts.ts#L46)
+- Source [`functions/src/collision/contacts.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/contacts.ts#L47)
 
 <!-- END GENERATED -->

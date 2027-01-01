@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-halfshaft.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-halfshaft.ts#L8)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-halfshaft.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-halfshaft.ts#L8)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Transverse half-shaft from a differential side gear to the existing wheel.
 import type { HalfShaftOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HalfShaftOptions
@@ -37,7 +39,7 @@ interface HalfShaftOptions
 <a id="member-damping"></a>
 - `readonly damping?: number` — *Unverified: no doc comment*
 <a id="member-brake"></a>
-- `readonly brake?: "wheel" | "inboard"` — Attach the service brake to the wheel (default) or differential end.
+- `readonly brake?: "inboard" | "wheel"` — Attach the service brake to the wheel (default) or differential end.
 
 ## See Also
 
@@ -48,6 +50,6 @@ interface HalfShaftOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-halfshaft.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-halfshaft.ts#L8)
+- Source [`functions/src/vehicle-halfshaft.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-halfshaft.ts#L8)
 
 <!-- END GENERATED -->

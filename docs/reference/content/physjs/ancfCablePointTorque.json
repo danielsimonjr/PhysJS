@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfCablePointTorque, ancfCableSection, createAncfCable } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Distribute 8 N·m at a quarter of the span to the two twist coordinates.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500, shear: 1000, torsion: 0.002 }],\n});\n\nconst load = ancfCablePointTorque(cable, 0, 0.25, 8);\nassert.deepEqual(Array.from(load), [0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 2]);\nconsole.log(load[6], load[13]);",
+      "executed": true,
+      "output": "6 2"
+    },
+    {
+      "section": "Scope",
+      "description": "A cable without twist coordinates rejects a point torque.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\nassert.equal(cable.dofsPerNode, 6);\nassert.throws(() => ancfCablePointTorque(cable, 0, 0.25, 8), RangeError);\nconsole.log('Point torque rejected for', cable.dofsPerNode, 'coordinates per node');",
+      "executed": true,
+      "output": "Point torque rejected for 6 coordinates per node"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the power in the nodal twist coordinates with the power at the loaded section.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500, shear: 1000, torsion: 0.002 }],\n});\n\ncable.velocity[6] = 1;\ncable.velocity[13] = 5;\nconst torque = 8;\nconst load = ancfCablePointTorque(cable, 0, 0.25, torque);\nconst { twistRate } = ancfCableSection(cable, 0, 0.25);\nconst generalizedPower = load.reduce((power, value, i) => power + value * cable.velocity[i]!, 0);\nassert.equal(twistRate, 2);\nassert.equal(torque * twistRate, 16);\nassert.equal(generalizedPower, 16);\nconsole.log(twistRate, generalizedPower);",
+      "executed": true,
+      "output": "2 16"
+    }
+  ]
+}

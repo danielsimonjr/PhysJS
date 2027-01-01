@@ -9,8 +9,11 @@ import {
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { EPS, partitionLoops } from './decompose-planar';
 import { closedMesh, partitionMesh, sampleMesh } from './decompose-volume';
+import { vhacdMesh, type VhacdFillMode } from './decompose-vhacd';
 import { validateShape } from './shapes';
 import type { SurfaceOptions } from './terrain';
+
+export type { VhacdFillMode };
 
 /** Vertex data accepted by the decomposition routines. */
 export type DecompositionVertices = readonly NumericInput[] | NumericInput;
@@ -20,7 +23,11 @@ export interface DecompositionOptions extends SurfaceOptions {
   readonly fixInternalEdges?: boolean;
   readonly density?: number;
   readonly contributesMass?: boolean;
-  /** Fail instead of overfilling a gap when a partition needs more pieces. */
+  /**
+   * Fail instead of overfilling a gap when a partition needs more pieces (default 4096).
+   * In `'vhacd'` mode this is a budget: splitting stops at the budget, so a piece can keep more
+   * than `concavity`. A mesh with more separate components than the budget still fails.
+   */
   readonly maxConvexHulls?: number;
 }
 /** Controls for splitting a polygon into convex pieces. */
@@ -30,9 +37,40 @@ export interface PolygonDecompositionOptions extends DecompositionOptions {
 }
 /** Controls for decomposing a mesh. */
 export interface MeshDecompositionOptions extends DecompositionOptions {
-  /** Supply 1–512 samples across the longest axis for approximate box packing.
-   * Omit for geometric partitioning along the original mesh planes. */
+  /**
+   * Decomposition strategy:
+   * - `'exact'`: geometric BSP along original mesh planes (default when `resolution` and V-HACD options are omitted).
+   * - `'voxels'`: centre-sampled axis-aligned box packing (default when `resolution` is given without V-HACD options).
+   * - `'vhacd'`: volumetric hierarchical approximate convex decomposition producing fitted convex hulls.
+   */
+  readonly mode?: 'exact' | 'voxels' | 'vhacd';
+  /**
+   * Supply 1–512 samples across the longest axis for `'voxels'` or `'vhacd'` (defaults to 16 in
+   * `'vhacd'`). `'vhacd'` also rejects a grid above 262144 cells, for example equal sides above 64.
+   */
   readonly resolution?: number;
+  /** Maximum normalized concavity in [0, 1] for `'vhacd'` (default 0.01). Setting this implies `mode: 'vhacd'`. */
+  readonly concavity?: number;
+  /** Balance bias in [0, 1] for `'vhacd'` splitting (default 0.05). Setting this implies `mode: 'vhacd'`. */
+  readonly alpha?: number;
+  /** Symmetry bias in [0, 1] for `'vhacd'` splitting (default 0.05). Setting this implies `mode: 'vhacd'`. */
+  readonly beta?: number;
+  /** Candidate clipping plane downsampling step in [1, 16] for `'vhacd'` (default 4). */
+  readonly planeDownsampling?: number;
+  /** Intermediate convex-hull voxel downsampling in [1, 16] for `'vhacd'` (default 4). */
+  readonly convexHullDownsampling?: number;
+  /**
+   * Optional upper bound (>= 4) on vertices per fitted convex hull in `'vhacd'`. The reduced hull
+   * lies inside the fitted hull and loses volume and mass without an error limit. For example, a
+   * box with a bound of 4 keeps at most one third of its volume.
+   */
+  readonly maxVerticesPerHull?: number;
+  /**
+   * Voxel fill mode for `'vhacd'`: `'flood'` (default) fills every enclosed cavity, `'surface'`
+   * keeps only the voxels that the triangles touch (open soups), and `'raycast'` keeps the cavities
+   * of a closed mesh and rejects an open mesh.
+   */
+  readonly fillMode?: VhacdFillMode;
 }
 /** Input options for the supported convex decomposition paths. */
 export type ConvexDecompositionOptions =
@@ -141,7 +179,8 @@ function box(
 function centered(
   frame: Frame,
   { limit, material }: Settings,
-  { parts, measure }: { parts: number[][][]; measure: number }
+  { parts, measure }: { parts: number[][][]; measure: number },
+  exactMeasure = true
 ) {
   if (parts.length > limit) throw new RangeError('maxConvexHulls exceeded');
   const dims = frame.origin.length;
@@ -174,7 +213,12 @@ function centered(
     validateShape(shape);
     return { ...material, shape, offset };
   });
-  if (!(measure > 0) || !Number.isFinite(total) || Math.abs(total - measure) > 1e-7 * measure)
+  if (
+    !(measure > 0) ||
+    !Number.isFinite(total) ||
+    !(total > 0) ||
+    (exactMeasure && Math.abs(total - measure) > 1e-7 * measure)
+  )
     throw new RangeError('convex parts do not preserve source measure');
   return out;
 }
@@ -219,15 +263,46 @@ export function decomposePolygon(
   return planar(normalize(points, indices, 2), rest, rings);
 }
 
-/** Indexed closed triangle mesh, including cavities and disconnected solids. */
+/** Indexed triangle mesh. Exact and voxel modes require closed two-manifold solids;
+ * V-HACD mode fits convex hulls with concavity control and supports open meshes via `fillMode: 'surface'`.
+ * Every mode rejects a mesh that is flat along a coordinate axis. */
 export function decomposeMesh(
   vertices: DecompositionVertices,
   indices: NumericInput,
   options: MeshDecompositionOptions = {}
 ): ColliderDescriptor[] {
   requireRecord('mesh options', options);
-  const { resolution, ...rest } = options;
+  const {
+    mode,
+    resolution,
+    concavity,
+    alpha,
+    beta,
+    planeDownsampling,
+    convexHullDownsampling,
+    maxVerticesPerHull,
+    fillMode,
+    ...rest
+  } = options;
   const config = settings(rest);
+  if (mode !== undefined && mode !== 'exact' && mode !== 'voxels' && mode !== 'vhacd')
+    throw new RangeError('mode must be "exact", "voxels", or "vhacd"');
+  const hasVhacdParam =
+    concavity !== undefined ||
+    alpha !== undefined ||
+    beta !== undefined ||
+    planeDownsampling !== undefined ||
+    convexHullDownsampling !== undefined ||
+    maxVerticesPerHull !== undefined ||
+    fillMode !== undefined;
+  const resolvedMode =
+    mode ?? (hasVhacdParam ? 'vhacd' : resolution !== undefined ? 'voxels' : 'exact');
+  if (resolvedMode !== 'vhacd' && hasVhacdParam)
+    throw new RangeError('V-HACD options require mode "vhacd"');
+  if (resolvedMode === 'exact' && resolution !== undefined)
+    throw new RangeError('exact mode does not accept resolution');
+  if (resolvedMode === 'voxels' && resolution === undefined)
+    throw new RangeError('voxels mode requires resolution');
   if (
     resolution !== undefined &&
     (typeof resolution !== 'number' ||
@@ -237,10 +312,45 @@ export function decomposeMesh(
   )
     throw new RangeError('resolution must be an integer in [1, 512]');
   const frame = normalize(rows(vertices, 3), indices, 3);
+  if (resolvedMode === 'vhacd') {
+    const checkUnit = (name: string, value: unknown): number => {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
+        throw new RangeError(`${name} must be a finite number in [0, 1]`);
+      return value;
+    };
+    const checkStep = (name: string, value: unknown): number => {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 16)
+        throw new RangeError(`${name} must be an integer in [1, 16]`);
+      return value;
+    };
+    const rawFill: unknown = fillMode ?? 'flood';
+    if (rawFill !== 'flood' && rawFill !== 'surface' && rawFill !== 'raycast')
+      throw new RangeError('fillMode must be "flood", "surface", or "raycast"');
+    const resolvedFill: VhacdFillMode = rawFill;
+    if (
+      maxVerticesPerHull !== undefined &&
+      (typeof maxVerticesPerHull !== 'number' ||
+        !Number.isSafeInteger(maxVerticesPerHull) ||
+        maxVerticesPerHull < 4)
+    )
+      throw new RangeError('maxVerticesPerHull must be an integer >= 4');
+    const result = vhacdMesh(frame.points, frame.indices, frame.max, {
+      resolution: resolution ?? 16,
+      concavity: checkUnit('concavity', concavity ?? 0.01),
+      alpha: checkUnit('alpha', alpha ?? 0.05),
+      beta: checkUnit('beta', beta ?? 0.05),
+      planeDownsampling: checkStep('planeDownsampling', planeDownsampling ?? 4),
+      convexHullDownsampling: checkStep('convexHullDownsampling', convexHullDownsampling ?? 4),
+      maxConvexHulls: config.limit,
+      ...(maxVerticesPerHull !== undefined && { maxVerticesPerHull }),
+      fillMode: resolvedFill,
+    });
+    return centered(frame, config, result, false);
+  }
   const mesh = closedMesh(frame.points, frame.indices);
-  if (resolution === undefined)
+  if (resolvedMode === 'exact')
     return centered(frame, config, partitionMesh(mesh, frame.max, config.limit));
-  const { blocks, widths } = sampleMesh(mesh, frame.max, resolution, config.limit);
+  const { blocks, widths } = sampleMesh(mesh, frame.max, resolution!, config.limit);
   const position = (p: number[]) => p.map((x, k) => x * widths[k]!);
   return blocks.map(({ min, max }) => box(frame, config.material, position(min), position(max)));
 }

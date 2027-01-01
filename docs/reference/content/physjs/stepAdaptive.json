@@ -1,0 +1,45 @@
+{
+  "usage": "stepAdaptive(model, dt, options)",
+  "definition": "Advance a supported nonlinear structure by adapting the time step over the requested interval.",
+  "details": [
+    "The function uses step doubling and commits the requested interval atomically.",
+    "For an elastic solid without the special history or contact cases, the default integration method is `sdirk2`. You can request `backward-euler`.",
+    "Set `maxStep` to cap accepted step sizes. The report includes the integration method, step counts and step sizes."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepAdaptive, createSolid } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance an elastic truss at rest with the default method.",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nconst report = stepAdaptive(solid, 0.125);\nassert.equal(report.method, 'sdirk2');\nassert.equal(report.reason, 'completed');\nassert.equal(solid.time, 0.125);\nconsole.log(report.method, solid.time);",
+      "output": "sdirk2 0.125",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Choose backward Euler explicitly.",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nconst report = stepAdaptive(solid, 0.125, { method: 'backward-euler' });\nassert.equal(report.method, 'backward-euler');\nassert.equal(report.elapsed, 0.125);\nconsole.log(report.method, report.elapsed);",
+      "output": "backward-euler 0.125",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A step ceiling below the interval requires more than one accepted step.",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nconst report = stepAdaptive(solid, 0.25, { maxStep: 0.125 });\nassert.equal(report.accepted, 2);\nassert.equal(report.maxAcceptedStep, 0.125);\nassert.equal(solid.time, 0.25);\nconsole.log(report.accepted, report.maxAcceptedStep);",
+      "output": "2 0.125",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The minimum step must not exceed the maximum step.",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nassert.throws(() => stepAdaptive(solid, 0.25, { minStep: 0.25, maxStep: 0.125 }), RangeError);\nassert.equal(solid.time, 0);\nconsole.log(solid.time);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createSolid",
+    "stepSolid",
+    "AdaptiveStepReport"
+  ]
+}

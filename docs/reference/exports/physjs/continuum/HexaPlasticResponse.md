@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:125`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L125)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L132)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface HexaPlasticResponse
 import type { HexaPlasticResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HexaPlasticResponse
@@ -32,18 +34,18 @@ interface HexaPlasticResponse
 
 <a id="member-type"></a>
 - `type: "hexa"` — *Unverified: no doc comment*
-<a id="member-strain"></a>
-- `strain: number[][]` — *Unverified: no doc comment*
-<a id="member-stress"></a>
-- `stress: number[][]` — *Unverified: no doc comment*
 <a id="member-plasticstrain"></a>
 - `plasticStrain: number[][]` — *Unverified: no doc comment*
 <a id="member-equivalentplasticstrain"></a>
 - `equivalentPlasticStrain: number` — *Unverified: no doc comment*
 <a id="member-deviatoricplasticwork"></a>
 - `readonly deviatoricPlasticWork?: number` — Non-associated flow stores the accumulated q Δλ per reference volume in Pa.
-<a id="member-elasticstrain"></a>
-- `elasticStrain: number[][]` — *Unverified: no doc comment*
+<a id="member-capplasticstrain"></a>
+- `readonly capPlasticStrain?: number` — Accumulated compressive cap plastic volumetric compaction strain (>= 0).
+<a id="member-capplasticwork"></a>
+- `readonly capPlasticWork?: number` — Accumulated elliptical cap plastic dissipation density in Pa.
+<a id="member-tensionplasticstrain"></a>
+- `readonly tensionPlasticStrain?: number` — Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0).
 <a id="member-yieldstress"></a>
 - `yieldStress: number` — Updated yield stress and equivalent stress in Pa.
 <a id="member-vonmises"></a>
@@ -52,6 +54,12 @@ interface HexaPlasticResponse
 - `increment: number` — Increase of equivalent plastic strain during this trial.
 <a id="member-druckerprager"></a>
 - `druckerPrager?: DruckerPragerResponse` — *Unverified: no doc comment*
+<a id="member-strain"></a>
+- `strain: number[][]` — *Unverified: no doc comment*
+<a id="member-elasticstrain"></a>
+- `elasticStrain: number[][]` — *Unverified: no doc comment*
+<a id="member-stress"></a>
+- `stress: number[][]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -62,6 +70,6 @@ interface HexaPlasticResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L125`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L125)
+- Source [`functions/src/continuum/plastic.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L132)
 
 <!-- END GENERATED -->

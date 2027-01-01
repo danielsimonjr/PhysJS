@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:571`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L571)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:571`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L571)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node. Use 
 import { spatialBeamInertia } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialBeamInertia(s: Model, node: number): SpatialBeamInertia
@@ -37,6 +39,6 @@ function spatialBeamInertia(s: Model, node: number): SpatialBeamInertia
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L571`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L571)
+- Source [`functions/src/continuum/spatial-beam.ts#L571`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L571)
 
 <!-- END GENERATED -->

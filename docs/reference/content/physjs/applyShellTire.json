@@ -1,0 +1,47 @@
+{
+  "usage": "applyShellTire(world, tire, dt, input?)",
+  "definition": "`applyShellTire(world, tire, dt, input?)` advances a `ShellTire` carcass by one step `dt`, queues the carcass reaction force/torque onto a dynamic `tire.rim` (and contact reactions onto dynamic road bodies), commits `tire.state`, and returns a report. It does not step the rigid world: call `step(world, dt)` afterwards.",
+  "details": [
+    "Advances the sparse spatial Reissner shell with moving bead boundary conditions taken from `tire.rim`'s current pose and velocity (or kinematic target when present) and evaluates optional nodal/area tread contact against world colliders.",
+    "Returns `{ force, torque, contacts, kinetic, iterations, residual }` where `force` (N) and `torque` (N m) are world-space carcass reactions on the rim, `contacts` lists active tread contacts, and `kinetic` is carcass kinetic energy (J).",
+    "For implicit end-pose coupling between dynamic rims, joints, and multiple shell tires, prefer `stepShellTires`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyShellTire, createShellTire, createWorld, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a free pressurized shell tire for one short step and inspect solver convergence and time advance.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'kinematic-velocity', position: [0, 0.5, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst rep = applyShellTire(world, tire, 0.001);\nstep(world, 0.001);\nassert.equal(tire.state.time, 0.001);\nassert.equal(rep.force.length, 3);\nassert.equal(rep.torque.length, 3);\nassert.equal(rep.contacts.length, 0);\nassert.ok(rep.iterations >= 1 && Number.isFinite(rep.residual));\nconsole.log(tire.state.time, rep.contacts.length, rep.iterations >= 1);",
+      "executed": true,
+      "output": "0.001 0 true"
+    },
+    {
+      "section": "Scope",
+      "description": "When lowered onto a static road collider, `applyShellTire` reports active tread `contacts` and upward support `force[1]`.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst rim = addBody(world, { type: 'kinematic-velocity', position: [0, 0.285, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst rep = applyShellTire(world, tire, 0.001);\nassert.ok(rep.contacts.length > 0 && rep.force[1] > 0);\nconsole.log(rep.contacts.length > 0, rep.force[1] > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A shell created on a spinning rim starts with the rim's motion, so its carcass carries kinetic energy (`rep.kinetic > 0`).",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'kinematic-velocity', position: [0, 0.5, 0], angularVelocity: [5, 0, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst rep = applyShellTire(world, tire, 0.001);\nassert.ok(rep.kinetic > 0);\nconsole.log(rep.kinetic > 0);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-positive `dt` throws `RangeError` without advancing `tire.state.time`.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'kinematic-velocity', position: [0, 0.5, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nlet errName = '';\ntry { applyShellTire(world, tire, 0); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nassert.equal(tire.state.time, 0);\nconsole.log(errName, tire.state.time);",
+      "executed": true,
+      "output": "RangeError 0"
+    }
+  ],
+  "seeAlsoText": "See [`stepShellTires`](stepShellTires.md) for coupled multi-spindle stepping and [`createShellTire`](createShellTire.md) to construct shell tires.",
+  "seeAlso": [
+    "stepShellTires",
+    "createShellTire",
+    "getShellTireState",
+    "setShellTireState"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/loads.ts#L19)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/loads.ts#L20)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Adds a load to a body's accumulator for the next step.
 import type { LoadAdder } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type LoadAdder = (world: World, handle: BodyHandle, load: NumericInput) => void;
@@ -30,13 +32,13 @@ type LoadAdder = (world: World, handle: BodyHandle, load: NumericInput) => void;
 
 ## See Also
 
-[`applyForce`](applyForce.md) · [`applyTorque`](applyTorque.md) · [`addPersistentLoad`](addPersistentLoad.md) · [`addRayVehicleWheel`](addRayVehicleWheel.md) · [`applyAngularImpulse`](applyAngularImpulse.md) · [`applyBuoyancy`](applyBuoyancy.md)
+[`applyForce`](applyForce.md) · [`applyTorque`](applyTorque.md) · [`getForce`](getForce.md) · [`getTorque`](getTorque.md) · [`resetForces`](resetForces.md) · [`resetTorques`](resetTorques.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/loads.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/loads.ts#L19)
+- Source [`functions/src/dynamics/loads.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/loads.ts#L20)
 
 <!-- END GENERATED -->

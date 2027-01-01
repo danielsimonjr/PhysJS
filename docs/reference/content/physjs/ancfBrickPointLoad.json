@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBrickPointLoad, createSparseAncfBrick, ancfBrickPoint, ancfShellResultant } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Get the generalized load vector for a force at the first corner. Only the translation of the first node receives the load.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst load = ancfBrickPointLoad(model, 0, -1, -1, -1, [2, -3, 4]);\nassert.equal(load.length, 96);\nassert.deepEqual(Array.from(load.slice(0, 3)), [2, -3, 4]);\nassert.ok(load.slice(3).every((value) => value === 0));\nconsole.log(JSON.stringify(Array.from(load.slice(0, 3))));",
+      "executed": true,
+      "output": "[2,-3,4]"
+    },
+    {
+      "section": "Scope",
+      "description": "Get the generalized load vector for a pure couple at the brick center. Its resultant has zero force and the specified moment.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst position = ancfBrickPoint(model, 0, 0, 0, 0).position;\nconst load = ancfBrickPointLoad(model, 0, 0, 0, 0, [0, 0, 0], [0, 0, 2]);\nconst result = ancfShellResultant(model, load, position);\nassert.ok(result.force.every((value) => Math.abs(value) < 1e-12));\nassert.ok(result.moment.every((value, i) => Math.abs(value - [0, 0, 2][i]!) < 1e-12));\nconsole.log(result.moment.map((value) => value.toFixed(2)).join(' '));",
+      "executed": true,
+      "output": "0.00 0.00 2.00"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A force along positive Y at the brick center produces a moment about the world origin. The moment equals the cross product of the application point (0.5, 0.5, 0.5) and the force.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst model = createSparseAncfBrick({ family: '3843', nodes, bricks: [cell] });\n\nconst load = ancfBrickPointLoad(model, 0, 0, 0, 0, [0, 2, 0]);\nconst result = ancfShellResultant(model, load, [0, 0, 0]);\nassert.ok(result.force.every((value, i) => Math.abs(value - [0, 2, 0][i]!) < 1e-12));\nassert.ok(result.moment.every((value, i) => Math.abs(value - [-1, 0, 1][i]!) < 1e-12));\nconsole.log(result.moment.map((value) => value.toFixed(2)).join(' '));",
+      "executed": true,
+      "output": "-1.00 0.00 1.00"
+    }
+  ]
+}

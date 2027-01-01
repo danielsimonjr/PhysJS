@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-differential.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-differential.ts#L5)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-differential.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/track-differential.ts#L5)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface TrackDrivelineOptions
 import type { TrackDrivelineOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackDrivelineOptions
@@ -33,7 +35,7 @@ interface TrackDrivelineOptions
 <a id="member-maxbias"></a>
 - `readonly maxBias: number` — Maximum torque bias, at least one. One gives an open differential.
 <a id="member-powertrain"></a>
-- `readonly powertrain?: MappedPowertrainOptions | CVTPowertrainOptions` — Optional massless automatic or CVT. Otherwise use the signed drive rating.
+- `readonly powertrain?: CVTPowertrainOptions | MappedPowertrainOptions` — Optional massless automatic or CVT. Otherwise use the signed drive rating.
 
 ## See Also
 
@@ -44,6 +46,6 @@ interface TrackDrivelineOptions
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-differential.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-differential.ts#L5)
+- Source [`functions/src/track-differential.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/track-differential.ts#L5)
 
 <!-- END GENERATED -->

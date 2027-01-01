@@ -1,0 +1,45 @@
+{
+  "usage": "multibodyLoopState(model, id)",
+  "definition": "`multibodyLoopState(model, id)` reads the live anchor positions (`pointA`, `pointB`), constraint `error` (m), relative `speed` (m/s), and last-step world `impulse`/`force` on endpoint B for a named closed kinematic loop (`point` or `distance`).",
+  "details": [
+    "Looks up `id` in `model.loops` (`RangeError(\"unknown multibody loop <id>\")` otherwise) and calls `closureState(loop, model, model)`.",
+    "For `distance` loops, `error = distance - loop.length` and `speed` is the axial extension rate (throwing `RangeError` if anchors coincide). For `point` loops, `error = distance` and `speed = |v_B - v_A|`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyLoopState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read closure residual and reaction force on a distance loop tying a pendulum's centre of mass to a fixed world anchor.",
+      "input": "const m = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 2, inertia: [0.5, 0.5, 1] }],\n  loops: [{ id: 'rod', type: 'distance', linkA: 'a', anchorA: [0, 0, 0], anchorB: [1, 1, 0], length: 1 }]\n});\nstepMultibody(m, 0.02);\nconst st = multibodyLoopState(m, 'rod');\nassert.ok(Math.abs(st.error) < 1e-6);\nassert.equal(st.force.length, 3);\nconsole.log(Math.abs(st.error) < 1e-6, st.force.length);",
+      "executed": true,
+      "output": "true 3"
+    },
+    {
+      "section": "Scope",
+      "description": "Works for `point` closures joining two moving links at a common anchor.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [0.1, 0.1, 0.1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [0.1, 0.1, 0.1] }\n  ],\n  loops: [{ id: 'pin', type: 'point', linkA: 'a', linkB: 'b', anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0] }]\n});\nconst st = multibodyLoopState(m, 'pin');\nassert.ok(Math.abs(st.error) < 1e-12);\nassert.deepEqual(st.pointA, [1, 0, 0]);\nconsole.log(Number(st.error.toFixed(4)), JSON.stringify(st.pointA));",
+      "executed": true,
+      "output": "0 [1,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Before stepping, `impulse` and `force` start at `[0, 0, 0]`.",
+      "input": "const m = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 2, inertia: [0.5, 0.5, 1] }],\n  loops: [{ id: 'rod', type: 'distance', linkA: 'a', anchorA: [0, 0, 0], anchorB: [1, 1, 0], length: 1 }]\n});\nconst st = multibodyLoopState(m, 'rod');\nassert.deepEqual(st.force, [0, 0, 0]);\nconsole.log(JSON.stringify(st.force));",
+      "executed": true,
+      "output": "[0,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown loop ID throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nlet errName = '';\ntry { multibodyLoopState(arm, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyMimicState`](multibodyMimicState.md), [`multibodyPlanetaryState`](multibodyPlanetaryState.md), and [`multibodySceneJointState`](multibodySceneJointState.md).",
+  "seeAlso": [
+    "multibodyMimicState",
+    "multibodyPlanetaryState",
+    "multibodySceneJointState"
+  ]
+}

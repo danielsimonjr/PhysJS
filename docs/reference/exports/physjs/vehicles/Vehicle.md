@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L252)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:298`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L298)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Vehicle model and its current state.
 import type { Vehicle } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Vehicle
@@ -40,6 +42,8 @@ interface Vehicle
 - `readonly shaftDrive?: VehicleShaftDrive` — *Unverified: no doc comment*
 <a id="member-struts"></a>
 - `readonly struts?: readonly VehicleStrut[]` — Present for a vehicle with physical suspension. Wheel order follows telemetry.
+<a id="member-rockerbogie"></a>
+- `readonly rockerBogie?: VehicleRockerBogie` — Present for a 6-wheel rover with physical rocker-bogie linkage and differential bar.
 <a id="member-rack"></a>
 - `readonly rack?: VehicleSteeringRack` — The front rack, when physical steering is enabled.
 <a id="member-state"></a>
@@ -47,13 +51,13 @@ interface Vehicle
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`VehicleInput`](VehicleInput.md)
+[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L252)
+- Source [`functions/src/vehicle.ts#L298`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L298)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/granular.ts#L23)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:82`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/granular.ts#L82)
 
 **Usage**
 
@@ -22,7 +22,9 @@ State of a granular particle system.
 import type { Granular } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Granular
@@ -39,17 +41,49 @@ interface Granular
 <a id="member-spin"></a>
 - `readonly spin: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-radius"></a>
-- `readonly radius: number` — *Unverified: no doc comment*
+- `readonly radius: number` — Uniform radius (or maximum radius for polydisperse systems).
 <a id="member-particlemass"></a>
-- `readonly particleMass: number` — *Unverified: no doc comment*
+- `readonly particleMass: number` — Uniform mass (or mass of particle 0 for polydisperse systems).
 <a id="member-inertia"></a>
-- `readonly inertia: number` — *Unverified: no doc comment*
+- `readonly inertia: number` — Uniform moment of inertia (or inertia of particle 0 for polydisperse systems).
+<a id="member-radii"></a>
+- `readonly radii: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-masses"></a>
+- `readonly masses: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-inertias"></a>
+- `readonly inertias: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-maxradius"></a>
+- `readonly maxRadius: number` — *Unverified: no doc comment*
+<a id="member-contactmodel"></a>
+- `readonly contactModel: GranularContactModel` — *Unverified: no doc comment*
+<a id="member-cohesionmodel"></a>
+- `readonly cohesionModel: GranularCohesionModel` — *Unverified: no doc comment*
 <a id="member-stiffness"></a>
 - `readonly stiffness: number` — *Unverified: no doc comment*
 <a id="member-damping"></a>
 - `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-young"></a>
+- `readonly young: number` — *Unverified: no doc comment*
+<a id="member-poisson"></a>
+- `readonly poisson: number` — *Unverified: no doc comment*
+<a id="member-restitution"></a>
+- `readonly restitution: number` — *Unverified: no doc comment*
 <a id="member-friction"></a>
 - `readonly friction: number` — *Unverified: no doc comment*
+<a id="member-rollingfriction"></a>
+- `readonly rollingFriction: number` — *Unverified: no doc comment*
+<a id="member-spinningfriction"></a>
+- `readonly spinningFriction: number` — *Unverified: no doc comment*
+<a id="member-cohesion"></a>
+- `readonly cohesion: number` — *Unverified: no doc comment*
+<a id="member-surfaceenergy"></a>
+- `readonly surfaceEnergy: number` — *Unverified: no doc comment*
+<a id="member-cohesionrange"></a>
+- `readonly cohesionRange: number` — *Unverified: no doc comment*
+<a id="member-materials"></a>
+- `readonly materials?: readonly ResolvedGranularMaterial[]` — *Unverified: no doc comment*
+<a id="member-materialids"></a>
+- `readonly materialIds?: Uint32Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-gravity"></a>
 - `readonly gravity: readonly number[]` — *Unverified: no doc comment*
 <a id="member-bounds"></a>
@@ -59,13 +93,13 @@ interface Granular
 
 ## See Also
 
-[`createGranular`](createGranular.md) · [`GranularOptions`](GranularOptions.md) · [`stepGranular`](stepGranular.md) · [`AdaptiveMethod`](AdaptiveMethod.md) · [`AdaptiveModel`](AdaptiveModel.md) · [`AdaptiveStepError`](AdaptiveStepError.md)
+[`createGranular`](createGranular.md) · [`EffectiveGranularContact`](EffectiveGranularContact.md) · [`grainMaterial`](grainMaterial.md) · [`GranularCohesionModel`](GranularCohesionModel.md) · [`GranularContactModel`](GranularContactModel.md) · [`GranularMaterial`](GranularMaterial.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/granular.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/granular.ts#L23)
+- Source [`functions/src/continuum/granular.ts#L82`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/granular.ts#L82)
 
 <!-- END GENERATED -->

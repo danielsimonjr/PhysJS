@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L68)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-cluster-scenario.ts#L68)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Particle selection and meshes for a named soft body cluster.
 import type { ScenarioSoftCluster } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftCluster
@@ -39,7 +41,7 @@ interface ScenarioSoftCluster
 <a id="member-particles"></a>
 - `readonly particles: NumericInput` — *Unverified: no doc comment*
 <a id="member-frame"></a>
-- `readonly frame?: "fit" | "cell"` — Select a cell's corotated axes when the selection exactly matches one simplex.
+- `readonly frame?: "cell" | "fit"` — Select a cell's corotated axes when the selection exactly matches one simplex.
 <a id="member-pinned"></a>
 - `readonly pinned?: boolean` — Optional group pin override, applied in declaration order.
 <a id="member-material"></a>
@@ -60,6 +62,6 @@ interface ScenarioSoftCluster
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L68)
+- Source [`functions/src/soft-cluster-scenario.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-cluster-scenario.ts#L68)
 
 <!-- END GENERATED -->

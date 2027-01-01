@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/terrain.ts#L46)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:58`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/terrain.ts#L58)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface HeightfieldOptions
 ```
 
-Grid and sampling settings for a height field.
+Grid and sampling settings for a 3D height field.
 
 ## Import
 
@@ -22,7 +22,9 @@ Grid and sampling settings for a height field.
 import type { HeightfieldOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HeightfieldOptions
@@ -34,26 +36,36 @@ interface HeightfieldOptions
 - `readonly origin?: NumericInput` — Local [x,y,z] of the grid origin. Heights are displacements along +y.
 <a id="member-spacing"></a>
 - `readonly spacing?: NumericInput` — Grid cell sizes [dx,dz] in metres.
-<a id="member-friction"></a>
-- `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
+<a id="member-holes"></a>
+- `readonly holes?: readonly (readonly boolean[])[]` — Optional (rows - 1) × (cols - 1) boolean mask; true omits that cell's triangles.
+<a id="member-materials"></a>
+- `readonly materials?: readonly Partial<Record<"adhesion" | "friction" | "poissonRatio" | "restitution" | "rollingFriction" | "rollingResistance" | "spinningFriction" | "youngModulus", number>>[]` — Optional material palette applied over the shared surface defaults.
+<a id="member-materialids"></a>
+- `readonly materialIds?: readonly NumericInput[]` — Optional (rows - 1) × (cols - 1) indices into `materials`.
+<a id="member-clockwise"></a>
+- `readonly clockwise?: boolean` — Use the alternate cell diagonal while preserving +Y upward winding.
+<a id="member-onesided"></a>
+- `readonly oneSided?: boolean` — Keep only the front side of each triangle, facing `(v1 - v0) × (v2 - v0)`.
+<a id="member-contactforcethreshold"></a>
+- `readonly contactForceThreshold?: number` — Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out.
+<a id="member-hitspeedthreshold"></a>
+- `readonly hitSpeedThreshold?: number` — Report impacts faster than this approach speed (m/s). Omit to opt out.
+<a id="member-combine"></a>
+- `readonly combine?: Partial<Readonly<Record<"adhesion" | "friction" | "poissonRatio" | "restitution" | "rollingFriction" | "rollingResistance" | "spinningFriction" | "youngModulus", "average" | "geometricMean" | "max" | "min" | "multiply">>>` — Optional combination rule per coefficient.
 <a id="member-rollingresistance"></a>
 - `readonly rollingResistance?: number` — Dimensionless rolling resistance using the larger contact radius. Includes twist in 3D.
 <a id="member-rollingfriction"></a>
 - `readonly rollingFriction?: number` — Maximum rolling angular impulse per unit normal impulse, metres.
 <a id="member-spinningfriction"></a>
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
-<a id="member-restitution"></a>
-- `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
-<a id="member-fixinternaledges"></a>
-- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in, faceted parts of this body.
-<a id="member-massmodel"></a>
-- `readonly massModel?: "full" | "core" | "firstVertex"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
-<a id="member-massoverride"></a>
-- `readonly massOverride?: number | ColliderMassProperties` — Hold a mass or a full set of inertial properties fixed across shape edits. Overrides the supplied density until setDensity restores uniform material.
-<a id="member-surfacevelocity"></a>
-- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
-<a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+<a id="member-youngmodulus"></a>
+- `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
+<a id="member-poissonratio"></a>
+- `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
+<a id="member-adhesion"></a>
+- `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -70,20 +82,28 @@ interface HeightfieldOptions
 - `readonly collisionGroups?: InteractionGroups` — Detection stage. Defaults to all bits set.
 <a id="member-solvergroups"></a>
 - `readonly solverGroups?: InteractionGroups` — Impulse stage. Defaults to all bits set.
-<a id="member-contactforcethreshold"></a>
-- `readonly contactForceThreshold?: number` — Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out.
-<a id="member-hitspeedthreshold"></a>
-- `readonly hitSpeedThreshold?: number` — Report impacts faster than this approach speed (m/s). Omit to opt out.
+<a id="member-fixinternaledges"></a>
+- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in faceted or triangle parts of this body.
+<a id="member-massmodel"></a>
+- `readonly massModel?: "core" | "firstVertex" | "full"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
+<a id="member-massoverride"></a>
+- `readonly massOverride?: number | ColliderMassProperties` — Hold a mass or a full set of inertial properties fixed across shape edits. Overrides the supplied density until setDensity restores uniform material.
+<a id="member-surfacevelocity"></a>
+- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
+<a id="member-friction"></a>
+- `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
+<a id="member-restitution"></a>
+- `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
 
 ## See Also
 
-[`addTriangleMesh`](addTriangleMesh.md) · [`chain2d`](chain2d.md) · [`ChainOptions`](ChainOptions.md) · [`heightfield`](heightfield.md) · [`setTerrainGeometry`](setTerrainGeometry.md) · [`setTriangleMeshVertices`](setTriangleMeshVertices.md)
+[`addTriangleMesh`](addTriangleMesh.md) · [`chain2d`](chain2d.md) · [`ChainOptions`](ChainOptions.md) · [`heightfield`](heightfield.md) · [`heightfield2d`](heightfield2d.md) · [`Heightfield2dOptions`](Heightfield2dOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/terrain.ts#L46)
+- Source [`functions/src/collision/terrain.ts#L58`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/terrain.ts#L58)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L30)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L38)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface InteractionGroups
 ```
 
-Both unsigned 32-bit masks must accept the other collider's membership.
+Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number` (`0..0xffffffff`) or an unsigned 64-bit `bigint` (`0n..0xffffffffffffffffn`). When both colliders share a non-zero signed 32-bit `groupIndex`, positive overrides the bitmasks to always allow and negative overrides to always exclude.
 
 ## Import
 
@@ -22,7 +22,9 @@ Both unsigned 32-bit masks must accept the other collider's membership.
 import type { InteractionGroups } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface InteractionGroups
@@ -31,9 +33,11 @@ interface InteractionGroups
 ## Public Members
 
 <a id="member-membership"></a>
-- `readonly membership: number` — *Unverified: no doc comment*
+- `readonly membership: GroupMask` — *Unverified: no doc comment*
 <a id="member-filter"></a>
-- `readonly filter: number` — *Unverified: no doc comment*
+- `readonly filter: GroupMask` — *Unverified: no doc comment*
+<a id="member-groupindex"></a>
+- `readonly groupIndex?: number` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -44,6 +48,6 @@ interface InteractionGroups
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L30)
+- Source [`core/src/types/collider.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L38)
 
 <!-- END GENERATED -->

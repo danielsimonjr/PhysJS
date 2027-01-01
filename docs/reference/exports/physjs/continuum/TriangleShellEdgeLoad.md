@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-boundary.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-boundary.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-boundary.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-boundary.ts#L10)
 
 **Usage**
 
@@ -22,7 +22,9 @@ N/m at the two ends of a boundary edge, interpolated linearly along it.
 import type { TriangleShellEdgeLoad } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TriangleShellEdgeLoad
@@ -37,9 +39,9 @@ interface TriangleShellEdgeLoad
 <a id="member-endtraction"></a>
 - `readonly endTraction?: Vec` — End traction defaults to the start traction.
 <a id="member-frame"></a>
-- `readonly frame?: "world" | "edge"` — World axes (default), or edge tangent, normal × tangent and face normal.
+- `readonly frame?: "edge" | "world"` — World axes (default), or edge tangent, normal × tangent and face normal.
 <a id="member-length"></a>
-- `readonly length?: "reference" | "current"` — Integrate per metre of reference (default) or current length.
+- `readonly length?: "current" | "reference"` — Integrate per metre of reference (default) or current length.
 <a id="member-scale"></a>
 - `readonly scale?: number` — Dimensionless load multiplier, initially 1 by default.
 
@@ -52,6 +54,6 @@ interface TriangleShellEdgeLoad
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-boundary.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-boundary.ts#L10)
+- Source [`functions/src/continuum/triangle-boundary.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-boundary.ts#L10)
 
 <!-- END GENERATED -->

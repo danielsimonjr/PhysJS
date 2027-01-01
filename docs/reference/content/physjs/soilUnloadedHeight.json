@@ -1,0 +1,47 @@
+{
+  "usage": "soilUnloadedHeight(soil, x, z)",
+  "definition": "`soilUnloadedHeight(soil, x, z)` returns the rebounded surface elevation `rest[k] - rut[k]` (m) that cell `(x, z)` attains after elastic unloading, or `undefined` if `(x, z)` lies outside the grid.",
+  "details": [
+    "Maps `(x, z)` with the same half-open cell lookup as `soilHeight`, throwing `RangeError` for non-finite coordinates and returning `undefined` outside the grid.",
+    "Includes both permanent plastic `rut` depth and any transported spoil accumulated in `rest` (when `bulldozing` is enabled), while excluding temporary elastic sinkage `sinkage[k] - rut[k]`.",
+    "Because `rut <= sinkage`, `soilUnloadedHeight(soil, x, z) >= soilHeight(soil, x, z)` always holds inside the grid, with equality once the cell is unloaded."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, soilHeight, soilUnloadedHeight, stepSoil } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compare loaded `soilHeight` with rebounded `soilUnloadedHeight` while a footprint compresses the soil.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nstepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6 }], 0.01);\nconst loaded = soilHeight(soil, 0.1, 0.1);\nconst unloaded = soilUnloadedHeight(soil, 0.1, 0.1);\nassert.ok(unloaded > loaded);\nassert.ok(unloaded < 0);\nconsole.log(loaded.toFixed(3), unloaded.toFixed(4));",
+      "executed": true,
+      "output": "-0.050 -0.0450"
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `undefined` outside grid bounds and equals `origin[1] + heights[k]` on undisturbed soil.",
+      "input": "const soil = createSoil({\n  origin: [0, 2, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nassert.equal(soilUnloadedHeight(soil, 0.5, 0.5), 2);\nassert.equal(soilUnloadedHeight(soil, -0.1, 0.5), undefined);\nconsole.log(soilUnloadedHeight(soil, 0.5, 0.5), soilUnloadedHeight(soil, -0.1, 0.5));",
+      "executed": true,
+      "output": "2 undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Stepping with an empty footprint batch unloads every active cell so `soilHeight` rebounds to `soilUnloadedHeight` exactly.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nstepSoil(soil, [{ center: [0, -0.04, 0], width: 0.6, length: 0.6 }], 0.01);\nconst predicted = soilUnloadedHeight(soil, 0.1, 0.1);\nstepSoil(soil, [], 0.01);\nconst actual = soilHeight(soil, 0.1, 0.1);\nassert.equal(actual, predicted);\nconsole.log(actual.toFixed(4), actual === predicted);",
+      "executed": true,
+      "output": "-0.0360 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite `x` or `z` throws `RangeError`.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nlet msg = '';\ntry { soilUnloadedHeight(soil, 0, Infinity); } catch (e) { msg = e.name; }\nassert.equal(msg, 'RangeError');\nconsole.log(msg);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`soilHeight`](soilHeight.md) for the loaded surface elevation, [`soilSample`](soilSample.md) for full cell state including `rut` and `sinkage`, and [`stepSoil`](stepSoil.md) to load and unload the grid.",
+  "seeAlso": [
+    "soilHeight",
+    "soilSample",
+    "stepSoil",
+    "createSoil"
+  ]
+}

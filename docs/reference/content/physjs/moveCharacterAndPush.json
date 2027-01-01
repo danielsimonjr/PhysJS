@@ -1,0 +1,67 @@
+{
+  "usage": "moveCharacterAndPush(world, shape, position, displacement, options)",
+  "definition": "`moveCharacterAndPush(world, shape, position, displacement, options)` computes the path of a kinematic character, as `moveCharacter` does, and pushes the dynamic bodies that block it. It changes the velocities of these bodies at the call.",
+  "details": [
+    "`options.mass` is the mass of the character in kg, and `options.dt` is the duration of the move in s. Both are required and must be greater than 0.",
+    "The push uses the part of the displacement along the contact normal that the obstacle blocked. This part divided by `dt` is the target speed of the contact point.",
+    "For each contact point, the impulse is `(target speed - current speed) * m`, with `m = 1 / (1 / mass + 1 / bodyMass)`. A contact point that already moves as fast gets no impulse.",
+    "The character itself does not move, because it is not a body of the world. The result has its new `position`, the `translation`, `grounded`, `supported`, `hits`, and the list `pushes`.",
+    "The search for bodies to push extends `pushPrediction` metres beyond the skin. The default is 0.05 m, and the default skin is 0.001 m.",
+    "Only dynamic bodies are pushed. A pushed body that sleeps wakes.",
+    "All casts run first and only read the world. The impulses are then computed on a copy of the velocities. An error leaves the world unchanged.",
+    "The other options are those of `moveCharacter`. `trajectory`, `endRotation` and `tangents` throw a `TypeError`. Sensors are always excluded.",
+    "`carryStanding: true` carries a character that stands on a kinematic platform or moves along it. The call adds the velocity of the platform times `platformDt` to the displacement, so `platformDt` must be greater than 0. A displacement with an upward part gets no such carry. The default is `false`. A value that is not a boolean throws a `RangeError`.",
+    "The `pushes` list has body and collider handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live object."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getLinearVelocity, getMass, moveCharacter, moveCharacterAndPush } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A character of 1 kg moves 1 m in 1 s into a crate of 1 kg at a gap of 0.5 m. The blocked part is 0.501 m, so the crate gets 0.501 / 2 = 0.2505 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacterAndPush(world, shape, [0, 0], [1, 0], { mass: 1, dt: 1 });\nconst v = getLinearVelocity(world, crate)[0];\nassert.ok(Math.abs(v - 0.2505) < 1e-6);\nassert.equal(move.pushes.length, 1);\nconsole.log(v.toFixed(4), move.pushes.length);",
+      "executed": true,
+      "output": "0.2505 1"
+    },
+    {
+      "section": "Scope",
+      "description": "A heavier character pushes harder. With 9 kg the reduced mass is 0.9 kg, and the crate gets 0.4509 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nmoveCharacterAndPush(world, shape, [0, 0], [1, 0], { mass: 9, dt: 1 });\nconst v = getLinearVelocity(world, crate)[0];\nassert.ok(Math.abs(v - 0.4509) < 1e-6);\nconsole.log(v.toFixed(4));",
+      "executed": true,
+      "output": "0.4509"
+    },
+    {
+      "section": "Scope",
+      "description": "A belt moves at 2 m/s, and the displacement of the character is zero. With `carryStanding: true` the belt carries the character 0.1 m to a crate, and the push gives the crate 0.5 m/s. Without the option both values are 0.",
+      "input": "const shape = { type: 'circle', radius: 0.5 };\nconst ride = (carryStanding) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const belt = addBody(world, { type: 'kinematic-velocity', position: [0, -0.25], linearVelocity: [2, 0] });\n  addCollider(world, belt, { shape: { type: 'rectangle', halfExtents: [4, 0.25] }, density: 1 });\n  const crate = addBody(world, { type: 'dynamic', position: [1.11, 0.51] });\n  addCollider(world, crate, { shape, density: 1, massOverride: 1 });\n  const options = { mass: 1, dt: 0.1, skin: 0.01, platformDt: 0.1, carryStanding };\n  const { translation } = moveCharacterAndPush(world, shape, [0, 0.51], [0, 0], options);\n  return [translation[0], getLinearVelocity(world, crate)[0]];\n};\nconst carried = ride(true);\nconst still = ride(false);\nassert.ok(Math.abs(carried[0] - 0.1) < 1e-6 && Math.abs(carried[1] - 0.5) < 1e-6);\nassert.deepEqual(still, [0, 0]);\nconsole.log(carried.map((x) => x.toFixed(4)), still);",
+      "output": "[\"0.1000\",\"0.5000\"] [0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The path is the same as the path of `moveCharacter`. The character stops at the skin: x = 0.499 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst pushed = moveCharacterAndPush(world, shape, [0, 0], [1, 0], { mass: 1, dt: 1 });\nconst plain = moveCharacter(world, shape, [0, 0], [1, 0]);\nassert.ok(Math.abs(pushed.position[0] - 0.499) < 1e-6);\nassert.ok(Math.abs(plain.position[0] - pushed.position[0]) < 1e-12);\nconsole.log(pushed.position[0].toFixed(4), plain.position[0].toFixed(4));",
+      "executed": true,
+      "output": "0.4990 0.4990"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A static wall is not pushed. The list is empty.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\naddCollider(world, addBody(world, { type: 'static', position: [1.5, 0] }), { shape, density: 1 });\nconst { pushes, hits } = moveCharacterAndPush(world, shape, [0, 0], [1, 0], { mass: 1, dt: 1 });\nassert.equal(pushes.length, 0);\nassert.equal(hits.length, 1);\nconsole.log(pushes.length, hits.length);",
+      "executed": true,
+      "output": "0 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle in the result carries no world identity. The handle 0 of the crate also names the unrelated first body of another world, which has 9 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst other = createWorld({ dims: 2 });\naddBody(other, { type: 'dynamic', mass: 9 });\nconst [{ body }] = moveCharacterAndPush(world, shape, [0, 0], [1, 0], { mass: 1, dt: 1 }).pushes;\nconst mass = getMass(other, body);\nassert.deepEqual([body, mass], [0, 9]);\nconsole.log(body, mass);",
+      "executed": true,
+      "output": "0 9"
+    }
+  ],
+  "seeAlsoText": "See [`moveCharacter`](moveCharacter.md) for the path only, [`solveCharacterCollisionImpulses`](solveCharacterCollisionImpulses.md) for impulses with recoil, and [`applyImpulse`](applyImpulse.md).",
+  "seeAlso": [
+    "moveCharacter",
+    "solveCharacterCollisionImpulses",
+    "applyImpulse"
+  ]
+}

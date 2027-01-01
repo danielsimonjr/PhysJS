@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-linear.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-linear.ts#L13)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-linear.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-linear.ts#L13)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Factorization controls for a sparse spatial system.
 import type { SpatialLinearOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SpatialLinearOptions
@@ -31,7 +33,7 @@ interface SpatialLinearOptions
 ## Public Members
 
 <a id="member-ordering"></a>
-- `readonly ordering?: "NATURAL" | "MMD_AT_PLUS_A" | "COLAMD"` — Column ordering for the nonsymmetric factorization. Defaults to NATURAL.
+- `readonly ordering?: "COLAMD" | "MMD_AT_PLUS_A" | "NATURAL"` — Column ordering for the nonsymmetric factorization. Defaults to NATURAL.
 <a id="member-relativetolerance"></a>
 - `readonly relativeTolerance?: number` — Tolerances on the actual residual of the free equations.
 <a id="member-absolutetolerance"></a>
@@ -48,6 +50,6 @@ interface SpatialLinearOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-linear.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-linear.ts#L13)
+- Source [`functions/src/continuum/spatial-linear.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-linear.ts#L13)
 
 <!-- END GENERATED -->

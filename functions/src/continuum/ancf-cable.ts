@@ -83,21 +83,25 @@ export {
   type AncfCableContactReport,
 } from './ancf-contact';
 
-/** One six-coordinate ANCF node. Adjacent elements share their material slope. */
+/** One six- or seven-coordinate ANCF node. Adjacent elements share their material slope (and twist in 7-DOF mode). */
 export interface AncfCableNode {
   readonly position: readonly number[];
   /** Initial derivative with respect to unstretched arc length. */
   readonly slope: readonly number[];
-  /** Initial velocity in m/s followed by the three slope rates in 1/s. */
+  /** Initial twist angle in rad (7-DOF torsional cables only). Defaults to 0. */
+  readonly twist?: number;
+  /** Initial velocity in m/s followed by the three slope rates in 1/s (and twist rate in rad/s in 7-DOF mode). */
   readonly velocity?: readonly number[];
-  /** Translation xyz, then slope xyz. */
+  /** Translation xyz, then slope xyz (and twist in 7-DOF mode). */
   readonly fixed?: readonly boolean[];
-  /** Target changes to position and slope, on restrained coordinates. */
+  /** Target changes to position and slope (and twist in 7-DOF mode), on restrained coordinates. */
   readonly prescribed?: readonly number[];
-  /** Force (N) then generalized force conjugate to slope (N m). */
+  /** Force (N), generalized force conjugate to slope (N m), and axial torque (N m) in 7-DOF mode. */
   readonly load?: readonly number[];
   /** Additional translational point mass in kg. */
   readonly mass?: number;
+  /** Additional lumped nodal torsional inertia in kg m² (7-DOF torsional cables only). */
+  readonly rotaryInertia?: number;
 }
 
 /** The straight reference supports prestrain. Initial strain is objective.
@@ -109,17 +113,27 @@ export interface AncfCableElement {
   readonly reference?: AncfCableReference;
   /** Material time constant (seconds) for axial strain and curvature rates. */
   readonly alphaDamp?: number;
+  /** Material time constant (seconds) for torsional strain rate (7-DOF cables). Defaults to alphaDamp. */
+  readonly torsionDamp?: number;
   /** Start and end nodes, oriented with the material coordinate. */
   readonly nodes: readonly number[];
   /** Material coordinate length in m, defaulting to the initial chord. */
   readonly length?: number;
   readonly young: number;
+  /** Shear modulus in Pa. Supplying shear on all elements activates the 7th nodal twist DOF. */
+  readonly shear?: number;
   readonly density: number;
   readonly area: number;
   /** Geometric second moment of area for either bending axis, in m⁴. */
   readonly inertia: number;
+  /** Saint-Venant torsion constant J in m⁴ (7-DOF cables). Defaults to 2 * inertia. */
+  readonly torsion?: number;
+  /** Polar second moment of area I_p in m⁴ (7-DOF cables). Defaults to 2 * inertia. */
+  readonly polarInertia?: number;
   /** Dead force per unit unstretched length in world N/m. */
   readonly lineLoad?: readonly number[];
+  /** Distributed axial torque per unit unstretched length in N m/m (7-DOF cables). */
+  readonly lineTorque?: number;
 }
 
 export interface AncfCableOptions {
@@ -151,12 +165,19 @@ interface Element {
   readonly axial: number;
   readonly bending: number;
   readonly linearDensity: number;
+  readonly twistDofs?: readonly [number, number];
+  readonly torsionalStiffness?: number;
+  readonly polarLinearInertia?: number;
+  readonly torsionDamp?: number;
+  readonly initialTwistRate?: number;
 }
 
 /** Cubic cable with consistent inertia. State vectors have six entries
- * per node, ordered position xyz then slope xyz. */
+ * per node (position xyz, slope xyz), or seven (plus twist angle) when torsion is enabled. */
 export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffness'> {
   readonly type: 'ancf-cable';
+  /** Number of coordinates per node: 6 (centerline only) or 7 (with nodal twist). */
+  readonly dofsPerNode: 6 | 7;
   readonly springs?: readonly CableSpringData[];
   readonly hinges?: readonly AncfCableHinge[];
   frames?: readonly AncfCableFrame[];
@@ -182,7 +203,8 @@ export interface SparseAncfCable extends Omit<AncfCable, 'type'> {
 type Model = AncfCable | SparseAncfCable;
 type V = number[];
 const xyz = [0, 1, 2];
-const six = (name: string, x: unknown) => readValue(name, x, { components: 6, rule: 'finite' });
+const nodeVector = (name: string, x: unknown, stride: 6 | 7) =>
+  readValue(name, x, { components: stride, rule: 'finite' });
 
 function initialize(options: AncfCableOptions, sparse: boolean) {
   fields('ANCF cable', options, [
@@ -201,10 +223,20 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
     throw new RangeError('Expected at least two nodes, up to 256 for a dense cable');
   if (!Array.isArray(elements) || elements.length === 0)
     throw new RangeError('Expected cable elements');
+  const hasTorsion = elements.some(
+    (el) =>
+      el &&
+      (el.shear !== undefined ||
+        el.torsion !== undefined ||
+        el.polarInertia !== undefined ||
+        el.torsionDamp !== undefined ||
+        el.lineTorque !== undefined)
+  );
+  const dofsPerNode: 6 | 7 = hasTorsion ? 7 : 6;
   const gravity = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
   const damping =
     options.damping === undefined ? 0 : scalar('damping', options.damping, 'nonNegative');
-  const n = 6 * nodes.length;
+  const n = dofsPerNode * nodes.length;
   const matrix = new Triplets(n);
   const rest = new Float64Array(n),
     velocity = new Float64Array(n),
@@ -216,27 +248,39 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
     fields('cable node', node, [
       'position',
       'slope',
+      'twist',
       'mass',
+      'rotaryInertia',
       'fixed',
       'prescribed',
       'load',
       'velocity',
     ]);
-    const base = 6 * i;
+    if (dofsPerNode === 6 && (node.twist !== undefined || node.rotaryInertia !== undefined))
+      throw new RangeError(
+        'Node twist and rotaryInertia require shear on cable elements for 7-DOF torsion'
+      );
+    const base = dofsPerNode * i;
     rest.set(vector('position', node.position), base);
     rest.set(vector('slope', node.slope), base + 3);
+    if (dofsPerNode === 7 && node.twist !== undefined)
+      rest[base + 6] = scalar('twist', node.twist, 'finite');
     const fixed: readonly boolean[] | undefined = node.fixed;
     if (
       fixed !== undefined &&
       (!Array.isArray(fixed) ||
-        fixed.length !== 6 ||
+        fixed.length !== dofsPerNode ||
         !Array.from(fixed).every((x) => typeof x === 'boolean'))
     )
-      throw new TypeError('Expected six cable restraints');
-    if (node.prescribed !== undefined) prescribed.set(six('prescribed', node.prescribed), base);
-    if (node.load !== undefined) load.set(six('load', node.load), base);
-    if (node.velocity !== undefined) velocity.set(six('initial velocity', node.velocity), base);
-    for (let k = 0; k < 6; k++)
+      throw new TypeError(
+        dofsPerNode === 7 ? 'Expected seven cable restraints' : 'Expected six cable restraints'
+      );
+    if (node.prescribed !== undefined)
+      prescribed.set(nodeVector('prescribed', node.prescribed, dofsPerNode), base);
+    if (node.load !== undefined) load.set(nodeVector('load', node.load, dofsPerNode), base);
+    if (node.velocity !== undefined)
+      velocity.set(nodeVector('initial velocity', node.velocity, dofsPerNode), base);
+    for (let k = 0; k < dofsPerNode; k++)
       if (!fixed?.[k]) {
         if (prescribed[base + k]) throw new RangeError('Motion requires fixed cable coordinates');
         free.push(base + k);
@@ -249,6 +293,10 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
         load[base + k]! += m * gravity[k]!;
       }
     }
+    if (dofsPerNode === 7 && node.rotaryInertia !== undefined) {
+      const jNode = scalar('rotaryInertia', node.rotaryInertia, 'nonNegative');
+      matrix.add(base + 6, base + 6, jNode);
+    }
   }
   const members: Element[] = [];
   for (const input of elements) {
@@ -256,11 +304,16 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
       'nodes',
       'length',
       'young',
+      'shear',
       'area',
       'inertia',
+      'torsion',
+      'polarInertia',
       'density',
       'lineLoad',
+      'lineTorque',
       'alphaDamp',
+      'torsionDamp',
       'reference',
     ]);
     const ids: readonly number[] = input.nodes;
@@ -271,14 +324,16 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
       !Array.from(ids).every((i) => Number.isSafeInteger(i) && i >= 0 && i < nodes.length)
     )
       throw new RangeError('Expected two distinct cable nodes');
-    const dofs = ids.flatMap((i) => Array.from({ length: 6 }, (_, k) => 6 * i + k));
+    const dofs = ids.flatMap((i) => Array.from({ length: 6 }, (_, k) => dofsPerNode * i + k));
     const chord = Math.hypot(...xyz.map((k) => rest[dofs[6 + k]!]! - rest[dofs[k]!]!));
     const L = scalar('unstretched length', input.length === undefined ? chord : input.length);
     const area = scalar('area', input.area),
-      young = scalar('Young modulus', input.young);
+      young = scalar('Young modulus', input.young),
+      inertia = scalar('area moment', input.inertia),
+      density = scalar('density', input.density);
     const axial = scalar('axial stiffness', young * area);
-    const bending = scalar('bending stiffness', young * scalar('area moment', input.inertia));
-    const linearDensity = scalar('linear density', area * scalar('density', input.density));
+    const bending = scalar('bending stiffness', young * inertia);
+    const linearDensity = scalar('linear density', area * density);
     const mass = scalar('element mass', linearDensity * L);
     totalMass += mass;
     const line = input.lineLoad === undefined ? [0, 0, 0] : vector('lineLoad', input.lineLoad);
@@ -286,6 +341,56 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
     if (reference !== 'straight' && reference !== 'initial-strain' && reference !== 'chrono-10')
       throw new RangeError('Invalid ANCF cable reference');
     scalar('alphaDamp', alphaDamp, 'nonNegative');
+
+    let torsionFields:
+      | Pick<
+          Element,
+          | 'twistDofs'
+          | 'torsionalStiffness'
+          | 'polarLinearInertia'
+          | 'torsionDamp'
+          | 'initialTwistRate'
+        >
+      | undefined;
+    if (dofsPerNode === 7) {
+      if (input.shear === undefined)
+        throw new RangeError(
+          'Every cable element must supply positive shear modulus when torsion is enabled'
+        );
+      const shear = scalar('shear', input.shear);
+      const J = input.torsion === undefined ? 2 * inertia : scalar('torsion', input.torsion);
+      const Ip =
+        input.polarInertia === undefined ? 2 * inertia : scalar('polarInertia', input.polarInertia);
+      const torsionalStiffness = scalar('torsional stiffness', shear * J);
+      const polarLinearInertia = scalar('polar linear inertia', density * Ip);
+      const tDamp =
+        input.torsionDamp === undefined
+          ? alphaDamp
+          : scalar('torsionDamp', input.torsionDamp, 'nonNegative');
+      const lineTorque =
+        input.lineTorque === undefined ? 0 : scalar('lineTorque', input.lineTorque, 'finite');
+      const twistDofs: readonly [number, number] = [7 * ids[0]! + 6, 7 * ids[1]! + 6];
+      const initialTwistRate =
+        reference === 'initial-strain' ? (rest[twistDofs[1]]! - rest[twistDofs[0]]!) / L : 0;
+      const rotMass = scalar('element rotary inertia', polarLinearInertia * L);
+      matrix.add(twistDofs[0], twistDofs[0], rotMass / 3);
+      matrix.add(twistDofs[1], twistDofs[1], rotMass / 3);
+      matrix.add(twistDofs[0], twistDofs[1], rotMass / 6);
+      matrix.add(twistDofs[1], twistDofs[0], rotMass / 6);
+      if (lineTorque !== 0) {
+        const halfTorque = 0.5 * lineTorque * L;
+        load[twistDofs[0]]! += halfTorque;
+        load[twistDofs[1]]! += halfTorque;
+      }
+      torsionFields = {
+        twistDofs,
+        torsionalStiffness,
+        polarLinearInertia,
+        torsionDamp: tDamp,
+        ...(reference === 'initial-strain' && { initialTwistRate }),
+      };
+    }
+
     const element: Element = {
       nodes: ids.slice(),
       dofs,
@@ -295,6 +400,7 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
       linearDensity,
       reference,
       alphaDamp,
+      ...(torsionFields ?? {}),
     };
     const x = local(rest, undefined, element);
     regular(x, L);
@@ -326,13 +432,18 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
   if (mass.some((x) => !(x > 0)))
     throw new RangeError('Every cable node must belong to an element');
   const joints =
-    options.hinges === undefined ? {} : { hinges: hingeInput(rest, free, options.hinges) };
+    options.hinges === undefined
+      ? {}
+      : { hinges: hingeInput(rest, free, options.hinges, dofsPerNode) };
   const state = {
+    dofsPerNode,
     ...joints,
     elements: members,
-    ...(options.springs !== undefined && { springs: springInput(rest, members, options.springs) }),
+    ...(options.springs !== undefined && {
+      springs: springInput(rest, members, options.springs, dofsPerNode),
+    }),
     ...(options.frames !== undefined && {
-      frames: frameInput({ rest, free, ...joints }, options.frames),
+      frames: frameInput({ rest, free, dofsPerNode, ...joints }, options.frames),
     }),
     ...(options.selfContact !== undefined && {
       selfContact: selfInput(options.selfContact, members, joints.hinges),
@@ -439,6 +550,28 @@ export function ancfCableSection(s: Model, index: number, t: number) {
     referenceStrain = (dot(initialSlope, initialSlope) - 1) / 2;
     referenceCurvature = initialCurvature(initialSlope, blend(x0, R), e.length);
   }
+  let twist = 0,
+    twistRate = 0,
+    torsionStrain = 0,
+    torsionStrainRate = 0,
+    referenceTorsion = 0,
+    torsionalMoment = 0,
+    viscousTorsionalMoment = 0;
+  if (e.twistDofs) {
+    const [ta, tb] = e.twistDofs;
+    const restChange = s.rest[tb]! - s.rest[ta]!;
+    const change = s.displacement[tb]! - s.displacement[ta]!;
+    const wA = s.velocity[ta]!;
+    const wB = s.velocity[tb]!;
+    twist = (1 - t) * (s.rest[ta]! + s.displacement[ta]!) + t * (s.rest[tb]! + s.displacement[tb]!);
+    twistRate = (1 - t) * wA + t * wB;
+    torsionStrain = (restChange + change) / e.length;
+    torsionStrainRate = (wB - wA) / e.length;
+    referenceTorsion = e.initialTwistRate ?? 0;
+    const GJ = e.torsionalStiffness!;
+    torsionalMoment = GJ * (restChange / e.length - referenceTorsion + change / e.length);
+    viscousTorsionalMoment = GJ * (e.torsionDamp ?? 0) * torsionStrainRate;
+  }
   return {
     position,
     velocity,
@@ -456,6 +589,13 @@ export function ancfCableSection(s: Model, index: number, t: number) {
     bendingMoment: e.bending * (curvature - referenceCurvature),
     viscousAxialForce: e.axial * e.alphaDamp * strainRate,
     viscousBendingMoment: e.bending * e.alphaDamp * curvatureRate,
+    twist,
+    twistRate,
+    torsionStrain,
+    torsionStrainRate,
+    referenceTorsion,
+    torsionalMoment,
+    viscousTorsionalMoment,
   };
 }
 
@@ -465,6 +605,18 @@ export function ancfCablePointLoad(s: Model, index: number, t: number, force: re
     f = vector('force', force);
   const out = new Float64Array(s.load.length);
   for (const [i, id] of e.dofs.entries()) out[id] = f[i % 3]! * N[Math.floor(i / 3)]!;
+  return finite(out);
+}
+
+/** Generalized nodal load doing the work of an axial point torque (N m) at fraction t on a 7-DOF torsional cable. */
+export function ancfCablePointTorque(s: Model, index: number, t: number, torque: number) {
+  const { e } = point(s, index, t);
+  if (!e.twistDofs)
+    throw new RangeError('ancfCablePointTorque requires a 7-DOF torsional ANCF cable');
+  const tau = scalar('torque', torque, 'finite');
+  const out = new Float64Array(s.load.length);
+  out[e.twistDofs[0]] = (1 - t) * tau;
+  out[e.twistDofs[1]] = t * tau;
   return finite(out);
 }
 
@@ -524,6 +676,7 @@ function assemble(
   const dampingForce = new Float64Array(u.length);
   let extension = 0,
     bending = 0,
+    torsion = 0,
     materialPower = 0;
   for (const e of s.elements) {
     const x = local(s.rest, u, e);
@@ -631,13 +784,50 @@ function assemble(
             add(p.id, q.id, correction);
           }
     }
+    if (e.twistDofs) {
+      const [ta, tb] = e.twistDofs;
+      const L = e.length;
+      const invL = 1 / L;
+      const GJ = e.torsionalStiffness!;
+      const kT = GJ * invL;
+      // Subtract the rest angles and the displacements separately. A large common
+      // initial twist would otherwise absorb a small relative displacement.
+      const dTau =
+        (s.rest[tb]! - s.rest[ta]!) / L - (e.initialTwistRate ?? 0) + (u[tb]! - u[ta]!) / L;
+      torsion += 0.5 * GJ * L * dTau * dTau;
+      const betaT = rate ? (e.torsionDamp ?? 0) : 0;
+      const tauDot = betaT ? (rate!.velocity[tb]! - rate!.velocity[ta]!) * invL : 0;
+      const mEl = GJ * dTau;
+      const mVisc = betaT * GJ * tauDot;
+      materialPower += betaT * GJ * L * tauDot * tauDot;
+      dampingForce[ta]! -= mVisc;
+      dampingForce[tb]! += mVisc;
+      internal[ta]! -= mEl + mVisc;
+      internal[tb]! += mEl + mVisc;
+      const dT = betaT * kT;
+      const kEff = kT + dT * (rate ? rate.inverseStep : 0);
+      add(ta, ta, kEff);
+      add(tb, tb, kEff);
+      add(ta, tb, -kEff);
+      add(tb, ta, -kEff);
+      if (dT && addDamping) {
+        addDamping(ta, ta, dT);
+        addDamping(tb, tb, dT);
+        addDamping(ta, tb, -dT);
+        addDamping(tb, ta, -dT);
+      }
+    }
   }
   const springs = s.springs?.length
     ? springContributions(s.springs, u, internal, dampingForce, add, rate, addDamping)
     : [];
   const springEnergy = springs.reduce((sum, r) => sum + r.energy, 0);
   const springPower = springs.reduce((sum, r) => sum + r.dampingPower, 0);
-  const strainEnergy = scalar('strain energy', extension + bending + springEnergy, 'nonNegative');
+  const strainEnergy = scalar(
+    'strain energy',
+    extension + bending + torsion + springEnergy,
+    'nonNegative'
+  );
   let potential = strainEnergy;
   // Chrono subtracts the stored initial internal force in fixed world
   // coordinates. The work of this constant vector has no tangent.
@@ -654,6 +844,7 @@ function assemble(
     internal: finite(internal),
     extension,
     bending,
+    torsion,
     strainEnergy,
     potential,
     dampingForce: finite(dampingForce),
@@ -785,7 +976,10 @@ function kinetic(s: Model, v: Float64Array) {
 }
 
 function damped(s: Model) {
-  return s.elements.some((e) => e.alphaDamp > 0) || !!s.springs?.some((s) => s.damping > 0);
+  return (
+    s.elements.some((e) => e.alphaDamp > 0 || (e.torsionDamp ?? 0) > 0) ||
+    !!s.springs?.some((s) => s.damping > 0)
+  );
 }
 
 /** Evaluate internal forces, energy and independent position and velocity

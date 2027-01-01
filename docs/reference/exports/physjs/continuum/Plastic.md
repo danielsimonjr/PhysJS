@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:93`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L93)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L100)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Dense structural model with plastic history.
 import type { Plastic } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Plastic
@@ -40,28 +42,28 @@ interface Plastic
 - `readonly previousLoad: Float64Array<ArrayBufferLike>` — Last accepted loads, used as the start of the next static ramp.
 <a id="member-history"></a>
 - `history: readonly PlasticHistory[]` — Last converged internal variables, one entry per element.
-<a id="member-velocity"></a>
-- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
-<a id="member-mass"></a>
-- `readonly mass: Float64Array<ArrayBufferLike>` — Equal-share mass per vertex including point masses. The three extra slots per curvature brick have zero translational mass.
 <a id="member-free"></a>
 - `readonly free: readonly number[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping: number` — *Unverified: no doc comment*
-<a id="member-time"></a>
-- `time: number` — *Unverified: no doc comment*
-<a id="member-rest"></a>
-- `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-elements"></a>
 - `readonly elements: readonly StructuralElement[]` — *Unverified: no doc comment*
+<a id="member-mass"></a>
+- `readonly mass: Float64Array<ArrayBufferLike>` — Equal-share mass per vertex including point masses. The three extra slots per curvature brick have zero translational mass.
 <a id="member-massmatrix"></a>
 - `readonly massMatrix?: CsrMatrix` — Full generalized inertia when massModel is consistent, including constrained rows and curvature coupling.
+<a id="member-rest"></a>
+- `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-load"></a>
 - `readonly load: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-displacement"></a>
 - `readonly displacement: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-velocity"></a>
+- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-reaction"></a>
 - `readonly reaction: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-time"></a>
+- `time: number` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -72,6 +74,6 @@ interface Plastic
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L93`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L93)
+- Source [`functions/src/continuum/plastic.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L100)
 
 <!-- END GENERATED -->

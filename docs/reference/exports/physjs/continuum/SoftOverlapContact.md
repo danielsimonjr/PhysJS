@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-recovery.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-recovery.ts#L36)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-recovery.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-recovery.ts#L36)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Geometry and correction data for two overlapping soft components.
 import type { SoftOverlapContact } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoftOverlapContact
@@ -47,7 +49,7 @@ interface SoftOverlapContact
 <a id="member-pressurecells"></a>
 - `readonly pressureCells?: number` — Number of independent pressure constraints when this patch was split.
 <a id="member-pairresponse"></a>
-- `readonly pairResponse?: "rapier-normal" | "rapier-gradient"` — *Unverified: no doc comment*
+- `readonly pairResponse?: "rapier-gradient" | "rapier-normal"` — *Unverified: no doc comment*
 <a id="member-impulse"></a>
 - `readonly impulse: readonly number[]` — Net impulse on B in N s. The default balanced law gives A its opposite.
 <a id="member-normalimpulse"></a>
@@ -62,6 +64,6 @@ interface SoftOverlapContact
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-recovery.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-recovery.ts#L36)
+- Source [`functions/src/continuum/soft-recovery.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-recovery.ts#L36)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/debug-render.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/debug-render.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/debug-render.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/debug-render.ts#L31)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pairs of world-space vertices. One colour per endpoint.
 import type { DebugRenderBuffers } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DebugRenderBuffers
@@ -35,11 +37,15 @@ interface DebugRenderBuffers
 <a id="member-colors"></a>
 - `readonly colors: Float32Array<ArrayBufferLike>` — *Unverified: no doc comment*
 
+## See Also
+
+[`DebugRenderMode`](DebugRenderMode.md) · [`DebugRenderOptions`](DebugRenderOptions.md)
+
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Debug Rendering category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/debug-render.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/debug-render.ts#L11)
+- Source [`functions/src/debug-render.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/debug-render.ts#L31)
 
 <!-- END GENERATED -->

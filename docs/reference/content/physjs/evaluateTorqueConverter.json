@@ -1,0 +1,45 @@
+{
+  "usage": "evaluateTorqueConverter(map, speeds)",
+  "definition": "`evaluateTorqueConverter(map, speeds)` evaluates a hydrodynamic torque-converter map (`capacityFactor` and `torqueRatio` tables vs speed ratio) directly at `[pumpSpeed, turbineSpeed, statorSpeed]` (rad/s) without attaching any world shafts.",
+  "details": [
+    "Accepts `map = { capacityFactor, torqueRatio, speedReference?, thermal? }` and 3-component finite `speeds` (`[pump, turbine, stator]` in rad/s).",
+    "Returns `{ speedRatio, slippage, reverseFlow, wrongImpellerDirection, capacityFactor, torqueRatio, flowTorques, powerLoss }`, where `flowTorques = [-pumpLoad, turbineTorque, pumpLoad - turbineTorque]` in N m balance across pump, turbine, and stator (their sum is zero within floating-point rounding)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { evaluateTorqueConverter } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a torque converter at stall (`pump = 100 rad/s`, `turbine = 0`, `stator = 0`).",
+      "input": "const tcMap = {\n  capacityFactor: [[0, 10], [0.9, 10], [1, 5]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\nconst f = evaluateTorqueConverter(tcMap, [100, 0, 0]);\nassert.equal(f.speedRatio, 0);\nassert.equal(f.slippage, 1);\nassert.equal(f.torqueRatio, 2);\nassert.deepEqual(f.flowTorques, [-100, 200, -100]);\nconsole.log(f.speedRatio, f.torqueRatio, JSON.stringify(f.flowTorques));",
+      "executed": true,
+      "output": "0 2 [-100,200,-100]"
+    },
+    {
+      "section": "Scope",
+      "description": "At equal pump and turbine speeds (`speedRatio = 1`), `slippage` is `0` and `reverseFlow` is `false`.",
+      "input": "const tcMap = {\n  capacityFactor: [[0, 10], [0.9, 10], [1, 5]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\nconst f = evaluateTorqueConverter(tcMap, [100, 100, 0]);\nassert.equal(f.speedRatio, 1);\nassert.equal(f.slippage, 0);\nassert.equal(f.reverseFlow, false);\nconsole.log(f.speedRatio, f.slippage, f.reverseFlow);",
+      "executed": true,
+      "output": "1 0 false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Flow torques on pump, turbine, and stator balance to zero within floating-point tolerance, and `powerLoss >= 0`.",
+      "input": "const tcMap = {\n  capacityFactor: [[0, 10], [0.9, 10], [1, 5]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\nconst f = evaluateTorqueConverter(tcMap, [100, 50, 0]);\nconst sum = f.flowTorques[0] + f.flowTorques[1] + f.flowTorques[2];\nassert.ok(Math.abs(sum) < 1e-12);\nassert.ok(f.powerLoss >= 0);\nconsole.log(Number(sum.toFixed(6)), f.powerLoss >= 0);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong speed vector length throws `TypeError`, and unknown map keys throw `TypeError`.",
+      "input": "const tcMap = {\n  capacityFactor: [[0, 10], [0.9, 10], [1, 5]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\nconst errs = [];\nfor (const fn of [\n  () => evaluateTorqueConverter(tcMap, [100, 0]),\n  () => evaluateTorqueConverter({ ...tcMap, extra: 1 }, [100, 0, 0])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`addTorqueConverter`](addTorqueConverter.md) and [`getTorqueConverterState`](getTorqueConverterState.md) to couple world shafts.",
+  "seeAlso": [
+    "addTorqueConverter",
+    "getTorqueConverterState",
+    "removeTorqueConverter"
+  ]
+}

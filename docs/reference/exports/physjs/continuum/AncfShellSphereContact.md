@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-contact.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-contact.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-contact.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-contact.ts#L62)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface AncfShellSphereContact
 import type { AncfShellSphereContact } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfShellSphereContact
@@ -38,14 +40,14 @@ interface AncfShellSphereContact
 - `readonly surfaceRadius?: number` — Swept radius about the chosen surface in metres. Defaults to half the thickness.
 <a id="member-zeta"></a>
 - `readonly zeta?: number` — Depth in the physical stack. Defaults to zero. Triangles use the four nodal positions.
-<a id="member-friction"></a>
-- `readonly friction?: number` — *Unverified: no doc comment*
 <a id="member-law"></a>
 - `readonly law?: "hertz" | "hooke"` — *Unverified: no doc comment*
 <a id="member-normalstiffness"></a>
 - `readonly normalStiffness: number` — *Unverified: no doc comment*
 <a id="member-normaldamping"></a>
 - `readonly normalDamping?: number` — *Unverified: no doc comment*
+<a id="member-friction"></a>
+- `readonly friction?: number` — *Unverified: no doc comment*
 <a id="member-sheardamping"></a>
 - `readonly shearDamping?: number` — *Unverified: no doc comment*
 <a id="member-shearstiffness"></a>
@@ -62,6 +64,6 @@ interface AncfShellSphereContact
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-contact.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-contact.ts#L62)
+- Source [`functions/src/continuum/ancf-shell-contact.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-contact.ts#L62)
 
 <!-- END GENERATED -->

@@ -1,0 +1,46 @@
+{
+  "usage": "getJoint(world, handle)",
+  "definition": "`getJoint(world, handle)` returns the stored `JointRecord` for a live `JointHandle` in `world`, or `undefined` if the handle is invalid or has been removed.",
+  "details": [
+    "Performs a direct `world.joints.byHandle.get(handle)` lookup without throwing on stale handles.",
+    "The returned record exposes `type`, `bodyA`, `bodyB`, local anchors/axes, `collideConnected`, `enabled` (present only when `false`), limits, motors/servos/springs, and last-step `reaction` when available."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, removeJoint, setJointLimits, setJointMotor } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a live joint record and confirm its `type` and body handles.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'prismatic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nconst rec = getJoint(world, j);\nassert.equal(rec.type, 'prismatic');\nassert.equal(rec.bodyA, a);\nassert.equal(rec.bodyB, b);\nconsole.log(rec.type, rec.bodyA === a, rec.bodyB === b);",
+      "executed": true,
+      "output": "prismatic true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `undefined` after `removeJoint` or for an unknown handle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0] });\nremoveJoint(world, j);\nassert.equal(getJoint(world, j), undefined);\nassert.equal(getJoint(world, 9999), undefined);\nconsole.log(getJoint(world, j), getJoint(world, 9999));",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A new `getJoint` call reflects later changes from setters such as `setJointMotor` and `setJointLimits`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 0, 1] });\nsetJointLimits(world, j, [-1, 1]);\nsetJointMotor(world, j, 2, 10);\nconst rec = getJoint(world, j);\nassert.deepEqual(rec.limits, [-1, 1]);\nassert.equal(rec.motor.speed, 2);\nconsole.log(JSON.stringify(rec.limits), rec.motor.speed);",
+      "executed": true,
+      "output": "[-1,1] 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unlike setter functions, `getJoint` never throws on a missing handle—check for `undefined` before accessing fields.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst missing = getJoint(world, 42);\nassert.equal(missing, undefined);\nconsole.log(missing === undefined);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`addJoint`](addJoint.md) to create joints and [`removeJoint`](removeJoint.md) to delete them.",
+  "seeAlso": [
+    "addJoint",
+    "removeJoint",
+    "getJointCoordinate",
+    "getJointReaction"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-brick.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-brick.ts#L29)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-brick.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-brick.ts#L29)
 
 **Usage**
 
@@ -22,7 +22,9 @@ type AncfBrickElement
 import type { AncfBrickElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type AncfBrickElement = {
@@ -37,7 +39,12 @@ type AncfBrickElement = {
   readonly formulation?: 'chrono-10' | 'section';
   /** Additional rotation of the material basis as a unit [w,x,y,z] quaternion. */
   readonly materialRotation?: readonly number[];
-  /** Either 4³...
+  /** Either 4³ (Chrono standard) or 7³ material stations. */
+  readonly integration?: 'standard' | 'full';
+} & (
+  | { readonly young: number; readonly poisson: number; readonly orthotropic?: never }
+  | { readonly orthotropic: AncfBeamOrthotropy; readonly young?: never; readonly poisson?: never }
+);
 ```
 
 ## See Also
@@ -49,6 +56,6 @@ type AncfBrickElement = {
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-brick.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-brick.ts#L29)
+- Source [`functions/src/continuum/ancf-brick.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-brick.ts#L29)
 
 <!-- END GENERATED -->

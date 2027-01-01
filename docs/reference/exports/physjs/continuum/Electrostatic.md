@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/electrostatic.ts#L74)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/electrostatic.ts#L74)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Constrained finite-element system. Only the source and drive arrays should be ed
 import type { Electrostatic } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Electrostatic
@@ -41,7 +43,7 @@ interface Electrostatic
 <a id="member-surfaces"></a>
 - `readonly surfaces: readonly { readonly nodes: readonly number[]; readonly area: number; }[]` — *Unverified: no doc comment*
 <a id="member-electrodes"></a>
-- `readonly electrodes: readonly { readonly nodes: readonly number[]; readonly mode: "driven" | "floating"; }[]` — *Unverified: no doc comment*
+- `readonly electrodes: readonly { readonly nodes: readonly number[]; readonly mode: 'driven' | 'floating'; }[]` — *Unverified: no doc comment*
 <a id="member-group"></a>
 - `readonly group: Int32Array<ArrayBufferLike>` — Group index per vertex. Electrode groups precede independent vertices.
 <a id="member-reference"></a>
@@ -76,6 +78,6 @@ interface Electrostatic
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/electrostatic.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/electrostatic.ts#L74)
+- Source [`functions/src/continuum/electrostatic.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/electrostatic.ts#L74)
 
 <!-- END GENERATED -->

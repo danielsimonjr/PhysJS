@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/frame.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/frame.ts#L306)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/frame.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/frame.ts#L306)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sample the interpolated displacement, rotation, strains and elastic section forc
 import { frameSection } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function frameSection(frame: Frame, element: number, t: number): BeamSectionResult
@@ -37,6 +39,6 @@ function frameSection(frame: Frame, element: number, t: number): BeamSectionResu
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/frame.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/frame.ts#L306)
+- Source [`functions/src/continuum/frame.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/frame.ts#L306)
 
 <!-- END GENERATED -->

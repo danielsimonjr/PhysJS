@@ -1,0 +1,45 @@
+{
+  "usage": "getJointReaction(world, handle, source?)",
+  "definition": "`getJointReaction(world, handle, source?)` returns the last step's mean constraint `{ force, torque }` acting on `bodyB` at its anchor in world coordinates (`N` and `N m`), either as the total reaction or filtered by a specific coupling `source`.",
+  "details": [
+    "Optional `source` may be `\"motor\"`, `\"spring\"`, `\"steering\"`, `\"mimic\"`, `\"planetary\"`, `\"clutch\"`, `\"torqueConverter\"`, `\"shaftEngine\"`, or `\"shaftGearbox\"`. Any other non-`undefined` string throws `RangeError(\"unknown joint reaction source\")`.",
+    "Returns `{ force: [fx, fy], torque: [tz] }` in 2-D and `{ force: [fx, fy, fz], torque: [tx, ty, tz] }` in 3-D, defaulting to zeros before the first step or when the requested source did not apply."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJointReaction, setJointMotor, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the upward gravity support reaction force of a 3-D fixed joint holding a `2 kg` mass.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst anchor = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'fixed', bodyA: anchor, bodyB: load, anchorA: [0, 0, 0] });\nstep(world, 0.05);\nconst r = getJointReaction(world, j);\nassert.ok(Math.abs(r.force[1] - 20) < 1e-6);\nassert.equal(r.torque.length, 3);\nconsole.log(Number(r.force[1].toFixed(2)), r.torque.length);",
+      "executed": true,
+      "output": "20 3"
+    },
+    {
+      "section": "Scope",
+      "description": "Query only the `\"motor\"` reaction contribution on a driven hinge joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 0, 1] });\nsetJointMotor(world, j, 2, 10);\nstep(world, 0.1);\nconst mr = getJointReaction(world, j, 'motor');\nassert.ok(Math.abs(mr.torque[2] - 10) < 1e-6);\nconsole.log(Number(mr.torque[2].toFixed(2)));",
+      "executed": true,
+      "output": "10"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In 2-D, `force` has 2 components (`[fx, fy]`) and `torque` has 1 component (`[tz]`).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 3, inertia: [1] });\nconst j = addJoint(world, { type: 'revolute', bodyA: a, bodyB: b, anchorA: [0, 0] });\nstep(world, 0.05);\nconst r = getJointReaction(world, j);\nassert.equal(r.force.length, 2);\nassert.equal(r.torque.length, 1);\nassert.ok(Math.abs(r.force[1] - 30) < 1e-6);\nconsole.log(r.force.length, r.torque.length, Number(r.force[1].toFixed(2)));",
+      "executed": true,
+      "output": "2 1 30"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown `source` string or stale joint handle throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => getJointReaction(world, j, 'unknown'),\n  () => getJointReaction(world, 9999)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getJointCoordinate`](getJointCoordinate.md) and [`getJoint`](getJoint.md) for joint inspection.",
+  "seeAlso": [
+    "getJointCoordinate",
+    "getJoint",
+    "setJointMotor"
+  ]
+}

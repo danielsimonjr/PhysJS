@@ -1,0 +1,47 @@
+{
+  "usage": "setVehicleEnabled(world, vehicle, enabled)",
+  "definition": "`setVehicleEnabled(world, vehicle, enabled)` pauses (`enabled = false`) or resumes (`enabled = true`) the vehicle chassis together with every physical suspension carrier, control arm, anti-roll crank, steering rack/column, Pitman arm, or rocker-bogie body attached to it.",
+  "details": [
+    "Validates intact suspension bodies via `checkStruts(world, vehicle)` first, then calls `setBodyEnabled(world, body, enabled)` on `vehicle.chassis`, all steering column/Pitman/rack bodies, every unique body in `vehicle.struts`, and any `vehicle.rockerBogie` bodies.",
+    "Works on both raycast-only vehicles (toggles only `chassis`) and physical-suspension vehicles (toggles the entire assembly together so disabled carriers cannot drift apart from the chassis).",
+    "Throws `RangeError` if any attached carrier body or joint has been detached, and `TypeError` if `enabled` is not a boolean."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createVehicle, createWorld, isBodyEnabled, setVehicleEnabled } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Disable and re-enable a physical-suspension vehicle and confirm the chassis and all four carriers toggle together.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, { ...baseVehicleOptions, wheelInertia: 1.2, tire: treadTire, suspension: suspOpts });\nsetVehicleEnabled(world, vehicle, false);\nconst offAll = !isBodyEnabled(world, chassis) && vehicle.struts.every((s) => !isBodyEnabled(world, s.body));\nsetVehicleEnabled(world, vehicle, true);\nconst onAll = isBodyEnabled(world, chassis) && vehicle.struts.every((s) => isBodyEnabled(world, s.body));\nassert.equal(offAll, true);\nassert.equal(onAll, true);\nconsole.log(offAll, onAll);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Also toggles physical steering rack bodies alongside the chassis and carriers.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst steerOpts = {\n  span: 0.8,\n  mount: [0.02, -0.12],\n  arm: [-0.08, 0.02, -0.14],\n  pinionRadius: 0.015,\n  mass: 4,\n  inertia: [0.05, 0.05, 0.05],\n  stiffness: 80000,\n  damping: 800,\n  maxForce: 15000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: treadTire,\n  suspension: { ...suspOpts, steering: steerOpts }\n});\nsetVehicleEnabled(world, vehicle, false);\nconst rackOff = !isBodyEnabled(world, vehicle.rack.body);\nsetVehicleEnabled(world, vehicle, true);\nconst rackOn = isBodyEnabled(world, vehicle.rack.body);\nassert.equal(rackOff, true);\nassert.equal(rackOn, true);\nconsole.log(rackOff, rackOn);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On a raycast-only vehicle without physical suspension, `setVehicleEnabled` toggles `vehicle.chassis`.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nsetVehicleEnabled(world, vehicle, false);\nassert.equal(isBodyEnabled(world, chassis), false);\nsetVehicleEnabled(world, vehicle, true);\nassert.equal(isBodyEnabled(world, chassis), true);\nconsole.log(isBodyEnabled(world, chassis));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `setVehicleEnabled` against the wrong world throws `RangeError`.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, { ...baseVehicleOptions, wheelInertia: 1.2, tire: treadTire, suspension: suspOpts });\nlet errName = '';\ntry {\n  const other = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\n  setVehicleEnabled(other, vehicle, false);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`detachVehicleSuspension`](detachVehicleSuspension.md) to permanently remove suspension bodies and [`setBodyEnabled`](setBodyEnabled.md) for single bodies.",
+  "seeAlso": [
+    "detachVehicleSuspension",
+    "setBodyEnabled",
+    "isBodyEnabled",
+    "applyVehicle"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sliding.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-sliding.ts#L22)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sliding.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sliding.ts#L22)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Projection and dry friction at a released upper material point.
 import type { ShellSlidingPoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShellSlidingPoint
@@ -31,11 +33,11 @@ interface ShellSlidingPoint
 ## Public Members
 
 <a id="member-panel"></a>
-- `readonly panel: number` — Current lower panel and its natural coordinates. No panel outside the selected faces.
+- `readonly panel: number | null` — Current lower panel and its natural coordinates. No panel outside the selected faces.
 <a id="member-coordinates"></a>
 - `readonly coordinates?: number[]` — *Unverified: no doc comment*
 <a id="member-state"></a>
-- `readonly state: "stick" | "slip" | "outside" | "open" | "smooth"` — *Unverified: no doc comment*
+- `readonly state: "open" | "outside" | "slip" | "smooth" | "stick"` — *Unverified: no doc comment*
 <a id="member-frictiondissipation"></a>
 - `readonly frictionDissipation: number` — Cumulative friction loss per reference area in J/m², including the trial.
 
@@ -48,6 +50,6 @@ interface ShellSlidingPoint
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-sliding.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-sliding.ts#L22)
+- Source [`functions/src/continuum/shell-sliding.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sliding.ts#L22)
 
 <!-- END GENERATED -->

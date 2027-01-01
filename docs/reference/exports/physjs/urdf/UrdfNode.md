@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L44)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/urdf.ts#L45)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Node in the parsed robot description.
 import type { UrdfNode } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface UrdfNode
@@ -35,11 +37,11 @@ interface UrdfNode
 <a id="member-nodetype"></a>
 - `readonly nodeType: number` — *Unverified: no doc comment*
 <a id="member-textcontent"></a>
-- `readonly textContent?: string` — Required on leaf elements carrying transmission text.
+- `readonly textContent?: string | null` — Required on leaf elements carrying transmission text.
 <a id="member-childnodes"></a>
 - `readonly childNodes: ArrayLike<UrdfNode>` — *Unverified: no doc comment*
 <a id="member-getattribute"></a>
-- `getAttribute(name: string): string | null` — *Unverified: no doc comment*
+- `getAttribute?(name: string): string | null` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -50,6 +52,6 @@ interface UrdfNode
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L44)
+- Source [`functions/src/urdf.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/urdf.ts#L45)
 
 <!-- END GENERATED -->

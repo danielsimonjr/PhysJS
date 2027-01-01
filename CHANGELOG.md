@@ -5,11 +5,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The API reference covers 3-D segment shapes, polyline construction, and raw inertia readback for infinite moments and Box replay. It has new verified examples for body user data, soft clusters, ANCF beams, bricks and cables.
+- `repo-tools api` builds the API reference, in the style of the MathTS reference. `bun run docs:api` writes the Markdown pages and the website. The settings and the categories are in `repo-tools.config.json`. The renderer in `tools/api-docs` is removed, and the link and signature check stays. The command needs TypeScript 7.1, and the bundler needs 7.0, so the new development dependency `typescript-api` holds 7.1.2.
+
 ### Fixed
 
+- Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
 - `readGnssSignal` evaluates each satellite at the time it sent the signal, not at the reception time. The ranges change by tens of metres.
 - `readGnssSignal` returns an invalid fix for singular or ill-conditioned satellite geometry. It returned `fixValid: true` with `gdop` 0. A GDOP above 1e5 is also an invalid fix. `INSTRUMENTS.md` states the rule, and the tests pin both sides of the limit.
-
+- The multibody contact solver throws a `RangeError` when a bounded impulse search fails to converge.
+- The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.
+- Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.
+- `moveCharacter` applies `maxSlope` and `minSlideSlope` to motion along several touching planes. A character that is pushed into a steep face beside a wall still slides down, and a corner that turns the slide against the input no longer stops it. A wall that turns an uphill push no longer starts a downhill step. A character that `minSlideSlope` holds on a slope does not rise beside a wall.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 - The `ci-gate` status ignores GitHub dynamic agent runs, such as Copilot code review.
@@ -20,15 +29,28 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Live sensor overlaps and swept sensor crossings detect both sides of one-sided 2D chains and heightfields.
+- The documentation CI check detects broken API reference links and truncated type signatures.
+- URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
+- The multibody scene steppers solve fixed, hinge, spherical, distance and rope joints attached to mapped links. These joints report reactions and support break limits.
+- Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity. Checkpoints saved before this change still load, with zero angular loop reactions.
+- Tests cover `splitResponse: 'cluster'` and `'material'` with `substeps` above 1 in `box3DContactHooks`.
+- The decomposition guide states that V-HACD hulls can overlap and that a compound counts such an overlap more than once.
+- V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
+- `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The GNSS and magnetic interference sources and tests pass `bun run typecheck`. `compensateMagnetometer` accepts a complete `MagneticInterference` object by type, as it does at run time.
 - The guides now explain motion queries, sensor readings and rigid step reports.
+- Ray queries use the 3D segment kernel's scaled hit tolerance in live scenes and snapshots.
+- The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.
+- The V-trough patch test compares the split velocities with their closed-form values, and a new test compares TypeScript and WASM checksums for `splitResponse: material`. It passes `bun run typecheck`.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 - The live material mix options and their tests pass `bun run typecheck` and Prettier with the declared types.
 - The 2D chain `tangentSpeeds` drive test uses the ball setup of the upstream Box2D `TangentSpeed` sample (`rollingResistance` 0.3) and checks rolling without slip.
 
 - 0.1 milestone, bodies and integration. `@danielsimonjr/physjs-core` has the data tables the engine runs on: `BODY_TYPES` (fourJS's `static`, `dynamic`, `kinematic-position`, `kinematic-velocity`), `BODY_FIELDS` (one struct-of-arrays column per body field, with its default, value rule and role), `INTEGRATOR_CATALOG`, `SHAPES` (`sphere`, `box`, `capsule` with fourJS parameter names), `VALUE_RULES` and `WORLD_DEFAULTS`, plus the `BodyDescriptor`, `World`, `WorldOptions` and shape types. `@danielsimonjr/physjs` has `createWorld` (3D; default gravity is MathTS standard gravity along -Y), `addBody`, `removeBody`, `hasBody`, `bodyCount`, generation-tagged handles (at most `MAX_BODIES` per world), `getPosition`/`getRotation`/`getLinearVelocity`/`getAngularVelocity` with an optional `out`, the matching setters, `getBodyType`, `getMass`, `applyForce`, `applyTorque`, `validateShape` and `step` with semi-implicit Euler (implicit damping, exponential-map orientation update through MathTS quaternions). A dynamic body takes an explicit `mass` and principal `inertia`: mass from shape and density waits on MathTS #378, a full inertia tensor on MathTS #377, and allocation-free stepping on MathTS #375.
+- The URDF transmission network test imports the robot with `importUrdf`.
 - 0.0.0 skeleton of the physics engine: `@danielsimonjr/physjs-core` (`core/`) and `@danielsimonjr/physjs` (`functions/`), Bun + turbo, changesets, CI, oxlint, prettier, `bun test` plus vitest. See `docs/design/PHYSICS_ENGINE_PLAN.md`.
 
 ### Changed

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:171`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L171)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:171`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L171)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Local response at the parametric center of one solid element.
 import type { SolidElementResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SolidElementResponse =
@@ -36,7 +38,11 @@ type SolidElementResponse =
       piola: number[][];
       /** Cauchy stress in Pa. The Chrono 10 nominal stress push-forward can be nonsymmetric. */
       stress: number[][];
-      /** Local frame and stress for the ...
+      /** Local frame and stress for the corotational material. */
+      corotational?: CorotationalStress;
+      enhancement?: HexaStrainResult;
+      mooneyRivlin?: MooneyRivlinResponse;
+    });
 ```
 
 ## See Also
@@ -48,6 +54,6 @@ type SolidElementResponse =
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L171`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L171)
+- Source [`functions/src/continuum/solid.ts#L171`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L171)
 
 <!-- END GENERATED -->

@@ -1,0 +1,45 @@
+{
+  "usage": "setJointCollideConnected(world, handle, collideConnected)",
+  "definition": "`setJointCollideConnected(world, handle, collideConnected)` updates whether `bodyA` and `bodyB` may collide with each other across `handle`, waking both bodies whenever the flag changes.",
+  "details": [
+    "Requires a live joint handle (`RangeError` otherwise) and a boolean `collideConnected` (`TypeError(\"collideConnected must be a boolean\")` otherwise).",
+    "If another enabled joint between the same pair has `collideConnected: false`, that other joint still suppresses pair contacts. No-op if the flag already matches."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setJointCollideConnected } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Enable collisions between two hinge-connected bodies.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nassert.equal(getJoint(world, j).collideConnected, false);\nsetJointCollideConnected(world, j, true);\nassert.equal(getJoint(world, j).collideConnected, true);\nconsole.log(getJoint(world, j).collideConnected);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Can be toggled back to `false` to re-suppress contacts.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0], collideConnected: true });\nsetJointCollideConnected(world, j, false);\nassert.equal(getJoint(world, j).collideConnected, false);\nconsole.log(getJoint(world, j).collideConnected);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Calling with the existing boolean value leaves the joint record unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst before = getJoint(world, j);\nsetJointCollideConnected(world, j, false);\nassert.equal(getJoint(world, j), before);\nconsole.log(getJoint(world, j) === before);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-boolean `collideConnected` throws `TypeError`, and an invalid joint handle throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setJointCollideConnected(world, j, 1),\n  () => setJointCollideConnected(world, 999, true)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`addJoint`](addJoint.md) and [`getJoint`](getJoint.md) for joint setup and inspection.",
+  "seeAlso": [
+    "addJoint",
+    "getJoint",
+    "removeJoint"
+  ]
+}

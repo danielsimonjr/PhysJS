@@ -1,0 +1,66 @@
+{
+  "usage": "setColliderEventThresholds(world, handle, settings)",
+  "definition": "`setColliderEventThresholds(world, handle, settings)` replaces the `hitSpeedThreshold` (m/s) and the `contactForceThreshold` (N) of a collider. A contact above a threshold queues a `hit` or a `contactForce` event.",
+  "details": [
+    "The call replaces both values. A field that you omit is removed.",
+    "A `hit` event needs an approach speed greater than the lower threshold of the two colliders. A collider without its own `hitSpeedThreshold` uses the `solver.hitSpeedThreshold` option of the world, when it is set. The speed is measured before the velocity solve.",
+    "A `contactForce` event needs a total normal force greater than the lower threshold of the two colliders. The force is the total normal impulse divided by `dt`.",
+    "When a collider has no threshold and the world has no default for it, the collider requests no event. When this is true for both colliders, there is no event of that kind. The world has a default only for hits. The `CONTACT_FORCE_EVENTS` flag is the exception, as follows.",
+    "When `activeEvents` is set on the collider, the force threshold counts only with the `CONTACT_FORCE_EVENTS` flag. With the flag and without a threshold, the threshold is 0 N. The hit threshold does not depend on the flags.",
+    "The function does not wake a body and does not change the flags.",
+    "A threshold must be finite and not negative, or the call throws a `RangeError`. An unknown field throws a `TypeError`.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, drainEvents, getCollider, setColliderEventThresholds, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A ball hits a wall at 5 m/s. With a threshold of 1 m/s there is 1 `hit` event.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEventThresholds(world, ballShape, { hitSpeedThreshold: 1 });\nfor (let i = 0; i < 5; i++) step(world, 1 / 60);\nconst hits = drainEvents(world).filter((e) => e.type === 'hit');\nassert.equal(hits.length, 1);\nassert.ok(Math.abs(hits[0].approachSpeed - 5) < 1e-9);\nconsole.log(hits.length, hits[0].approachSpeed.toFixed(6));",
+      "executed": true,
+      "output": "1 5.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "With a threshold of 10 m/s the same impact gives 0 events.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEventThresholds(world, ballShape, { hitSpeedThreshold: 10 });\nfor (let i = 0; i < 5; i++) step(world, 1 / 60);\nconst count = drainEvents(world).filter((e) => e.type === 'hit').length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The force is the normal impulse divided by the time step. The sum of force times `dt` is the lost momentum of the ball: (pi / 4) * 5 = 3.926991 N s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEventThresholds(world, ballShape, { contactForceThreshold: 0 });\nconst dt = 1 / 60;\nlet impulse = 0;\nfor (let i = 0; i < 10; i++) {\n  step(world, dt);\n  for (const e of drainEvents(world)) if (e.type === 'contactForce') impulse += e.totalForceMagnitude * dt;\n}\nassert.ok(Math.abs(impulse - (Math.PI / 4) * 5) < 1e-6);\nconsole.log(impulse.toFixed(6));",
+      "executed": true,
+      "output": "3.926991"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The call replaces both values. The second call removes the hit threshold of 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEventThresholds(world, ballShape, { hitSpeedThreshold: 1 });\nsetColliderEventThresholds(world, ballShape, { contactForceThreshold: 2 });\nconst { hitSpeedThreshold, contactForceThreshold } = getCollider(world, ballShape);\nassert.equal(hitSpeedThreshold, undefined);\nassert.equal(contactForceThreshold, 2);\nconsole.log(hitSpeedThreshold === undefined, contactForceThreshold);",
+      "executed": true,
+      "output": "true 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A high threshold on one collider does not stop the event when the world has a default. The ball has a threshold of 10 m/s, but the wall uses the default of 1 m/s, so the impact at 5 m/s gives 1 `hit` event.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0], solver: { hitSpeedThreshold: 1 } });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEventThresholds(world, ballShape, { hitSpeedThreshold: 10 });\nfor (let i = 0; i < 5; i++) step(world, 1 / 60);\nconst hits = drainEvents(world).filter((e) => e.type === 'hit');\nassert.equal(getCollider(world, wallShape).hitSpeedThreshold, undefined);\nassert.equal(hits.length, 1);\nassert.ok(Math.abs(hits[0].approachSpeed - 5) < 1e-9);\nconsole.log(hits.length);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` sets the threshold of 3 m/s on the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderEventThresholds(b, ca, { hitSpeedThreshold: 3 });\nconst threshold = getCollider(b, cb).hitSpeedThreshold;\nassert.equal(threshold, 3);\nassert.equal(getCollider(a, ca).hitSpeedThreshold, undefined);\nconsole.log(threshold);",
+      "executed": true,
+      "output": "3"
+    }
+  ],
+  "seeAlsoText": "See [`drainEvents`](drainEvents.md) to read the events, [`setActiveEvents`](setActiveEvents.md) for the event flags, and [`addCollider`](addCollider.md) to set the thresholds at creation.",
+  "seeAlso": [
+    "drainEvents",
+    "setActiveEvents",
+    "addCollider"
+  ]
+}

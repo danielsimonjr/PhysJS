@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:210`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L210)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:467`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L467)
 
 **Usage**
 
 ```ts
-wagnerFrameResponse(s, u)
+wagnerFrameResponse(s, u?)
 ```
 
 Internal resultants, strain energy and full tangent in world coordinates.
@@ -22,10 +22,12 @@ Internal resultants, strain energy and full tangent in world coordinates.
 import { wagnerFrameResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function wagnerFrameResponse(s: WagnerFrame, u?: Float64Array<ArrayBufferLike>): { tangent: number[][]; internal: Float64Array<ArrayBufferLike>; elastic: number; }
+function wagnerFrameResponse(s: WagnerFrame, u?: Float64Array<ArrayBufferLike>): { internal: Float64Array<ArrayBufferLike>; elastic: number; tangent: number[][]; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function wagnerFrameResponse(s: WagnerFrame, u?: Float64Array<ArrayBufferLike>):
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L210`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L210)
+- Source [`functions/src/continuum/wagner-frame.ts#L467`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L467)
 
 <!-- END GENERATED -->

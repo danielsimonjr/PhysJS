@@ -135,7 +135,7 @@ export function solveHose(
     return y;
   }
 
-  let guess = Float64Array.from([...p, railPressure]);
+  let guess: Float64Array = Float64Array.from([...p, railPressure]);
   function relax(inlet: number, outlet: number) {
     const start = guess.slice();
     start[0] = inlet;

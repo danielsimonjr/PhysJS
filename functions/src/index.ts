@@ -136,12 +136,21 @@ export {
   type PlaneSolverResult,
 } from './collision/planes';
 export {
+  convexPolygon,
+  convexHull,
   roundedPolygon,
   roundedTriangle,
   roundedConvexHull,
   validateShape,
 } from './collision/shapes';
-export { applyForce, applyTorque } from './dynamics/loads';
+export {
+  applyForce,
+  applyTorque,
+  getForce,
+  getTorque,
+  resetForces,
+  resetTorques,
+} from './dynamics/loads';
 export {
   setPersistentLoad,
   addPersistentLoad,
@@ -157,6 +166,7 @@ export {
   bodyCount,
   getAngularVelocity,
   getBodyType,
+  getBodyUserData,
   getLinearVelocity,
   getMass,
   getPosition,
@@ -164,6 +174,7 @@ export {
   hasBody,
   isBodyEnabled,
   setBodyEnabled,
+  setBodyUserData,
   removeBody,
   setAngularVelocity,
   setLinearVelocity,
@@ -182,8 +193,12 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  colliderHandles,
+  getBodyColliders,
   applyMassFromShapes,
   getCollider,
+  getColliderUserData,
+  setColliderUserData,
   removeCollider,
   type MassUpdateOptions,
 } from './world/colliders';
@@ -221,7 +236,11 @@ export {
   getJointReaction,
   getTransmissionState,
   addJoint,
+  getBodyJoints,
   getJoint,
+  getJointUserData,
+  jointHandles,
+  setJointUserData,
   removeJoint,
   type JointFrameEdit,
   type JointSeparation,
@@ -287,6 +306,7 @@ export * from './tensor';
 export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
+export { applyExplosion, type ExplosionOptions, type ExplosionHit } from './dynamics/explosion';
 export * from './dynamics/mass-properties';
 export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export {
@@ -324,8 +344,11 @@ export {
   setBodyType,
   type SetBodyTypeOptions,
   sleepBody,
+  getGravity,
   setGravity,
+  getDamping,
   setDamping,
+  getGravityScale,
   setGravityScale,
   getWorldSolverOptions,
   setWorldSolverOptions,
@@ -443,7 +466,15 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export type { BoxGeometryEdit } from './box-geometry';
-export type { BoxSurface, BoxMixCallback, BoxMaterialEdit } from './box-material';
+export {
+  materialMixHooks,
+  withMaterialMix,
+  type BoxSurface,
+  type BoxMixCallback,
+  type BoxMaterialEdit,
+  type MaterialMixCallback,
+  type MaterialMixOptions,
+} from './box-material';
 export {
   inspectBoxRecording,
   replayBoxCommands,

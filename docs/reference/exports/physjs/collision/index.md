@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-141 public exports in category **Collision**.
+142 public exports in category **Collision**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -86,6 +86,7 @@
 | [`PointProjection`](PointProjection.md) | interface | Closest point returned by a projection. |
 | [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascend |
 | [`PolygonDecompositionOptions`](PolygonDecompositionOptions.md) | interface | Controls for splitting a polygon into convex pieces. |
+| [`polyline3d`](polyline3d.md) | function | Build zero-thickness 3-D segment collider descriptors from points in body coordinates. |
 | [`ProjectionOptions`](ProjectionOptions.md) | interface | Point projection filter and treatment of interior points. |
 | [`projectPoint`](projectPoint.md) | function | `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with |
 | [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point  |

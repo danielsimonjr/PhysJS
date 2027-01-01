@@ -1,9 +1,9 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: 72095b66a3dab1e6a152000e201644c4bb0faec0 -->
+<!-- source-ref: 1f192722cc935fb4669351a697abcc017e898335 -->
 
-Public API reference for **@danielsimonjr/physjs** (2118 exports across 32 categories; 1794 documented, 324 unverified).
+Public API reference for **@danielsimonjr/physjs** (2122 exports across 32 categories; 1814 documented, 308 unverified).
 
 ## Install
 
@@ -21,12 +21,12 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Acquisition](physjs/acquisition/index.md) | 9 |
 | [Box2D Compatibility](physjs/box2d-compatibility/index.md) | 69 |
 | [chrono](physjs/chrono/index.md) | 7 |
-| [Collision](physjs/collision/index.md) | 141 |
+| [Collision](physjs/collision/index.md) | 142 |
 | [Continuum](physjs/continuum/index.md) | 782 |
 | [Core](physjs/core/index.md) | 2 |
 | [Core Catalog](physjs/core-catalog/index.md) | 24 |
 | [Core Configuration](physjs/core-configuration/index.md) | 6 |
-| [Core Types](physjs/core-types/index.md) | 62 |
+| [Core Types](physjs/core-types/index.md) | 65 |
 | [Debug Rendering](physjs/debug-rendering/index.md) | 3 |
 | [Diagnostics](physjs/diagnostics/index.md) | 14 |
 | [Dynamics](physjs/dynamics/index.md) | 78 |

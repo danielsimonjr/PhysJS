@@ -111,27 +111,33 @@ function slideOnPlanes(
   planes: readonly SlidePlane[],
   up: readonly number[],
   dims: number
-): { motion: number[]; ruled: boolean } {
+): number[] {
+  const walls = planes.flatMap((pl) => (pl.wall ? [{ ...pl, normal: pl.wall }] : []));
+  let push = rest;
   let active = planes;
-  let motion = projectOntoPlanes(rest, active, dims);
+  let motion = projectOntoPlanes(push, active, dims);
+  const climbs = () => dot(motion, up) > COLLISION_DEFAULTS.tolerance;
   let blocked = false,
     held = false;
   // Each rule only adds constraints, so each needs to start at most once.
   for (let pass = 0; pass < 2; pass++) {
-    const rise = dot(motion, up);
-    if (!blocked && rise > COLLISION_DEFAULTS.tolerance && planes.some((pl) => pl.wall)) {
+    if (!blocked && walls.length && climbs()) {
       blocked = true;
-      active = active.map((pl) => (pl.wall ? { ...pl, normal: pl.wall } : pl));
-    } else if (!held && rise < -1e-7 && planes.some((pl) => pl.uphill)) {
+      // Remove the push into the steep faces first, so that a downward part still slides.
+      push = projectOntoPlanes(push, walls, dims);
+      motion = projectOntoPlanes(push, active, dims);
+      if (!climbs()) continue;
+      active = [...active, ...walls];
+    } else if (!held && dot(motion, up) < -1e-7 && planes.some((pl) => pl.uphill)) {
       held = true;
       active = [
         ...active,
         ...planes.flatMap((pl) => (pl.uphill ? [{ ...pl, normal: pl.uphill }] : [])),
       ];
     } else break;
-    motion = projectOntoPlanes(rest, active, dims);
+    motion = projectOntoPlanes(push, active, dims);
   }
-  return { motion, ruled: blocked || held };
+  return motion;
 }
 
 /** Exact Euclidean projection of `rest` onto the convex cone { v : v . n_k >= 0 }. */
@@ -509,18 +515,10 @@ function proposeCharacter(
         ? sub(rest, scale(steepHorizontal, Math.min(0, dot(rest, steepHorizontal))))
         : single;
       if (uphill && dot(delta, up) < -1e-7) delta = sub(delta, scale(uphill, dot(delta, uphill)));
-      // A slope rule can remove more than the plane does. Keep that removal.
-      if (delta !== single) intent = delta;
     } else {
-      // Project the motion before the earlier planes cut it. The result then does not
+      // Project the motion before the earlier planes cut it. The projection then does not
       // depend on which of two simultaneous planes the sweep reports first.
-      const { motion, ruled } = slideOnPlanes(intent, activePlanes, up, world.dims);
-      delta = motion;
-      if (ruled) intent = delta;
-      if (!platformDt && dot(delta, initialDelta) < -1e-9 * Math.max(1, length(initialDelta))) {
-        delta = [0, 0, 0];
-        intent = delta;
-      }
+      delta = slideOnPlanes(intent, activePlanes, up, world.dims);
     }
     if (!jumping && alignment > COLLISION_DEFAULTS.tolerance && !steepHorizontal) {
       const restLen = length(rest);

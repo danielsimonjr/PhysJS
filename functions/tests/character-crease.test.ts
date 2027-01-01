@@ -346,6 +346,87 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     }
   });
 
+  it('gives the same motion on a steep face and an overhang in either order', () => {
+    const face = [-Math.sqrt(0.99), 0.1, 0],
+      overhang = [0, -Math.SQRT1_2, -Math.SQRT1_2];
+    const planes = [face, overhang].map((normal) => ({
+      normal,
+      position: normal.map((x) => -0.51 * x),
+    }));
+    // The crease direction is [-a, -1, 1] with a = 0.1 / sqrt(0.99).
+    const a = 0.1 / Math.sqrt(0.99);
+    const along = (1 - a) / (2 + a * a);
+    for (const order of [planes, planes.slice().reverse()]) {
+      const move = moveCharacter(halfSpaces(3, ...order), ball, [0, 0, 0], [1, 0, 1], {
+        skin: 0.01,
+      });
+      expect(move.translation[0]).toBeCloseTo(-a * along, 6);
+      expect(move.translation[1]).toBeCloseTo(-along, 6);
+      expect(move.translation[2]).toBeCloseTo(along, 6);
+      expect(move.hits).toHaveLength(2);
+    }
+  });
+
+  it('keeps a steep face as an obstacle while its slope rule applies', () => {
+    const normals = [unitVec([0.7103, -0.1552, -0.6866]), unitVec([0.2153, 0.4594, -0.8617])];
+    const planes = normals.map((normal) => ({ normal, position: normal.map((x) => -0.51 * x) }));
+    for (const order of [planes, planes.slice().reverse()]) {
+      const move = moveCharacter(
+        halfSpaces(3, ...order),
+        ball,
+        [0, 0, 0],
+        [0.0281, -0.1203, 0.624],
+        { skin: 0.01 }
+      );
+      for (const n of normals)
+        expect(n.reduce((sum, x, k) => sum + x * move.translation[k]!, 0)).toBeGreaterThan(-1e-7);
+      // A motion into the face would need another sweep.
+      expect(move.hits).toHaveLength(2);
+    }
+  });
+
+  it('slides down a steep face under a push into it, alone and beside a wall', () => {
+    const face = [-Math.sqrt(0.75), 0.5, 0],
+      wall = [0, 0, 1];
+    const at = (normal: number[]) => ({ normal, position: normal.map((x) => -0.51 * x) });
+    // The push along X stops. The downward part 0.3 slides along the 60 degree face.
+    const down = [-0.15 * Math.sqrt(0.75), -0.225];
+    for (const normals of [[face], [face, wall], [wall, face]]) {
+      const world = halfSpaces(3, ...normals.map(at));
+      const input = [1, -0.3, normals.length > 1 ? -0.1 : 0];
+      const move = moveCharacter(world, ball, [0, 0, 0], input, { skin: 0.01 });
+      expect(move.translation[0]).toBeCloseTo(down[0]!, 6);
+      expect(move.translation[1]).toBeCloseTo(down[1]!, 6);
+      expect(move.translation[2]).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('continues a slide at a corner that turns it against the input, in either order', () => {
+    const at = (normal: number[], [x, y]: number[]) => ({
+      normal,
+      position: [x! - 0.51 * normal[0]!, y! - 0.51 * normal[1]!],
+    });
+    const ramp = [-Math.sqrt(0.75), 0.5];
+    // The ramp turns the input [2, 0] into [0.5, sqrt(0.75)]. The corner is halfway along it.
+    const corner = [0.25, Math.sqrt(0.75) / 2];
+    const first = [-Math.sqrt(0.75), -0.5],
+      last = [-Math.cos((40 * Math.PI) / 180), -Math.sin((40 * Math.PI) / 180)];
+    const inward = corner[0]! * last[0]! + corner[1]! * last[1]!;
+    const expected = corner.map((x, k) => 2 * x - inward * last[k]!);
+    for (const order of [
+      [first, last],
+      [last, first],
+    ]) {
+      const world = halfSpaces(2, at(ramp, [0, 0]), ...order.map((n) => at(n, corner)));
+      const move = moveCharacter(world, disc, [0, 0], [2, 0], {
+        skin: 0.01,
+        maxSlope: Math.PI / 2,
+      });
+      expect(move.translation[0]).toBeCloseTo(expected[0]!, 5);
+      expect(move.translation[1]).toBeCloseTo(expected[1]!, 5);
+    }
+  });
+
   it('projects on two simultaneous planes in either order', () => {
     const planes = [
       [1, 0],

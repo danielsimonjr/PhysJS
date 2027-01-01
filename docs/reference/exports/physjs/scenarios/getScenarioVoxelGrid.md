@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:432`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L432)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:437`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L437)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Resolve a named grid after cell, neighbor or material edits.
 import { getScenarioVoxelGrid } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getScenarioVoxelGrid(scene: LoadedScenario, instance: string, id: string): VoxelGridHandle
@@ -37,6 +39,6 @@ function getScenarioVoxelGrid(scene: LoadedScenario, instance: string, id: strin
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L432`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L432)
+- Source [`functions/src/scenario.ts#L437`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L437)
 
 <!-- END GENERATED -->

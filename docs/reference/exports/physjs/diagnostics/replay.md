@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L121)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L121)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Visit restored states in either direction, inclusive. Leaves world at the last v
 import { replay } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function replay(world: World, recording: WorldRecording, visit: (world: World, frame: RecordedFrame) => void, from?: number, to?: number): void
@@ -37,6 +39,6 @@ function replay(world: World, recording: WorldRecording, visit: (world: World, f
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L121)
+- Source [`functions/src/diagnostics.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L121)
 
 <!-- END GENERATED -->

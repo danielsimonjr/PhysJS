@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/interaction.ts#L6)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/interaction.ts#L6)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Rapier-compatible body-type pairs. Combine values with bitwise OR. In Rapier 0.2
 import { ActiveCollisionTypes } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const ActiveCollisionTypes: { readonly NONE: 0; readonly DYNAMIC_DYNAMIC: 1; readonly DYNAMIC_FIXED: 2; readonly DYNAMIC_KINEMATIC: 12; readonly FIXED_FIXED: 32; readonly KINEMATIC_FIXED: 8704; readonly KINEMATIC_KINEMATIC: 52224; readonly DEFAULT: 15; readonly ALL: 60943; readonly EVERY_PAIR: 60975; }
@@ -37,6 +39,6 @@ const ActiveCollisionTypes: { readonly NONE: 0; readonly DYNAMIC_DYNAMIC: 1; rea
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/interaction.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/interaction.ts#L6)
+- Source [`core/src/catalog/interaction.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/interaction.ts#L6)
 
 <!-- END GENERATED -->

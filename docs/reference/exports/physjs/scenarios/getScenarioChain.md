@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:422`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L422)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:427`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L427)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Resolve an instance-local chain ID, rejecting unknown or removed bindings.
 import { getScenarioChain } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getScenarioChain(scene: LoadedScenario, instance: string, id: string): ChainHandle
@@ -37,6 +39,6 @@ function getScenarioChain(scene: LoadedScenario, instance: string, id: string): 
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L422`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L422)
+- Source [`functions/src/scenario.ts#L427`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L427)
 
 <!-- END GENERATED -->

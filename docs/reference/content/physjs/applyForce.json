@@ -1,31 +1,82 @@
 {
-  "definition": "Accumulates a world-frame force in newtons ([fx, fy] in 2-D or [fx, fy, fz] in 3-D) through a body's centre of mass for the next simulation step.",
+  "usage": "applyForce(world, body, force)",
+  "definition": "`applyForce(world, body, force)` adds the world-frame force `force`, in newtons, to the force accumulator of `body`. The next `step` of an enabled body applies the sum at the centre of mass and then resets it to zero.",
   "details": [
-    "Only dynamic bodies accelerate under applied forces; static and kinematic bodies have infinite mass properties.",
-    "Accumulated forces are cleared to zero after the next integration step.",
-    "Calling applyForce automatically wakes a sleeping body."
+    "`force` is `[fx, fy, fz]` in a 3-D world and `[fx, fy]` in a 2-D world. An array or a numeric typed array is accepted.",
+    "The step adds `force / mass` to the linear acceleration together with gravity. With the default integrator, the force adds `(force / mass) dt` to the velocity in one step of `dt`, before damping, axis locks, joints and contacts.",
+    "Repeated calls before one step add up. The force acts for one step only. Call the function again for each step, or use `setPersistentLoad` for a force that stays.",
+    "The force acts through the centre of mass, so it gives no torque. There is one exception: a collider or additional-mass edit before the step can move the centre of a body with `massFrame: \"automatic\"`. The engine then adds the moment of the stored force about the new centre. Use `applyForceAtPoint` for a force with a moment arm.",
+    "Only a dynamic body responds. The call is accepted for a static or kinematic body, and the step ignores the value and clears it.",
+    "A sleeping body wakes, and a `wake` event is queued.",
+    "A disabled body keeps its accumulated force until it is enabled again and a step uses it.",
+    "A value of the wrong length or type throws a `TypeError`. A component that is not finite throws a `RangeError`. The accumulator does not change in these cases. The function does not check the sum of finite forces, which can overflow to `Infinity`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyForce, createWorld, getAngularVelocity, getLinearVelocity, getPosition, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
-      "title": "Apply a Horizontal Force",
-      "description": "Add a 10 N force along +x to a dynamic 2-D body and inspect the force accumulator.",
-      "input": "import { addBody, applyForce, createWorld } from '@danielsimonjr/physjs';\n\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, position: [0, 0] });\napplyForce(world, body, [10, 0]);\nArray.from(world.bodies.fields.force.slice(0, 2));",
-      "output": "[10, 0]",
-      "executed": true
+      "section": "Basic Examples",
+      "description": "A force of 6 N on a mass of 2 kg for 0.5 s gives 1.5 m/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\napplyForce(world, body, [6, 0, 0]);\nstep(world, 0.5);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [1.5, 0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1.5,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "In a 2-D world the force has 2 components. Two calls before the step add up to `[4, 2]` N.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\napplyForce(world, body, [3, 0]);\napplyForce(world, body, new Float64Array([1, 2]));\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [4, 2]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[4,2]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The force lasts for one step. A second step without a call keeps the velocity at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\napplyForce(world, body, [1, 0]);\nstep(world, 1);\nconst first = getLinearVelocity(world, body);\nstep(world, 1);\nconst second = getLinearVelocity(world, body);\nassert.deepEqual([first, second], [[1, 0], [1, 0]]);\nconsole.log({ first, second });",
+      "executed": true,
+      "output": "{\"first\":[1,0],\"second\":[1,0]}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A force of `mass * 10` upward balances a gravity of 10 m/s^2, so the body stays at rest.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 3 });\napplyForce(world, body, [0, 30]);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, body);\nassert.ok(v.every((x) => Math.abs(x) < 1e-12));\nconsole.log(v.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.000000\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A static body accepts the call without an error and does not move.",
+      "input": "const world = createWorld({ dims: 2 });\nconst wall = addBody(world, { type: 'static' });\napplyForce(world, wall, [1000, 0]);\nstep(world, 0.1);\nconst p = getPosition(world, wall);\nassert.deepEqual(p, [0, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` pushes the unrelated first body of world `b` to 5 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\napplyForce(b, fromA, [5, 0]);\nstep(b, 1);\nconst v = getLinearVelocity(b, other);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Two forces of 1e308 N are each finite, but their sum is not. The calls do not throw, and the step gives an infinite velocity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\napplyForce(world, body, [1e308, 0]);\napplyForce(world, body, [1e308, 0]);\nstep(world, 1);\nconst vx = getLinearVelocity(world, body)[0];\nassert.equal(vx, Infinity);\nconsole.log(String(vx));",
+      "executed": true,
+      "output": "Infinity"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A second collider moves the centre of this automatic body from `[0, 0]` to `[2, 0]` before the step. The stored force then has an arm, and the body gets a spin of -0.707355 rad/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\napplyForce(world, body, [0, 10]);\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, offset: [4, 0], density: 1 });\nconst centre = getPosition(world, body);\nstep(world, 1);\nconst w = getAngularVelocity(world, body)[0];\nassert.deepEqual(centre, [2, 0]);\nassert.ok(Math.abs(w - -0.707355) < 1e-6);\nconsole.log(w.toFixed(6));",
+      "executed": true,
+      "output": "-0.707355"
     }
   ],
+  "seeAlsoText": "See [`applyForceAtPoint`](applyForceAtPoint.md) for a force with a moment arm, [`applyTorque`](applyTorque.md) for a pure moment, [`applyImpulse`](applyImpulse.md) for an immediate change of velocity, [`setPersistentLoad`](setPersistentLoad.md) for a force that stays, and [`step`](step.md).",
   "seeAlso": [
-    {
-      "name": "applyTorque"
-    },
-    {
-      "name": "addBody"
-    },
-    {
-      "name": "createWorld"
-    },
-    {
-      "name": "BODY_TYPES"
-    }
+    "applyForceAtPoint",
+    "applyTorque",
+    "applyImpulse",
+    "setPersistentLoad",
+    "step"
   ]
 }

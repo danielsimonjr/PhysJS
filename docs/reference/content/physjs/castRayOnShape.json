@@ -1,0 +1,105 @@
+{
+  "usage": "castRayOnShape(target, origin, direction, maxTimeOfImpact?, options?)",
+  "definition": "`castRayOnShape(target, origin, direction, maxTimeOfImpact?, options?)` intersects a ray with one independently placed shape without creating a world and returns the first surface hit with `distance`, world `point`, `normal` and `timeOfImpact`, or `undefined` when the ray misses or the hit lies beyond `maxTimeOfImpact`.",
+  "details": [
+    "`target` is a `ShapePose`: a shape descriptor plus an optional world `position` and `rotation`, which default to the origin and the identity. `rotation` is `[angle]` in radians about +z for a 2-D shape, or a `[w, x, y, z]` quaternion for a 3-D shape. The quaternion must be nonzero and is normalized. The shape stays fixed; only the ray moves, measured from `origin` along `direction`.",
+    "`direction` accepts a displacement or a velocity: it is normalized internally, and `timeOfImpact = distance / |direction|` is the ray parameter `t` of `origin + direction * t`. The parameter is in seconds for a velocity in m/s. It is a dimensionless fraction of the vector for a displacement in metres.",
+    "`maxTimeOfImpact` bounds the parameter inclusively and defaults to `Infinity`. A hit at exactly the limit is returned, including a touch at limit `0`; a hit beyond it returns `undefined`.",
+    "The hit reports `distance` in metres along the normalized direction, `point` and `normal` as world xyz triples even for 2-D shapes, and `timeOfImpact`.",
+    "For a ray that starts outside, `normal` is the outward unit surface normal at the entry point, so it points against the ray. A two-sided `segment2d` or `triangle` reports the normal of the side that faces the ray. A ray from a strictly interior origin under the default `physjs` convention hits at `timeOfImpact` 0 with the normal `-direction` (normalized).",
+    "`options.solid` defaults to true. With `solid: false` an interior origin finds the first forward exit instead, with the normal facing the ray origin; a ray directed into a half-space interior has no exit and returns `undefined`.",
+    "`options.features` adds `feature` and `localPoint`, where `localPoint` is the hit in the shape's local frame. Under the default convention a solid hit from a strictly interior origin has neither field, because it is not on the boundary. The default face ids of a rectangle or box count the positive faces first (+x is 0, +y is 1), then the negative faces. A hit on an edge or a corner can report an `edge` or `vertex` feature.",
+    "`options.rayConvention: 'rapier'` changes boxes, rectangles, balls and capsules only. With `features`, each hit is a `face`. The face id of a box or rectangle is the axis number for a negative face and the axis number plus 3 for a positive face; the id of a ball or capsule is 0. For a solid hit from a strictly interior origin, a ball reports the unit normal toward its centre (zero at the centre itself), and a box or capsule reports the zero normal. The box face id is then the face through which the ray would leave.",
+    "Throws `TypeError` for a non-boolean `features` or `solid`, for an `origin` or `direction` whose length differs from the shape dimension, and for a component that is not a number. Throws `RangeError` for a zero direction, a direction whose length overflows, a non-finite component, a `maxTimeOfImpact` that is negative, `NaN` or not a number, and an invalid `rayConvention`. An invalid shape descriptor throws `RangeError` for an unknown type or a value out of range, and `TypeError` for an unknown field or a parameter of the wrong type or length.",
+    "A direction whose largest component is below 1e-150 or above 1e150 is rescaled before normalization, so very large and very small parameters stay accurate. A `timeOfImpact` that overflows to `Infinity` returns `undefined`."
+  ],
+  "exampleImports": "import assert from \"node:assert/strict\";\nimport { castRayOnShape, createWorld, addBody, addCollider, raycast } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A unit ray from the origin enters a circle centred at (4, 0) after 3 m on its -x side.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst json = JSON.stringify(castRayOnShape(circle, [0, 0], [1, 0]));\nassert.deepEqual(JSON.parse(json), { distance: 3, point: [3, 0, 0], normal: [-1, 0, 0], timeOfImpact: 3 });\nconsole.log(json);",
+      "output": "{\"distance\":3,\"point\":[3,0,0],\"normal\":[-1,0,0],\"timeOfImpact\":3}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The direction is a velocity of 6 m/s, so the 3 m gap closes after 0.5 s; the limit is inclusive and 0.4999999999 s misses.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst hit = castRayOnShape(circle, [0, 0], [6, 0], 0.5);\nassert.equal(hit.timeOfImpact, 0.5);\nassert.equal(hit.distance, 3);\nconsole.log(hit.timeOfImpact, hit.distance);\nconst early = castRayOnShape(circle, [0, 0], [6, 0], 0.4999999999);\nassert.equal(early, undefined);\nconsole.log(early);",
+      "output": "0.5 3\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The same query in 3-D: a unit ray meets a sphere centred at (10, 0, 0) after 9 m, with a world xyz point and normal.",
+      "input": "const hit = castRayOnShape(\n  { shape: { type: 'sphere', radius: 1 }, position: [10, 0, 0] },\n  [0, 0, 0], [1, 0, 0]\n);\nconst json = JSON.stringify({ timeOfImpact: hit.timeOfImpact, point: hit.point, normal: hit.normal });\nassert.deepEqual(JSON.parse(json), { timeOfImpact: 9, point: [9, 0, 0], normal: [-1, 0, 0] });\nconsole.log(json);",
+      "output": "{\"timeOfImpact\":9,\"point\":[9,0,0],\"normal\":[-1,0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "With features the hit also identifies the surface feature and the hit in the shape's local frame.",
+      "input": "const hit = castRayOnShape(\n  { shape: { type: 'circle', radius: 1 }, position: [4, 0] },\n  [0, 0], [1, 0], 5, { features: true }\n);\nconst json = JSON.stringify({ feature: hit.feature, localPoint: hit.localPoint, point: hit.point });\nassert.deepEqual(JSON.parse(json), { feature: { type: 'face', id: 0 }, localPoint: [-1, 0, 0], point: [3, 0, 0] });\nconsole.log(json);",
+      "output": "{\"feature\":{\"type\":\"face\",\"id\":0},\"localPoint\":[-1,0,0],\"point\":[3,0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The two conventions number box faces differently: the +x face is 0 by default and 3 under the rapier convention. A default hit from a strictly interior origin has no feature.",
+      "input": "const box = { shape: { type: 'rectangle', halfExtents: [1, 0.75] } };\nconst standard = castRayOnShape(box, [3, 0], [-1, 0], 5, { features: true });\nconst rapier = castRayOnShape(box, [3, 0], [-1, 0], 5, { features: true, rayConvention: 'rapier' });\nconst interior = castRayOnShape(box, [0, 0], [1, 0], 5, { features: true });\nassert.equal(standard.feature.id, 0);\nassert.equal(rapier.feature.id, 3);\nassert.equal(interior.timeOfImpact, 0);\nassert.equal(interior.feature, undefined);\nassert.equal(interior.localPoint, undefined);\nconsole.log(standard.feature.id, rapier.feature.id, interior.feature);",
+      "output": "0 3 undefined",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Under the rapier convention a solid box hit from its interior reports the zero normal and the exit face id 4, which is the +y face.",
+      "input": "const box = { shape: { type: 'rectangle', halfExtents: [1, 0.75] } };\nconst hit = castRayOnShape(box, [-0.9, 0], [1, 0.5], 0, {\n  features: true,\n  rayConvention: 'rapier',\n});\nassert.equal(hit.timeOfImpact, 0);\nassert.ok(hit.normal.every((x) => Math.abs(x) === 0));\nassert.deepEqual(hit.feature, { type: 'face', id: 4 });\nconsole.log(hit.timeOfImpact, JSON.stringify(hit.normal), JSON.stringify(hit.feature));",
+      "output": "0 [0,0,0] {\"type\":\"face\",\"id\":4}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The standalone cast agrees with the scene raycast on the same collider: both report 3 m.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [4, 0] });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst scene = raycast(world, [0, 0], [1, 0], 10);\nconst shape = castRayOnShape(\n  { shape: { type: 'circle', radius: 1 }, position: [4, 0] },\n  [0, 0], [1, 0]\n);\nassert.equal(scene.distance, 3);\nassert.equal(shape.distance, 3);\nconsole.log(scene.distance, shape.distance);",
+      "output": "3 3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A ray from inside a circle hits at time 0 with the normal back along the ray. The rapier convention reports the normal toward the centre instead. With `solid: false` the cast looks for the exit, 1.5 m ahead at time 0.75, so the limit 0 gives `undefined`.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst plain = (v) => JSON.parse(JSON.stringify(v));\nconst inside = castRayOnShape(circle, [3.5, 0], [2, 0], 0);\nassert.equal(inside.timeOfImpact, 0);\nassert.deepEqual(plain(inside.normal), [-1, 0, 0]);\nconsole.log(inside.timeOfImpact, JSON.stringify(inside.normal));\nconst rapier = castRayOnShape(circle, [3.5, 0], [2, 0], 0, { rayConvention: 'rapier' });\nassert.deepEqual(plain(rapier.normal), [1, 0, 0]);\nconsole.log(JSON.stringify(rapier.normal));\nconst exit = castRayOnShape(circle, [3.5, 0], [2, 0], 1, { solid: false });\nassert.ok(Math.abs(exit.distance - 1.5) < 1e-12);\nassert.ok(Math.abs(exit.timeOfImpact - 0.75) < 1e-12);\nconst capped = castRayOnShape(circle, [3.5, 0], [2, 0], 0, { solid: false });\nassert.equal(capped, undefined);\nconsole.log(capped);",
+      "output": "0 [-1,0,0]\n[1,0,0]\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The origin is 2 m inside a half-space. With `solid: false` a ray toward the surface leaves the solid after 2 m, or 0.5 s at 4 m/s. A ray directed into the interior has no exit.",
+      "input": "const plane = { shape: { type: 'halfSpace2d', normal: [0, 1] }, position: [0, 2] };\nconst exit = castRayOnShape(plane, [0, 0], [0, 4], 0.5, { solid: false });\nassert.equal(exit.timeOfImpact, 0.5);\nassert.ok(Math.abs(exit.distance - 2) < 1e-12);\nconsole.log(exit.timeOfImpact);\nconst inward = castRayOnShape(plane, [0, 0], [0, -1], 1, { solid: false });\nassert.equal(inward, undefined);\nconsole.log(inward);",
+      "output": "0.5\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Extreme direction lengths are rescaled, so a direction of length 1e-200 gives the finite parameter 3e200 and a length of 1e200 gives 3e-200. A length of 1e-320 overflows the parameter, so the result is `undefined`.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst tiny = castRayOnShape(circle, [0, 0], [1e-200, 0]).timeOfImpact;\nconst huge = castRayOnShape(circle, [0, 0], [1e200, 0]).timeOfImpact;\nconst overflow = castRayOnShape(circle, [0, 0], [1e-320, 0]);\nassert.equal(tiny, 3e200);\nassert.equal(huge, 3e-200);\nassert.equal(overflow, undefined);\nconsole.log(tiny);\nconsole.log(huge);\nconsole.log(overflow);",
+      "output": "3e+200\n3e-200\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A ray that passes beside the shape returns `undefined`; it does not throw.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst miss = castRayOnShape(circle, [0, 0], [0, 1]);\nassert.equal(miss, undefined);\nconsole.log(miss);",
+      "output": "undefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Malformed input throws before the intersection test: zero or non-finite directions, a direction of the wrong length, a bad limit, and bad options.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, position: [4, 0] };\nconst errors = [];\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n    console.log(e.name);\n  }\n};\nattempt(() => castRayOnShape(circle, [0, 0], [0, 0]));\nattempt(() => castRayOnShape(circle, [0, 0], [1]));\nattempt(() => castRayOnShape(circle, [0, 0], [NaN, 0]));\nattempt(() => castRayOnShape(circle, [0, 0], [1, 0], -1));\nattempt(() => castRayOnShape(circle, [0, 0], [1, 0], 1, { solid: 0 }));\nattempt(() => castRayOnShape(circle, [0, 0], [1, 0], 1, { rayConvention: 'none' }));\nassert.deepEqual(errors, [\n  'RangeError: direction must not be the zero vector',\n  'TypeError: direction must be an array of 2 numbers; got [1]',\n  'RangeError: direction[0] must be a finite number; got NaN',\n  'RangeError: maxTimeOfImpact must be non-negative',\n  'TypeError: solid must be boolean',\n  'RangeError: invalid rayConvention',\n]);",
+      "output": "RangeError\nTypeError\nRangeError\nRangeError\nTypeError\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`raycast`](raycast.md) for the ray query against colliders in a world, where the limit is a distance in metres, [`projectPointOnShape`](projectPointOnShape.md) for the closest-surface projection, [`shapeDistance`](shapeDistance.md) for the pair distance query, [`castShapePair`](castShapePair.md) for a velocity sweep of two shapes, and [`SurfaceRayOptions`](SurfaceRayOptions.md) for the option fields.",
+  "seeAlso": ["raycast", "projectPointOnShape", "shapeDistance", "castShapePair", "SurfaceRayOptions"]
+}

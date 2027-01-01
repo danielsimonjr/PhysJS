@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-engine.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-engine.ts#L242)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-engine.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/shaft-engine.ts#L242)
 
 **Usage**
 
@@ -22,7 +22,9 @@ removeShaftEngine(world, id)
 import { removeShaftEngine } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function removeShaftEngine(world: World, id: string): void
@@ -37,6 +39,6 @@ function removeShaftEngine(world: World, id: string): void
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-engine.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-engine.ts#L242)
+- Source [`functions/src/joints/shaft-engine.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/shaft-engine.ts#L242)
 
 <!-- END GENERATED -->

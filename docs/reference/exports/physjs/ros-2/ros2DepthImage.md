@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L111)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:111`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L111)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Depth in metres. Infinity in the source is encoded as a quiet NaN (REP 118).
 import { ros2DepthImage } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2DepthImage(frameId: string, image: DepthFrame): Ros2Message
@@ -37,6 +39,6 @@ function ros2DepthImage(frameId: string, image: DepthFrame): Ros2Message
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L111)
+- Source [`functions/src/ros2/messages.ts#L111`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L111)
 
 <!-- END GENERATED -->

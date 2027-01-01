@@ -48,10 +48,10 @@ li::marker { color: var(--symbol); }
 section { margin-top: 1.6rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 code { padding: .1em .3em; border-radius: .25em; }
 a code { color: inherit; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.65; padding: .75rem 1rem; margin: .6rem 0; background: var(--highlight); border-radius: .25rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.65; padding: .75rem 1rem; margin: .6rem 0; background: var(--highlight); }
 pre code { background: none; padding: 0; font-size: inherit; }
 .usage { border-left: 3px solid var(--symbol); padding: .25rem 0 .25rem 1.1rem; margin: 1.15rem 0; }
-.usage code.call { padding: 0; background: none; font-size: 1.2rem; font-weight: 600; color: var(--text-strong); display: block; margin-bottom: .25rem; }
+.usage code.call { padding: 0; background: none; font-size: 1.2rem; font-weight: 600; color: var(--text-strong); }
 .usage p { margin: .15rem 0 0; font-size: 1.075rem; }
 .unverified-note { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-ink); border-radius: .375rem; padding: .5rem .85rem; font-size: .92rem; margin: .6rem 0; }
 .member-item { padding: .6rem 0; border-bottom: 1px solid var(--rule); }

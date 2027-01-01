@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-material.ts#L36)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-material.ts#L38)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A pure friction or restitution mixer. Use a symmetric function since collider or
 import type { BoxMixCallback } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint) => number;
@@ -30,13 +32,13 @@ type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint)
 
 ## See Also
 
-[`BoxMaterialEdit`](BoxMaterialEdit.md) · [`BoxSurface`](BoxSurface.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md)
+[`BoxMaterialEdit`](BoxMaterialEdit.md) · [`BoxSurface`](BoxSurface.md) · [`MaterialMixCallback`](MaterialMixCallback.md) · [`materialMixHooks`](materialMixHooks.md) · [`MaterialMixOptions`](MaterialMixOptions.md) · [`withMaterialMix`](withMaterialMix.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-material.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-material.ts#L36)
+- Source [`functions/src/box-material.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-material.ts#L38)
 
 <!-- END GENERATED -->

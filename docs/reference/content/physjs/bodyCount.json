@@ -1,0 +1,48 @@
+{
+  "usage": "bodyCount(world)",
+  "definition": "`bodyCount(world)` returns the number of live bodies in `world`.",
+  "details": [
+    "The count includes static, disabled and sleeping bodies.",
+    "The value is a stored counter, so the call does not scan the bodies.",
+    "It is different from `world.bodies.size`, which is the number of slots that were ever used, and from `world.bodies.capacity`, which is the number of allocated slots.",
+    "It is equal to `bodyHandles(world).length`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, bodyHandles, createWorld, removeBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Count 2 bodies.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'static' });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst count = bodyCount(world);\nassert.equal(count, 2);\nconsole.log(count);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Scope",
+      "description": "A disabled body counts. The result is 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1, enabled: false });\nconst count = bodyCount(world);\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The count is equal to the length of the handle list: 3.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (let i = 0; i < 3; i++) addBody(world, { type: 'static' });\nconst counts = [bodyCount(world), bodyHandles(world).length];\nassert.deepEqual(counts, [3, 3]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[3,3]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After a removal, the count is 1 but the store still has 2 used slots.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = addBody(world, { type: 'static' });\naddBody(world, { type: 'static' });\nremoveBody(world, first);\nconst result = [bodyCount(world), world.bodies.size];\nassert.deepEqual(result, [1, 2]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[1,2]"
+    }
+  ],
+  "seeAlsoText": "See [`bodyHandles`](bodyHandles.md), [`hasBody`](hasBody.md), [`addBody`](addBody.md) and [`removeBody`](removeBody.md).",
+  "seeAlso": [
+    "bodyHandles",
+    "hasBody",
+    "addBody",
+    "removeBody"
+  ]
+}

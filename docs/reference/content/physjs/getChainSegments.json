@@ -1,0 +1,56 @@
+{
+  "usage": "getChainSegments(world, handle)",
+  "definition": "`getChainSegments(world, handle)` returns a new array with the collider handles of the segments of a chain, in vertex order.",
+  "details": [
+    "Segment `i` starts at vertex `i`. An open chain has one segment less than it has vertices. A closed chain has the same number.",
+    "The handles work with the collider functions that read a collider or change its settings, for example `getCollider` and `setCollisionGroups`.",
+    "A segment cannot be removed or reshaped alone. `removeCollider` and `setColliderShape` throw a `RangeError` for it.",
+    "An edit of the vertices can add and remove handles. Read the list again after an edit.",
+    "A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, getChainSegments, getCollider, getParentChain, removeCollider, setSensor } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A chain of 4 vertices has 3 segments.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nassert.equal(segments.length, 3);\nassert.deepEqual(segments, [1, 2, 3]);\nconsole.log(segments);",
+      "executed": true,
+      "output": "[1,2,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "Make the last segment a sensor.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst last = getChainSegments(world, chain).at(-1);\nsetSensor(world, last, true);\nconst { sensor } = getCollider(world, last);\nassert.equal(sensor, true);\nconsole.log(sensor);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`getParentChain` is the opposite. Each of the 3 segments gives the chain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst parents = getChainSegments(world, chain).map((h) => getParentChain(world, h));\nassert.deepEqual(parents, [chain, chain, chain]);\nconsole.log(parents.length, parents.every((p) => p === chain));",
+      "executed": true,
+      "output": "3 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A segment cannot be removed alone.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nlet message = '';\ntry {\n  removeCollider(world, getChainSegments(world, chain)[0]);\n} catch (error) {\n  message = error.message;\n}\nassert.equal(message, 'remove the parent chain instead of its segment');\nconsole.log(message);",
+      "executed": true,
+      "output": "remove the parent chain instead of its segment"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A chain handle carries no world identity. The handle from world `a` gives the 2 segments of the unrelated chain of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nconst counts = [getChainSegments(a, ha).length, getChainSegments(b, ha).length];\nassert.deepEqual(counts, [1, 2]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[1,2]"
+    }
+  ],
+  "seeAlsoText": "See [`getParentChain`](getParentChain.md), [`getChain`](getChain.md) for the vertices, [`setChainMaterial`](setChainMaterial.md) for the material of a segment, and [`addChain`](addChain.md).",
+  "seeAlso": [
+    "getParentChain",
+    "getChain",
+    "setChainMaterial",
+    "addChain"
+  ]
+}

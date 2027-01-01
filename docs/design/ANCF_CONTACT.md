@@ -48,7 +48,7 @@ F  = Fₙ n − min(a (cₜ + h kₜ), μ Fₙ / |u|) u .
 
 The tangential term is zero at zero slip. The default `law: 'hooke'` uses stiffnesses in N/m and damping in N s/m. For `'hertz'` both include another factor of m⁻¹ᐟ². `normalStiffness` is required. Damping and friction default to zero. Enable tangential resistance by giving a positive `friction` μ and at least one positive shear coefficient. The optional `shearStiffness` models one step of relative travel. There is no stored tangential displacement or static sticking constraint. During implicit updates the damping law bounds the approach speed by δ/h, so a fresh impact damps only the penetrating part of the motion.
 
-Let s = r′ be the material slope, w its material rate and Ω the sphere spin. A cable has no twist coordinate. Use the sphere's spin along s to close the contact kinematics. With ℓ = p − r, the resulting angular velocity, moment and work-conjugate load are
+Let s = r′ be the material slope, w its material rate and Ω the sphere spin. Contact does not read the optional twist coordinate of a [7-DOF cable](ANCF_CABLES.md#optional-cable-torsion-7-dof-mode). Use the sphere's spin along s to close the contact kinematics. With ℓ = p − r, the resulting angular velocity, moment and work-conjugate load are
 
 ```text
 ω = (s × w + s (s · Ω)) / (s · s)
@@ -64,7 +64,7 @@ Use `ancfCableResponse(cable, displacement, velocity, h)` or `sparseAncfCableRes
 
 The implicit tangent differentiates the moving closest point, contact normal, rate and Coulomb limit within each smooth branch. Sparse dynamic steps use LU and static solves use MINRES. `stepAdaptive` supports prescribed probes with backward Euler when `shearStiffness` is zero. Use fixed steps for one-step shear or two-way world coupling.
 
-At a closest-feature switch, the derivative can jump. Ambiguous interior projections with vanishing second derivative and excessive penetration are rejected. The default `maxPenetrationFraction` is 0.9 of the combined radii. A sweep checks linearly interpolated cubic control points and sphere center for hidden strikes between clear endpoints and excessive overlap during motion. It rejects unresolved steps without computing an impact time. Refine the step for contact onset, fast rotation or large deformation. Pair contacts between flexible spans use the separate configuration below. Neither model has a twist coordinate.
+At a closest-feature switch, the derivative can jump. Ambiguous interior projections with vanishing second derivative and excessive penetration are rejected. The default `maxPenetrationFraction` is 0.9 of the combined radii. A sweep checks linearly interpolated cubic control points and sphere center for hidden strikes between clear endpoints and excessive overlap during motion. It rejects unresolved steps without computing an impact time. Refine the step for contact onset, fast rotation or large deformation. Pair contacts between flexible spans use the separate configuration below. Neither model uses a twist coordinate.
 
 ## Contact between strands or folds
 

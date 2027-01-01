@@ -2,7 +2,13 @@
 import type { World } from '@danielsimonjr/physjs-core';
 import { instrumentPose, type InstrumentMount } from './instruments';
 import { directionToLocal } from './collision/pose';
+import { add } from './collision/vector';
 import { fields, scalar } from './continuum/common';
+import {
+  applyMagneticInterference,
+  worldMagneticAnomalyField,
+  type MagneticInterference,
+} from './magnetic-interference';
 import {
   enuToGeodetic,
   frame,
@@ -147,7 +153,8 @@ export function geomagneticField(point: GnssReference, model: MagneticModel): Ma
 export function readGeomagneticField(
   world: World,
   mount: InstrumentMount,
-  source: GeographicMagneticField
+  source: GeographicMagneticField,
+  interference?: MagneticInterference
 ): MagnetometerSample {
   fields('geographic field', source, ['reference', 'model']);
   const pose = instrumentPose(world, mount);
@@ -160,5 +167,14 @@ export function readGeomagneticField(
   const { north, east, down } = geomagneticField(point, source.model);
   const ecef = frame(point).toEcef([east, north, -down]);
   const enu = frame(source.reference).toEnu(ecef);
-  return { time: world.time, magneticField: directionToLocal(pose, [enu[0]!, enu[2]!, -enu[1]!]) };
+  let totalWorld = [enu[0]!, enu[2]!, -enu[1]!];
+  if (interference?.worldAnomalies !== undefined) {
+    totalWorld = add(totalWorld, worldMagneticAnomalyField(world, p, interference.worldAnomalies));
+  }
+  const local = directionToLocal(pose, totalWorld);
+  return {
+    time: world.time,
+    magneticField:
+      interference === undefined ? local : applyMagneticInterference(local, interference),
+  };
 }

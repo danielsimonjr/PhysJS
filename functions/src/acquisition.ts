@@ -28,6 +28,13 @@ import {
   type MagnetometerSample,
 } from './navigation';
 import {
+  readGnssSignal,
+  validateGnssSignalOptions,
+  type GnssSignalOptions,
+  type GnssSignalSample,
+} from './gnss-signals';
+import { validateMagneticInterference, type MagneticInterference } from './magnetic-interference';
+import {
   geomagneticField,
   readGeomagneticField,
   type GeographicMagneticField,
@@ -63,18 +70,21 @@ export type SensorDescriptor = Timing &
         readonly type: 'gnss';
         readonly reference: GnssReference;
         readonly positionNoise?: SensorNoise;
+        readonly signals?: GnssSignalOptions;
       }
     | {
         readonly type: 'magnetometer';
         readonly fieldWorld: NumericInput;
         readonly geomagnetic?: never;
         readonly noise?: SensorNoise;
+        readonly interference?: MagneticInterference;
       }
     | {
         readonly type: 'magnetometer';
         readonly fieldWorld?: never;
         readonly geomagnetic: GeographicMagneticField;
         readonly noise?: SensorNoise;
+        readonly interference?: MagneticInterference;
       }
     | {
         readonly type: 'lidar';
@@ -95,7 +105,8 @@ export type SensorDescriptor = Timing &
 
 interface Readings {
   imu: ImuSample;
-  gnss: GnssSample;
+  /** A stream with `signals` returns a GnssSignalSample. Narrow with `'fixValid' in sample`. */
+  gnss: GnssSample | GnssSignalSample;
   magnetometer: MagnetometerSample;
   lidar: ScanFrame<LidarReturn>;
   radar: ScanFrame<RadarReturn>;
@@ -143,19 +154,20 @@ export interface SensorManager {
 
 const configKeys: Record<SensorDescriptor['type'], string[]> = {
   imu: ['accelerometerNoise', 'gyroscopeNoise'],
-  gnss: ['reference', 'positionNoise'],
-  magnetometer: ['fieldWorld', 'geomagnetic', 'noise'],
+  gnss: ['reference', 'positionNoise', 'signals'],
+  magnetometer: ['fieldWorld', 'geomagnetic', 'noise', 'interference'],
   lidar: ['options', 'rangeNoise'],
   radar: ['options', 'rangeNoise'],
   depth: ['options', 'depthNoise'],
 };
 
-function channels(d: SensorDescriptor): (Channel | undefined)[] {
+function channels(d: SensorDescriptor, world: World): (Channel | undefined)[] {
   switch (d.type) {
     case 'imu':
       return [channel(d.accelerometerNoise, 3), channel(d.gyroscopeNoise, 3)];
     case 'gnss':
       validateGnssReference(d.reference);
+      if (d.signals !== undefined) validateGnssSignalOptions(d.signals);
       return [channel(d.positionNoise, 3)];
     case 'magnetometer':
       if (d.geomagnetic === undefined) vector('world field', d.fieldWorld);
@@ -165,6 +177,7 @@ function channels(d: SensorDescriptor): (Channel | undefined)[] {
         validateGnssReference(d.geomagnetic.reference);
         geomagneticField(d.geomagnetic.reference, d.geomagnetic.model);
       }
+      if (d.interference !== undefined) validateMagneticInterference(d.interference, world);
       return [channel(d.noise, 3)];
     case 'lidar':
     case 'radar':
@@ -227,7 +240,7 @@ export function createSensorManager(
     const seed = d.seed === undefined ? i + 1 : integer('seed', d.seed);
     if (seed > 0xffffffff) throw new RangeError('expected a 32-bit seed');
     const imu = createImu(world, d.mount);
-    const config = channels(d);
+    const config = channels(d, world);
     const history: History = {
       time: world.time,
       sequence: 0,
@@ -271,13 +284,26 @@ function capture(world: World, stream: Stream, h: History): Reading {
         },
       };
     }
-    case 'gnss':
-      return { type: d.type, sample: readGnss(world, d.mount, d.reference, noise(0, 3)) };
+    case 'gnss': {
+      const offset = noise(0, 3);
+      if (d.signals !== undefined) {
+        const signalOptions: GnssSignalOptions = {
+          ...d.signals,
+          seed: d.signals.seed ?? stream.seed,
+          sequence: h.sequence,
+        };
+        return {
+          type: d.type,
+          sample: readGnssSignal(world, d.mount, d.reference, signalOptions, offset),
+        };
+      }
+      return { type: d.type, sample: readGnss(world, d.mount, d.reference, offset) };
+    }
     case 'magnetometer': {
       const reading =
         d.geomagnetic === undefined
-          ? readMagnetometer(world, d.mount, d.fieldWorld)
-          : readGeomagneticField(world, d.mount, d.geomagnetic);
+          ? readMagnetometer(world, d.mount, d.fieldWorld, d.interference)
+          : readGeomagneticField(world, d.mount, d.geomagnetic, d.interference);
       return { type: d.type, sample: { ...reading, magneticField: noisy(reading.magneticField) } };
     }
     case 'lidar':
@@ -462,7 +488,15 @@ function checkPacket(packet: SensorPacket, d: SensorDescriptor) {
       vector('magnetic field', packet.sample.magneticField);
       break;
     case 'gnss': {
-      const { latitude, longitude, altitude, velocityEnu } = packet.sample;
+      const sample = packet.sample;
+      if ('fixValid' in sample) {
+        if (typeof sample.fixValid !== 'boolean') throw new RangeError('invalid GNSS fix flag');
+        integer('satellitesInView', sample.satellitesInView);
+        integer('satellitesUsed', sample.satellitesUsed);
+        if (!Array.isArray(sample.observations)) throw new RangeError('invalid GNSS observations');
+        if (!sample.fixValid) break;
+      }
+      const { latitude, longitude, altitude, velocityEnu } = sample;
       const point = { latitude, longitude, altitude };
       validateGnssReference(point);
       vector('velocityEnu', velocityEnu);

@@ -29,6 +29,12 @@ import type { MotionPhase } from './step';
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
 
 const SUPPORTED_BRIDGE_TYPES = new Set(['fixed', 'hinge', 'spherical', 'distance', 'rope']);
+const RIGID_ONLY_BRIDGE_OPTIONS = [
+  'forceThreshold',
+  'torqueThreshold',
+  'constraintDampingRatio',
+  'constraintHertz',
+] as const;
 
 type Component = 'motor' | 'spring';
 
@@ -67,6 +73,11 @@ export function collectBridgeJoints(
       throw new RangeError(
         `world joint type '${joint.type}' with rigid-only features cannot attach to a mapped link`
       );
+    }
+    for (const option of RIGID_ONLY_BRIDGE_OPTIONS) {
+      if (joint[option] !== undefined) {
+        throw new RangeError(`world joint option '${option}' is unsupported on a mapped link`);
+      }
     }
     bridge.set(handle, joint);
   }

@@ -273,8 +273,8 @@ it('validates edits atomically and retains byte-compatible snapshots for zero sk
   setColliderContactSkin(w, h, 0);
   expect(snapshot(w)).toEqual(initial);
   removeCollider(w, h);
-  expect(() => getColliderContactSkin(w, h)).toThrow(/not live/);
-  expect(() => setColliderContactSkin(w, h, 1)).toThrow(/not live/);
+  expect(() => getColliderContactSkin(w, h)).toThrow(/not a live collider in this world/);
+  expect(() => setColliderContactSkin(w, h, 1)).toThrow(/not a live collider in this world/);
 });
 
 it('preserves skins in JSON and YAML and through edits to a one-sided shared seam', () => {

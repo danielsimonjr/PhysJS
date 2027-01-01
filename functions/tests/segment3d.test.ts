@@ -486,6 +486,47 @@ describe('3D segment shape', () => {
     expect(toi?.fraction).toBeCloseTo(0.375, 6);
   });
 
+  for (const [query, extraColliders] of [
+    ['linear', 0],
+    ['BVH', 10],
+  ] as const) {
+    it(`preserves scaled segment ray tolerance in ${query} and snapshot queries`, () => {
+      const world = createWorld({ dims: 3, solver: { broadphase: 'tree' } });
+      const shape: SegmentShape = {
+        type: 'segment',
+        vertices: [
+          [-1, 0, 0],
+          [1, 0, 0],
+        ],
+      };
+      const handle = addCollider(world, addBody(world, { type: 'static' }), { shape, density: 1 });
+      for (let i = 0; i < extraColliders; i++)
+        addCollider(world, addBody(world, { type: 'static', position: [20 + i * 2, 0, 0] }), {
+          shape: { type: 'sphere', radius: 0.2 },
+          density: 1,
+        });
+
+      const index = createQueryIndex(world);
+      const direction = [0, -1, 0];
+      // The kernel admits both offsets because its tolerance scales with ray distance.
+      for (const origin of [
+        [0, 2, 1.5e-9],
+        [0, 1000, 5e-7],
+      ]) {
+        const expected = castRayOnShape({ shape, position: [0, 0, 0] }, origin, direction);
+        expect(expected?.distance).toBe(origin[1]);
+        expect(
+          [
+            raycast(world, origin, direction),
+            raycastAll(world, origin, direction)[0],
+            index.raycast(origin, direction),
+            index.raycastAll(origin, direction)[0],
+          ].map((hit) => hit?.collider)
+        ).toEqual([handle, handle, handle, handle]);
+      }
+    });
+  }
+
   it('supports dynamics, polyline3d, CCD, live edits, debug render, scenarios, snapshots and WASM parity', () => {
     const run = (advance: typeof step) => {
       const w = createWorld({ dims: 3, gravity: [0, -9.81, 0], solver: { slop: 0.0005 } });

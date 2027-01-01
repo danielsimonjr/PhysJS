@@ -11,11 +11,12 @@ import {
   type JointRecord,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { groupsMatch } from '../collision/broadphase';
 import { isHalfSpace } from '../collision/half-space';
 import { acceptsBodyTypes } from '../collision/interaction';
 import { manifoldPoints, proximity, witnessPoint } from '../collision/narrowphase';
+import { planarFeature } from '../collision/planar';
 import {
   bodyPose,
   colliderPose,
@@ -23,7 +24,7 @@ import {
   pointToWorld,
   type Pose,
 } from '../collision/pose';
-import { shapeProxy } from '../collision/proxy';
+import { shapeProxy, type Proxy } from '../collision/proxy';
 import {
   AXES,
   add,
@@ -40,10 +41,12 @@ import { applyForceAtPoint } from '../dynamics/actions';
 import { applyTorque } from '../dynamics/loads';
 import { worldInverseInertia } from '../dynamics/sample';
 import { material } from '../dynamics/solver';
+import { rotationError, twist } from '../joints/coordinates';
 import { pseudoSolve } from '../multibody/loops';
 import type { LoadedScenario } from '../scenario';
 import {
   getBodyType,
+  isBodyEnabled,
   setAngularVelocity,
   setLinearVelocity,
   setPosition,
@@ -75,10 +78,14 @@ interface ContactPairSpec {
   readonly frictionIndicator: number; // -1 when friction === 0
 }
 
+/** Direction of the relative sliding motion of a contact patch: the velocity of the
+ * patch center, then the spin about the normal. The four numbers have unit length. */
+type Slip = [number, number, number, number];
+
 interface ContactMode {
   active: boolean;
   sticking: boolean;
-  slipDir: [number, number, number];
+  slip: Slip;
 }
 
 interface StopSpec {
@@ -110,6 +117,7 @@ interface ConstraintRow {
   readonly bias: number;
   readonly kind: 'bilateral' | 'normal' | 'stick' | 'stop' | 'rope';
   readonly group: number; // pair/stop/rope index for reaction readback
+  readonly point?: number | undefined; // contact point within the pair
   readonly mu?: number | undefined;
   readonly slipDir?: [number, number, number] | undefined;
   readonly rSurfA?: [number, number, number] | undefined;
@@ -231,33 +239,26 @@ function vec3(v: readonly number[]): [number, number, number] {
   return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0];
 }
 
-function jointAngle(
-  dims: 2 | 3,
-  poseA: Pose,
-  poseB: Pose,
-  joint: JointRecord,
-  worldAxis: Vec
-): number {
-  if (dims === 2) {
-    const qa = Array.from(poseA.rotation);
-    const qb = Array.from(poseB.rotation);
-    const rel = quaternionMultiply(
-      quaternionConjugate([...joint.reference]),
-      quaternionMultiply(quaternionConjugate(qa), qb)
-    );
-    return 2 * Math.atan2(rel[3]!, rel[0]!);
-  }
-  const rel = quaternionMultiply(
-    quaternionConjugate([...joint.reference]),
-    quaternionMultiply(quaternionConjugate(Array.from(poseA.rotation)), Array.from(poseB.rotation))
-  );
-  const localAxis = joint.localAxisA;
-  const sinHalf = rel[1]! * localAxis[0]! + rel[2]! * localAxis[1]! + rel[3]! * localAxis[2]!;
-  let angle = 2 * Math.atan2(sinHalf, rel[0]!);
-  // Sanity check alignment sign with worldAxis (always matches localAxisA in A's frame)
-  void worldAxis;
-  if (!Number.isFinite(angle)) angle = 0;
-  return angle;
+/** Relative angle about the joint axis, as the solver measures it. */
+function jointAngle(joint: JointRecord, poseA: Pose, poseB: Pose, worldAxis: number[]): number {
+  return twist(rotationError(joint, poseA, poseB), worldAxis);
+}
+
+/** Distance that a `distance` joint holds, or undefined when its limits leave a range. */
+function heldDistance(j: JointRecord): number | undefined {
+  if (!j.limits) return j.restLength;
+  return j.limits[0] === j.limits[1] ? j.limits[0] : undefined;
+}
+
+/** Whether the outward normal `n` of a contact turns with this solid: a half-space or a flat face. */
+function ownsNormal(solid: Proxy, n: Vec): boolean {
+  if (solid.halfSpace) return true;
+  const aligned = 1 - 1e-9;
+  if (solid.planar)
+    return solid.planar.length > 1 && planarFeature(solid.planar, n).alignment > aligned;
+  const [a, b, c] = solid.feature(n);
+  const face = a && b && c && unit(cross(sub(b, a), sub(c, a)));
+  return !!face && Math.abs(dot(face, n)) > aligned;
 }
 
 export interface RigidEventRuntime {
@@ -317,6 +318,8 @@ export function prepareRigidEvents(
   for (const [, handle] of scene.joints as ReadonlyMap<string, JointHandle>) {
     const j = base.joints.byHandle.get(handle);
     if (!j || j.enabled === false) continue;
+    // Like the solver, ignore a joint to a disabled body.
+    if (!isBodyEnabled(base, j.bodyA) || !isBodyEnabled(base, j.bodyB)) continue;
     if (!SUPPORTED_JOINTS.has(j.type))
       throw new TypeError(`model exchange does not support ${j.type} joints`);
     checkJointOptions(j);
@@ -324,21 +327,70 @@ export function prepareRigidEvents(
     joints.push(j);
   }
 
-  // Validate initial geometric consistency for bilateral distance joints
+  // No position projection corrects a bilateral joint, so refuse one that starts apart.
   for (const j of joints) {
-    if (j.type === 'distance' && !j.limits) {
-      const pA = pointToWorld(bodyPose(base, j.bodyA), j.localAnchorA);
-      const pB = pointToWorld(bodyPose(base, j.bodyB), j.localAnchorB);
-      const d = length(sub(pB, pA));
-      if (Math.abs(d - j.restLength) > 1e-6)
-        throw new RangeError('inconsistent initial distance joint restLength');
+    if (!entryByBody.get(j.bodyA)?.dynamic && !entryByBody.get(j.bodyB)?.dynamic) continue;
+    if (initialError(j) > 1e-6)
+      throw new RangeError(
+        `inconsistent initial ${j.type} joint${j.type === 'distance' ? ' restLength' : ''}`
+      );
+  }
+
+  /** Largest position error of the equality constraints, in metres or radians. */
+  function initialError(j: JointRecord): number {
+    const poseA = bodyPose(base, j.bodyA);
+    const poseB = bodyPose(base, j.bodyB);
+    const sep = sub(pointToWorld(poseB, j.localAnchorB), pointToWorld(poseA, j.localAnchorA));
+    const axis = directionToWorld(poseA, j.localAxisA);
+    const axisB = directionToWorld(poseB, j.localAxisB);
+    const along = dot(axis, sep);
+    const off = length(sub(sep, scale(axis, along)));
+    const tilt = flat ? 0 : Math.atan2(length(cross(axis, axisB)), dot(axis, axisB));
+    const turn = 2 * length(rotationError(j, poseA, poseB).slice(1));
+    const angle = jointAngle(j, poseA, poseB, axis);
+    const held = (limits: ArrayLike<number> | undefined, value: number) =>
+      limits && limits[0] === limits[1] ? Math.abs(value - limits[0]!) : 0;
+    switch (j.type) {
+      case 'fixed':
+        return Math.max(length(sep), turn);
+      case 'revolute':
+      case 'hinge':
+        return Math.max(length(sep), tilt, held(j.limits, angle));
+      case 'spherical':
+        return length(sep);
+      case 'universal':
+        return Math.max(length(sep), flat ? 0 : Math.abs(dot(axis, axisB)));
+      case 'distance': {
+        const target = heldDistance(j);
+        return target === undefined ? 0 : Math.abs(length(sep) - target);
+      }
+      case 'prismatic':
+        return Math.max(off, turn, held(j.limits, along));
+      case 'cylindrical':
+        return Math.max(off, tilt, held(j.limits, along), held(j.rotary?.limits, angle));
+      case 'pointOnLine':
+        return Math.max(off, held(j.limits, along));
+      case 'screw':
+        return Math.max(
+          off,
+          tilt,
+          Math.abs(along - j.restLength - ((j.pitch ?? 1) / (2 * Math.PI)) * angle)
+        );
+      case 'planar':
+        return Math.max(Math.abs(along), tilt);
+      case 'pointOnPlane':
+        return Math.abs(along);
+      default:
+        return 0;
     }
   }
 
   // Enumerate eligible collider pairs
   const colliders = Array.from(base.colliders.byHandle.entries()).filter(
-    ([, c]) => c.enabled !== false && !c.sensor
+    ([, c]) => c.enabled !== false && !c.sensor && isBodyEnabled(base, c.body)
   );
+  // FMI fixes the number of indicators, and each one needs its gap at every evaluation.
+  // So each eligible pair stays in the list. Collision groups remove pairs.
   const contactPairs: ContactPairSpec[] = [];
   let polyhedralFound = false;
   for (let i = 0; i < colliders.length; i++) {
@@ -383,6 +435,8 @@ export function prepareRigidEvents(
   // Enumerate joint stops & ropes
   const stops: StopSpec[] = [];
   const ropes: RopeSpec[] = [];
+  // Equal limits leave no travel. Such a stop is an equality without events.
+  const heldStops: StopSpec[] = [];
   let jIdx = 0;
   for (const j of joints) {
     jIdx++;
@@ -401,52 +455,31 @@ export function prepareRigidEvents(
       });
       continue;
     }
-    if (j.limits) {
-      const kind: StopSpec['kind'] =
-        j.type === 'revolute' || j.type === 'hinge'
-          ? 'angle'
-          : j.type === 'distance'
-            ? 'distance'
-            : 'slide';
-      stops.push({
-        joint: j,
-        entryA,
-        entryB,
-        kind,
-        side: -1,
-        limit: j.limits[0]!,
-        indicator: addIndicator(`event.joint${jIdx}.lower`),
-      });
-      stops.push({
-        joint: j,
-        entryA,
-        entryB,
-        kind,
-        side: 1,
-        limit: j.limits[1]!,
-        indicator: addIndicator(`event.joint${jIdx}.upper`),
-      });
+    const addStops = (
+      kind: StopSpec['kind'],
+      limits: ArrayLike<number>,
+      names: readonly [string, string]
+    ) => {
+      const spec = { joint: j, entryA, entryB, kind };
+      const [lower, upper] = Array.from(limits);
+      if (lower === upper) {
+        heldStops.push({ ...spec, side: -1, limit: lower!, indicator: -1 });
+        return;
+      }
+      const event = (name: string) => addIndicator(`event.joint${jIdx}.${name}`);
+      stops.push({ ...spec, side: -1, limit: lower!, indicator: event(names[0]) });
+      stops.push({ ...spec, side: 1, limit: upper!, indicator: event(names[1]) });
+    };
+    // A distance joint with equal limits is a rod, see buildBilateralRows.
+    if (j.limits && !(j.type === 'distance' && heldDistance(j) !== undefined)) {
+      const angular = j.type === 'revolute' || j.type === 'hinge';
+      addStops(angular ? 'angle' : j.type === 'distance' ? 'distance' : 'slide', j.limits, [
+        'lower',
+        'upper',
+      ]);
     }
-    if (j.type === 'cylindrical' && j.rotary?.limits) {
-      stops.push({
-        joint: j,
-        entryA,
-        entryB,
-        kind: 'angle',
-        side: -1,
-        limit: j.rotary.limits[0]!,
-        indicator: addIndicator(`event.joint${jIdx}.rotLower`),
-      });
-      stops.push({
-        joint: j,
-        entryA,
-        entryB,
-        kind: 'angle',
-        side: 1,
-        limit: j.rotary.limits[1]!,
-        indicator: addIndicator(`event.joint${jIdx}.rotUpper`),
-      });
-    }
+    if (j.type === 'cylindrical' && j.rotary?.limits)
+      addStops('angle', j.rotary.limits, ['rotLower', 'rotUpper']);
   }
 
   const indicatorCount =
@@ -465,12 +498,12 @@ export function prepareRigidEvents(
     base.solver.options?.restitutionThreshold ?? SOLVER_DEFAULTS.restitutionThreshold
   );
 
-  // Mode byte layout: per contact (1 flag byte + 24 bytes slipDir), per stop (1 byte), per rope (1 byte)
-  const modeByteLength = contactPairs.length * 25 + stops.length + ropes.length;
+  // Mode byte layout: per contact (1 flag byte + 32 bytes slip), per stop (1 byte), per rope (1 byte)
+  const modeByteLength = contactPairs.length * 33 + stops.length + ropes.length;
 
   function createModes(): RigidEventModes {
     return {
-      contacts: contactPairs.map(() => ({ active: false, sticking: false, slipDir: [1, 0, 0] })),
+      contacts: contactPairs.map(() => ({ active: false, sticking: false, slip: [1, 0, 0, 0] })),
       stops: stops.map(() => false),
       ropes: ropes.map(() => false),
     };
@@ -480,7 +513,7 @@ export function prepareRigidEvents(
     for (const c of modes.contacts) {
       c.active = false;
       c.sticking = false;
-      c.slipDir = [1, 0, 0];
+      c.slip = [1, 0, 0, 0];
     }
     modes.stops.fill(false);
     modes.ropes.fill(false);
@@ -492,10 +525,8 @@ export function prepareRigidEvents(
     let pos = 0;
     for (const c of modes.contacts) {
       out[pos++] = (c.active ? 1 : 0) | (c.sticking ? 2 : 0);
-      view.setFloat64(pos, c.slipDir[0], true);
-      view.setFloat64(pos + 8, c.slipDir[1], true);
-      view.setFloat64(pos + 16, c.slipDir[2], true);
-      pos += 24;
+      c.slip.forEach((v, k) => view.setFloat64(pos + 8 * k, v, true));
+      pos += 32;
     }
     for (const s of modes.stops) out[pos++] = s ? 1 : 0;
     for (const r of modes.ropes) out[pos++] = r ? 1 : 0;
@@ -511,16 +542,15 @@ export function prepareRigidEvents(
       const flag = bytes[pos++]!;
       if (flag > 3 || (!((flag & 1) !== 0) && (flag & 2) !== 0))
         throw new RangeError('invalid contact discrete mode byte');
-      const sx = view.getFloat64(pos, true);
-      const sy = view.getFloat64(pos + 8, true);
-      const sz = view.getFloat64(pos + 16, true);
-      pos += 24;
-      if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sz))
-        throw new RangeError('non-finite slip direction');
+      const start = pos;
+      const slip = [0, 1, 2, 3].map((k) => view.getFloat64(start + 8 * k, true)) as Slip;
+      pos += 32;
+      if (!(Math.abs(Math.hypot(...slip) - 1) <= 1e-9))
+        throw new RangeError('slip direction must have unit length');
       contacts.push({
         active: (flag & 1) !== 0,
         sticking: (flag & 2) !== 0,
-        slipDir: [sx, sy, sz],
+        slip,
       });
     }
     const nextStops: boolean[] = [];
@@ -714,7 +744,7 @@ export function prepareRigidEvents(
         const eA = entryByBody.get(j.bodyA);
         const eB = entryByBody.get(j.bodyB);
         if (j.type === 'revolute' || j.type === 'hinge') {
-          const q = jointAngle(dims, poseA, poseB, j, axis);
+          const q = jointAngle(j, poseA, poseB, axis);
           const wA = eA
             ? Array.from(world.bodies.fields.angularVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3))
             : [0, 0, 0];
@@ -785,6 +815,7 @@ export function prepareRigidEvents(
   function buildBilateralRows(world: World, x: Float64Array): ConstraintRow[] {
     const rows: ConstraintRow[] = [];
     for (const j of joints) {
+      // A filter joint carries no force. It only removes its pair from the contacts.
       if (j.type === 'filter' || j.type === 'spring' || j.type === 'rope') continue;
       const eA = entryByBody.get(j.bodyA);
       const eB = entryByBody.get(j.bodyB);
@@ -851,7 +882,9 @@ export function prepareRigidEvents(
         }
       } else if (j.type === 'spherical') {
         for (let k = 0; k < dims; k++) pushAnchor(AXES[k]!);
-      } else if (j.type === 'distance' && !j.limits) {
+      } else if (j.type === 'distance' && heldDistance(j) === 0) {
+        for (let k = 0; k < dims; k++) pushAnchor(AXES[k]!);
+      } else if (j.type === 'distance' && heldDistance(j) !== undefined) {
         const sep = sub(pB, pA);
         const dist = length(sep);
         if (dist > 1e-12) {
@@ -953,6 +986,7 @@ export function prepareRigidEvents(
         pushAngular(c, bias);
       }
     }
+    for (const s of heldStops) rows.push({ ...evaluateStop(world, s, x).row, kind: 'bilateral' });
     return rows;
   }
 
@@ -974,23 +1008,54 @@ export function prepareRigidEvents(
     const wB = angVel(pair.entryB, x);
     const n = vec3(near.normal);
     const curvedBoth = !pA.halfSpace && !pB.halfSpace && pA.radius > 0 && pB.radius > 0;
+    const faceA = ownsNormal(pA, n);
+    const faceB = !faceA && ownsNormal(pB, neg(n));
     const contactPoints = pts.map((pt) => {
       const rSurfA = vec3(sub(pt.position, bPoseA.position));
       const rSurfB = vec3(sub(pt.position, bPoseB.position));
-      const rCoreA = pA.halfSpace
-        ? ([0, 0, 0] as [number, number, number])
-        : vec3(sub(sub(pt.position, scale(n, pA.radius)), bPoseA.position));
-      const rCoreB = pB.halfSpace
-        ? ([0, 0, 0] as [number, number, number])
-        : vec3(sub(add(pt.position, scale(n, pB.radius)), bPoseB.position));
-      const cBias = dot(n, sub(cross(wB, cross(wB, rCoreB)), cross(wA, cross(wA, rCoreA))));
-      let curvBias = 0;
-      if (curvedBoth && near.coreGap > 1e-9) {
-        const vCore = sub(add(vB, cross(wB, rCoreB)), add(vA, cross(wA, rCoreA)));
-        const vnC = dot(n, vCore);
-        const vp = sub(vCore, scale(n, vnC));
-        curvBias = dot(vp, vp) / near.coreGap;
+      const rCoreA = vec3(sub(rSurfA, scale(n, pA.radius)));
+      const rCoreB = vec3(add(rSurfB, scale(n, pB.radius)));
+      const vCoreA = add(vA, cross(wA, rCoreA));
+      const vCoreB = add(vB, cross(wB, rCoreB));
+      const vCore = sub(vCoreB, vCoreA);
+      const aCoreA = cross(wA, cross(wA, rCoreA));
+      const aCoreB = cross(wB, cross(wB, rCoreB));
+      // Rate of the contact normal: it turns with a face, or follows two round cores.
+      let nRate: Vec = [0, 0, 0];
+      let normalBias: number;
+      if (faceA || faceB) {
+        // Gap = m . (core point of the other body - point of the face), with m fixed in the face.
+        const w = faceA ? wA : wB;
+        const m = faceA ? n : neg(n);
+        const mRate = cross(w, m);
+        nRate = faceA ? mRate : neg(mRate);
+        const slide = faceA
+          ? sub(vCoreB, add(vA, cross(wA, rSurfA)))
+          : sub(vCoreA, add(vB, cross(wB, rSurfB)));
+        const aFace = cross(w, cross(w, faceA ? rSurfA : rSurfB));
+        normalBias =
+          dot(m, sub(faceA ? aCoreB : aCoreA, aFace)) +
+          2 * dot(mRate, slide) +
+          dot(cross(w, mRate), scale(m, faceA ? pB.radius : pA.radius));
+      } else {
+        normalBias = dot(n, sub(aCoreB, aCoreA));
+        if (curvedBoth && near.coreGap > 1e-9) {
+          const across = sub(vCore, scale(n, dot(n, vCore)));
+          normalBias += dot(across, across) / near.coreGap;
+          nRate = scale(across, 1 / near.coreGap);
+        }
       }
+      // Velocity-dependent part of the relative acceleration at the moving contact point.
+      // The point follows the round side, so the spin of a ball about the normal adds nothing.
+      const pointRate = faceB
+        ? add(vCoreA, scale(nRate, pA.radius))
+        : sub(vCoreB, scale(nRate, pB.radius));
+      const stickA = faceA
+        ? cross(wA, sub(pointRate, vA))
+        : add(aCoreA, scale(cross(wA, nRate), pA.radius));
+      const stickB = faceB
+        ? cross(wB, sub(pointRate, vB))
+        : sub(aCoreB, scale(cross(wB, nRate), pB.radius));
       const relVel = sub(add(vB, cross(wB, rSurfB)), add(vA, cross(wA, rSurfA)));
       const vn = dot(n, relVel);
       const vt = vec3(sub(relVel, scale(n, vn)));
@@ -999,13 +1064,100 @@ export function prepareRigidEvents(
         gap: -pt.depth,
         rSurfA,
         rSurfB,
-        normalBias: cBias + curvBias,
+        normalBias,
+        stickBias: sub(stickB, stickA),
         vn,
         vt,
         vtSpeed: length(vt),
       };
     });
-    return { near, n, points: contactPoints };
+    const center = scale(
+      contactPoints.reduce<number[]>((sum, p) => add(sum, p.position), [0, 0, 0]),
+      1 / contactPoints.length
+    );
+    return {
+      near,
+      n,
+      points: contactPoints,
+      center,
+      spin: flat || contactPoints.length < 2 ? 0 : dot(n, sub(wB, wA)),
+      /** Fastest sliding speed of the patch. */
+      speed: Math.max(...contactPoints.map((p) => p.vtSpeed)),
+    };
+  }
+  type ContactEval = ReturnType<typeof evaluateContactPair>;
+
+  const slipOf = (velocity: Vec, spin: number): Slip | undefined => {
+    const size = Math.hypot(...velocity, spin);
+    return size > 0 ? ([...vec3(velocity), spin].map((v) => v / size) as Slip) : undefined;
+  };
+
+  /** Slip of the patch from the present velocities. */
+  function liveSlip(ev: ContactEval): Slip | undefined {
+    const sum = ev.points.reduce<number[]>((s, p) => add(s, p.vt), [0, 0, 0]);
+    return slipOf(scale(sum, 1 / ev.points.length), ev.spin);
+  }
+
+  /** Sliding direction of a patch point for a given slip, not normalized. */
+  const slipAt = (ev: ContactEval, slip: Slip, position: Vec) =>
+    add(slip.slice(0, 3), scale(cross(ev.n, sub(position, ev.center)), slip[3]));
+
+  /** Mean of `values` along the slip, per unit of its RMS size over the patch. */
+  function alongSlip(ev: ContactEval, slip: Slip, values: (p: number) => Vec): number {
+    let sum = 0;
+    let square = 0;
+    ev.points.forEach((pt, p) => {
+      const d = slipAt(ev, slip, pt.position);
+      sum += dot(d, values(p));
+      square += dot(d, d);
+    });
+    return square > 0 ? sum / Math.sqrt(square * ev.points.length) : 0;
+  }
+  const slipSpeed = (ev: ContactEval, slip: Slip) => alongSlip(ev, slip, (p) => ev.points[p]!.vt);
+
+  /**
+   * Friction reserve of a sticking patch, and the slip that starts when it is negative.
+   * The normal forces share the friction force and its moment about the normal as
+   * f = n (a + b x r), which a rigid patch slides along. The reserve compares the work of
+   * this load on that slip with the work of the Coulomb limit. With no moment it is mu N - |F|.
+   */
+  function stickReserve(
+    ev: ContactEval,
+    mu: number,
+    normals: readonly number[],
+    forces: readonly Vec[]
+  ): { reserve: number; slip: Slip | undefined } {
+    const weights = normals.map((v) => Math.max(0, v));
+    const total = weights.reduce((s, v) => s + v, 0);
+    const force = forces.reduce<number[]>((s, f) => add(s, f), [0, 0, 0]);
+    if (total <= 0) return { reserve: -length(force), slip: slipOf(neg(force), 0) };
+    const center = scale(
+      ev.points.reduce<number[]>((s, pt, p) => add(s, scale(pt.position, weights[p]!)), [0, 0, 0]),
+      1 / total
+    );
+    let moment = 0;
+    let polar = 0;
+    let size = 0;
+    ev.points.forEach((pt, p) => {
+      const r = sub(pt.position, center);
+      moment += dot(ev.n, cross(r, forces[p]!));
+      polar += weights[p]! * dot(r, r);
+      size = Math.max(size, dot(r, r));
+    });
+    const a = scale(force, 1 / total);
+    const b = !flat && polar > 1e-12 * total * size ? moment / polar : 0;
+    const at = (position: Vec) => add(a, scale(cross(ev.n, sub(position, center)), b));
+    let work = 0;
+    let limit = 0;
+    ev.points.forEach((pt, p) => {
+      const share = length(at(pt.position));
+      work += weights[p]! * share * share;
+      limit += weights[p]! * share;
+    });
+    return {
+      reserve: mu * total - (limit > 0 ? (total * work) / limit : 0),
+      slip: slipOf(neg(at(ev.center)), -b),
+    };
   }
 
   function evaluateStop(world: World, stop: StopSpec, x: Float64Array) {
@@ -1020,7 +1172,7 @@ export function prepareRigidEvents(
 
     if (stop.kind === 'angle') {
       const axis = directionToWorld(poseA, j.localAxisA);
-      const q = jointAngle(dims, poseA, poseB, j, axis);
+      const q = jointAngle(j, poseA, poseB, axis);
       const dir = vec3(scale(axis, sgn));
       const speed = dot(dir, sub(wB, wA));
       return {
@@ -1239,6 +1391,7 @@ export function prepareRigidEvents(
         if (!mode.active) continue;
         const ev = pairEvals[i]!;
         const mask = pointMasks[i]!;
+        const forward = slipSpeed(ev, mode.slip) > 1e-12;
         const [t1, t2] = flat ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])] : perpBasis(ev.n);
         for (let p = 0; p < ev.points.length; p++) {
           if (!mask[p]) continue;
@@ -1246,13 +1399,14 @@ export function prepareRigidEvents(
           let slipDir: [number, number, number] | undefined;
           let mu = 0;
           if (pair.friction > 0 && !mode.sticking) {
-            mu = pair.friction;
-            // Smooth direction locking: if trial velocity is on same side as slipDir, use live unit(vt), else freeze to slipDir
-            const proj = dot(pt.vt, mode.slipDir);
-            slipDir =
-              proj > 1e-12 && pt.vtSpeed > 1e-12
-                ? vec3(scale(pt.vt, 1 / pt.vtSpeed))
-                : mode.slipDir;
+            // While the patch moves on along its slip, each point uses its own velocity.
+            // At a reversal the direction stays on the slip until the event.
+            const live = forward && pt.vtSpeed > 1e-12;
+            const dir = unit(live ? pt.vt : slipAt(ev, mode.slip, pt.position), 1e-12);
+            if (dir) {
+              mu = pair.friction;
+              slipDir = vec3(dir);
+            }
           }
           rows.push({
             a: pair.entryA,
@@ -1263,15 +1417,13 @@ export function prepareRigidEvents(
             bias: pt.normalBias,
             kind: 'normal',
             group: i,
+            point: p,
             mu,
             slipDir,
             rSurfA: pt.rSurfA,
             rSurfB: pt.rSurfB,
           });
           if (pair.friction > 0 && mode.sticking) {
-            const wA = angVel(pair.entryA, x);
-            const wB = angVel(pair.entryB, x);
-            const tBias = sub(cross(wB, cross(wB, pt.rSurfB)), cross(wA, cross(wA, pt.rSurfA)));
             const tangents = flat ? [t1] : [t1, t2];
             for (const tk of tangents) {
               rows.push({
@@ -1280,9 +1432,10 @@ export function prepareRigidEvents(
                 lin: tk,
                 angA: vec3(cross(pt.rSurfA, tk)),
                 angB: vec3(cross(pt.rSurfB, tk)),
-                bias: dot(tk, tBias),
+                bias: dot(tk, pt.stickBias),
                 kind: 'stick',
                 group: i,
+                point: p,
               });
             }
           }
@@ -1326,23 +1479,24 @@ export function prepareRigidEvents(
       if (!dropped) break;
     }
 
-    // Aggregate reactions per contact pair, stop, and rope
-    const contactNormalSum = new Float64Array(contactPairs.length);
-    const contactStickForce = contactPairs.map(() => [0, 0, 0] as [number, number, number]);
+    // Aggregate reactions per contact point, stop, and rope
+    const contactNormals = pairEvals.map((ev) => ev.points.map(() => 0));
+    const contactStick = pairEvals.map((ev) => ev.points.map((): number[] => [0, 0, 0]));
     const stopReaction = new Float64Array(stops.length);
     const ropeReaction = new Float64Array(ropes.length);
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r]!;
       const lam = lambdas[r]!;
-      if (row.kind === 'normal') contactNormalSum[row.group]! += lam;
+      if (row.kind === 'normal') contactNormals[row.group]![row.point!]! += lam;
       else if (row.kind === 'stick') {
-        const f = contactStickForce[row.group]!;
-        f[0] += lam * row.lin[0];
-        f[1] += lam * row.lin[1];
-        f[2] += lam * row.lin[2];
+        const forces = contactStick[row.group]!;
+        forces[row.point!] = add(forces[row.point!]!, scale(row.lin, lam));
       } else if (row.kind === 'stop') stopReaction[row.group]! += lam;
       else if (row.kind === 'rope') ropeReaction[row.group]! += lam;
     }
+    const contactNormalSum = contactNormals.map((list) => list.reduce((s, v) => s + v, 0));
+    const reserveOf = (i: number) =>
+      stickReserve(pairEvals[i]!, contactPairs[i]!.friction, contactNormals[i]!, contactStick[i]!);
 
     return {
       pairEvals,
@@ -1350,7 +1504,7 @@ export function prepareRigidEvents(
       ropeEvals,
       deltaAccel,
       contactNormalSum,
-      contactStickForce,
+      reserveOf,
       stopReaction,
       ropeReaction,
     };
@@ -1378,14 +1532,10 @@ export function prepareRigidEvents(
         if (!mode.active) {
           indicatorsOut[pair.frictionIndicator] = 1;
         } else if (mode.sticking) {
-          const ft = length(res.contactStickForce[i]!);
-          indicatorsOut[pair.frictionIndicator] =
-            pair.friction * Math.max(0, res.contactNormalSum[i]!) - ft;
+          indicatorsOut[pair.frictionIndicator] = res.reserveOf(i).reserve;
         } else {
-          // Use deepest contact point tangential velocity along locked slip direction;
-          // offset by +1e-15 so breakaway from exact rest (v_t = 0, a_t > 0) stays strictly positive
-          const pt = ev.points[0]!;
-          indicatorsOut[pair.frictionIndicator] = dot(pt.vt, mode.slipDir) + 1e-15;
+          // Offset by 1e-15 so breakaway from exact rest (v_t = 0, a_t > 0) stays strictly positive
+          indicatorsOut[pair.frictionIndicator] = slipSpeed(ev, mode.slip) + 1e-15;
         }
       }
     }
@@ -1720,36 +1870,37 @@ export function prepareRigidEvents(
         }
         mode.active = true;
         if (pair.friction > 0) {
-          const crossedSlip = !mode.sticking && dot(pt0.vt, mode.slipDir) <= VEL_EPS;
-          if (pt0.vtSpeed <= VEL_EPS || (crossedSlip && pt0.vtSpeed <= 1e-5)) {
-            if (pt0.vtSpeed > 0) {
+          const crossedSlip = !mode.sticking && slipSpeed(ev, mode.slip) <= VEL_EPS;
+          if (ev.speed <= VEL_EPS || (crossedSlip && ev.speed <= 1e-5)) {
+            if (ev.speed > 0) {
               // Snap tiny residual tangential crossing velocity to exact rest
               const [t1, t2] = flat
                 ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])]
                 : perpBasis(ev.n);
-              for (const tk of flat ? [t1] : [t1, t2]) {
-                const fRow: ConstraintRow = {
+              const tangentRows = ev.points.flatMap((pt) =>
+                (flat ? [t1] : [t1, t2]).map((tk): ConstraintRow => ({
                   a: pair.entryA,
                   b: pair.entryB,
                   lin: tk,
-                  angA: vec3(cross(pt0.rSurfA, tk)),
-                  angB: vec3(cross(pt0.rSurfB, tk)),
+                  angA: vec3(cross(pt.rSurfA, tk)),
+                  angB: vec3(cross(pt.rSurfB, tk)),
                   bias: 0,
                   kind: 'stick',
                   group: i,
-                };
-                const em = effMassOf(fRow);
-                if (em > 0) {
-                  const imp = -em * rowVel(fRow, x);
-                  applyBodyDeltaVel(
-                    world,
-                    x,
-                    fRow.a,
-                    scale(fRow.lin, -imp),
-                    scale(fRow.angA, -imp)
-                  );
-                  applyBodyDeltaVel(world, x, fRow.b, scale(fRow.lin, imp), scale(fRow.angB, imp));
+                }))
+              );
+              for (let sweep = 0; sweep < 20; sweep++) {
+                let largest = 0;
+                for (const fRow of tangentRows) {
+                  const residual = rowVel(fRow, x);
+                  const imp = -effMassOf(fRow) * residual;
+                  if (imp === 0) continue;
+                  largest = Math.max(largest, Math.abs(residual));
+                  const { lin, angA, angB } = fRow;
+                  applyBodyDeltaVel(world, x, fRow.a, scale(lin, -imp), scale(angA, -imp));
+                  applyBodyDeltaVel(world, x, fRow.b, scale(lin, imp), scale(angB, imp));
                 }
+                if (largest < 1e-14) break;
               }
               projectLockedVelocities(x);
               syncWorldFromState(world, x);
@@ -1757,7 +1908,7 @@ export function prepareRigidEvents(
             mode.sticking = true;
           } else {
             mode.sticking = false;
-            mode.slipDir = vec3(scale(pt0.vt, 1 / pt0.vtSpeed));
+            mode.slip = liveSlip(ev) ?? mode.slip;
           }
         } else {
           mode.sticking = false;
@@ -1841,39 +1992,37 @@ export function prepareRigidEvents(
             }
           } else if (pair.friction > 0) {
             if (mode.sticking) {
-              const fStick = res.contactStickForce[i]!;
-              const ft = length(fStick);
-              if (ft > pair.friction * res.contactNormalSum[i]! + 1e-12) {
+              const { reserve, slip } = res.reserveOf(i);
+              if (reserve < -1e-12) {
                 mode.sticking = false;
-                mode.slipDir = vec3(scale(fStick, -1 / ft));
+                mode.slip = slip ?? mode.slip;
                 modeChanged = true;
               }
             } else {
-              if (pt0.vtSpeed <= VEL_EPS) {
-                // Only arrest back to sticking if sliding does not accelerate forward along slipDir
+              if (ev.speed <= VEL_EPS) {
+                // Only arrest back to sticking if sliding does not accelerate forward along the slip
                 const totalAccel = freeAccel.map((v, k) => v + res.deltaAccel[k]!);
-                const wA = angVel(pair.entryA, x);
-                const wB = angVel(pair.entryB, x);
-                const tBias = sub(
-                  cross(wB, cross(wB, pt0.rSurfB)),
-                  cross(wA, cross(wA, pt0.rSurfA))
-                );
-                const tRow: ConstraintRow = {
-                  a: pair.entryA,
-                  b: pair.entryB,
-                  lin: mode.slipDir,
-                  angA: vec3(cross(pt0.rSurfA, mode.slipDir)),
-                  angB: vec3(cross(pt0.rSurfB, mode.slipDir)),
-                  bias: dot(mode.slipDir, tBias),
-                  kind: 'stick',
-                  group: i,
+                const accelAt = (p: number) => {
+                  const pt = ev.points[p]!;
+                  const d = vec3(unit(slipAt(ev, mode.slip, pt.position)) ?? [0, 0, 0]);
+                  const tRow: ConstraintRow = {
+                    a: pair.entryA,
+                    b: pair.entryB,
+                    lin: d,
+                    angA: vec3(cross(pt.rSurfA, d)),
+                    angB: vec3(cross(pt.rSurfB, d)),
+                    bias: dot(d, pt.stickBias),
+                    kind: 'stick',
+                    group: i,
+                  };
+                  return scale(d, rowAcc(tRow, totalAccel) + tRow.bias);
                 };
-                if (rowAcc(tRow, totalAccel) + tRow.bias <= 1e-12) {
+                if (alongSlip(ev, mode.slip, accelAt) <= 1e-12) {
                   mode.sticking = true;
                   modeChanged = true;
                 }
-              } else if (dot(pt0.vt, mode.slipDir) <= 0) {
-                mode.slipDir = vec3(scale(pt0.vt, 1 / pt0.vtSpeed));
+              } else if (slipSpeed(ev, mode.slip) <= 0) {
+                mode.slip = liveSlip(ev) ?? mode.slip;
                 modeChanged = true;
               }
             }
@@ -1892,9 +2041,8 @@ export function prepareRigidEvents(
           };
           if (rowAcc(nRow, totalAccel) + nRow.bias < -1e-9) {
             mode.active = true;
-            mode.sticking = pair.friction > 0 && pt0.vtSpeed <= VEL_EPS;
-            if (pair.friction > 0 && !mode.sticking)
-              mode.slipDir = vec3(scale(pt0.vt, 1 / pt0.vtSpeed));
+            mode.sticking = pair.friction > 0 && ev.speed <= VEL_EPS;
+            if (pair.friction > 0 && !mode.sticking) mode.slip = liveSlip(ev) ?? mode.slip;
             modeChanged = true;
           }
         }

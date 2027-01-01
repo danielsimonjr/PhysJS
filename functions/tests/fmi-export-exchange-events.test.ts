@@ -1059,4 +1059,343 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     const rates = fmu.getContinuousStateDerivatives(13);
     expect(Array.from(rates.slice(0, 7), (v) => v + 0)).toEqual([0, 2, 1, 0, 0, 0, 3]);
   });
+
+  const ground = (body: object = {}, collider: object = {}) => ({
+    id: 'floor',
+    body: { type: 'static', ...body },
+    colliders: [
+      { shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1, friction: 0, ...collider },
+    ],
+  });
+  const solid = (shape: object, friction = 0) => ({
+    id: 'solid',
+    body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
+    colliders: [{ shape, density: 1, contributesMass: false, friction }],
+  });
+  const launch = (
+    assets: object[],
+    instances: object[],
+    joints: object[] = [],
+    gravity = [0, -10, 0]
+  ) => {
+    const scenario = { version: 1, world: { dims: 3, gravity }, assets, instances, joints };
+    const model = exportFmi3ModelExchange(scenario as unknown as Scenario, {
+      modelIdentifier: 'Rigid',
+      ports: [{ name: 'b', body: 'b', loads: true }],
+    });
+    const unit = model.instantiate();
+    const host = startFmi3ModelExchange(model.description, unit, { maxStep: 0.005 });
+    /** Rates of the last body: velocity at 7, angular velocity at 10. */
+    const rates = () => unit.getContinuousStateDerivatives().slice(-13);
+    const states = () => unit.getContinuousStates().slice(-13);
+    return { model, unit, host, rates, states };
+  };
+  const frame = { id: 'frame', body: { type: 'static' } };
+  const free = { id: 'solid', body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] } };
+
+  it('measures a hinge angle like the solver when the body frames differ or the quaternion changes sign', () => {
+    const quarter = Math.SQRT1_2;
+    const { unit, host, states } = launch(
+      [frame, free],
+      [
+        { id: 'base', asset: 'frame' },
+        { id: 'b', asset: 'solid', rotation: [quarter, quarter, 0, 0] },
+      ],
+      [
+        {
+          id: 'hinge',
+          type: 'hinge',
+          bodyA: 'base',
+          bodyB: 'b',
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+          axis: [0, 0, 1],
+          limits: [-0.2, 0.3],
+        },
+      ],
+      [0, 0, 0]
+    );
+    host.advance(1, { 'b.torque.z': 1 });
+    // The body stops at 0.3 rad about Z after the quarter turn about X.
+    expect(states()[3]).toBeCloseTo(Math.cos(0.15) * quarter, 8);
+    expect(states()[6]).toBeCloseTo(Math.sin(0.15) * quarter, 8);
+    expect(states()[12]).toBeCloseTo(0, 8);
+    host.advance(0.05, { 'b.torque.z': -1 });
+    const gaps = unit.getEventIndicators();
+    const mirrored = unit.getContinuousStates();
+    for (let k = 3; k < 7; k++) mirrored[k]! *= -1;
+    unit.setContinuousStates(mirrored);
+    unit.getEventIndicators().forEach((gap, k) => expect(gap).toBeCloseTo(gaps[k]!, 12));
+    expect(gaps[0]! + gaps[1]!).toBeCloseTo(0.5, 12);
+  });
+
+  it('ignores the joints and colliders of a disabled static body', () => {
+    const { model, host } = launch(
+      [ground({ enabled: false }), solid({ type: 'sphere', radius: 0.5 })],
+      [
+        { id: 'ground', asset: 'floor' },
+        { id: 'b', asset: 'solid', position: [0, 2, 0] },
+      ],
+      [
+        {
+          id: 'weld',
+          type: 'fixed',
+          bodyA: 'ground',
+          bodyB: 'b',
+          anchorA: [0, 2, 0],
+          anchorB: [0, 2, 0],
+          collideConnected: true,
+        },
+      ]
+    );
+    expect(model.description.eventIndicators).toBe(0);
+    host.advance(1);
+    expect(host.real('b.pos.y')).toBeCloseTo(-3, 8);
+  });
+
+  it('keeps the anchors of a zero-length distance joint together', () => {
+    const { host } = launch(
+      [frame, free],
+      [
+        { id: 'base', asset: 'frame' },
+        { id: 'b', asset: 'solid', position: [1, 0, 0], linearVelocity: [0, 0, 2] },
+      ],
+      [
+        {
+          id: 'pin',
+          type: 'distance',
+          bodyA: 'base',
+          bodyB: 'b',
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+          restLength: 0,
+        },
+      ]
+    );
+    host.advance(0.5);
+    const p = ['x', 'y', 'z'].map((k) => host.real('b.pos.' + k));
+    expect(Math.hypot(...p)).toBeCloseTo(1, 6);
+    expect(p[1]!).toBeLessThan(-0.1);
+  });
+
+  it('holds a joint with equal limits in both directions without events', () => {
+    const scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0] },
+      assets: [],
+      instances: [],
+      reduced: {
+        mechanisms: [
+          {
+            id: 'arm',
+            model: {
+              links: [
+                {
+                  id: 'pend',
+                  type: 'revolute',
+                  mass: 1,
+                  inertia: [1, 1, 1],
+                  coordinate: 0.1,
+                  speed: 2,
+                  limits: [0.1, 0.1],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    } as unknown as Scenario;
+    const model = exportFmi3ModelExchange(scenario, {
+      modelIdentifier: 'Held',
+      ports: [{ name: 'pend', mechanism: 'arm', link: 'pend', loads: true }],
+    });
+    const unit = model.instantiate();
+    const reduced = startFmi3ModelExchange(model.description, unit, { maxStep: 0.01 });
+    const rigid = launch(
+      [frame, free],
+      [
+        { id: 'base', asset: 'frame' },
+        { id: 'b', asset: 'solid', linearVelocity: [2, 0, 0] },
+      ],
+      [
+        {
+          id: 'rail',
+          type: 'prismatic',
+          bodyA: 'base',
+          bodyB: 'b',
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+          axis: [1, 0, 0],
+          limits: [0, 0],
+        },
+      ],
+      [0, 0, 0]
+    );
+    expect(rigid.model.description.eventIndicators).toBe(0);
+    for (const load of [3, -3, 0]) {
+      reduced.advance(0.1, { 'pend.torque.z': load });
+      expect(unit.getContinuousStates()[0]).toBeCloseTo(0.1, 12);
+      expect(unit.getContinuousStates()[1]).toBeCloseTo(0, 12);
+      rigid.host.advance(0.1, { 'b.force.x': load });
+      expect(rigid.host.real('b.pos.x')).toBeCloseTo(0, 12);
+      expect(rigid.host.real('b.pos_dt.x')).toBeCloseTo(0, 12);
+    }
+  });
+
+  it('refuses bilateral joints whose anchors start apart', () => {
+    const start = (type: string, anchorA: number[], extra: object = {}) =>
+      launch(
+        [frame, free],
+        [
+          { id: 'base', asset: 'frame' },
+          { id: 'b', asset: 'solid' },
+        ],
+        [{ id: 'j', type, bodyA: 'base', bodyB: 'b', anchorA, anchorB: [0, 0, 0], ...extra }]
+      );
+    const axis = [0, 1, 0];
+    for (const [type, extra] of [
+      ['fixed', {}],
+      ['spherical', {}],
+      ['hinge', { axis }],
+      ['prismatic', { axis }],
+      ['cylindrical', { axis }],
+      ['pointOnLine', { axis }],
+    ] as const) {
+      expect(() => start(type, [0.1, 0, 0], extra)).toThrow('inconsistent initial ' + type);
+      start(type, [0, 0, 0], extra);
+    }
+    for (const type of ['planar', 'pointOnPlane'])
+      expect(() => start(type, [0, 0.1, 0], { axis })).toThrow('inconsistent initial ' + type);
+    // Travel along a free axis is not an error.
+    start('prismatic', [0, 0.1, 0], { axis });
+    start('pointOnPlane', [0.1, 0, 0], { axis });
+  });
+
+  it('follows the turning normal of a moving half-space or box face', () => {
+    const turn = 0.5;
+    const radius = 0.5;
+    for (const [shape, depth] of [
+      [{ type: 'halfSpace', normal: [0, 1, 0] }, 0],
+      [{ type: 'box', halfExtents: [5, 0.5, 5] }, 0.5],
+    ] as const) {
+      const { rates } = launch(
+        [ground({ type: 'kinematic-velocity' }, { shape }), solid({ type: 'sphere', radius })],
+        [
+          { id: 'ground', asset: 'floor', position: [0, -depth, 0], angularVelocity: [0, 0, turn] },
+          { id: 'b', asset: 'solid', position: [0, radius, 0], linearVelocity: [1, 0, 0] },
+        ]
+      );
+      // The gap n . (c - o) keeps its value: a = 2 w u + w^2 (height above the pivot).
+      expect(rates()[8]).toBeCloseTo(2 * turn + turn * turn * (radius + depth), 9);
+    }
+  });
+
+  it('rolls a spinning ball straight on a floor and in a circle on a turntable', () => {
+    const ball = solid({ type: 'sphere', radius: 0.5 }, 1);
+    const straight = launch(
+      [ground({}, { friction: 1 }), ball],
+      [
+        { id: 'ground', asset: 'floor' },
+        {
+          id: 'b',
+          asset: 'solid',
+          position: [0, 0.5, 0],
+          linearVelocity: [1, 0, 0],
+          angularVelocity: [0, 3, -2],
+        },
+      ]
+    );
+    straight.host.advance(1);
+    expect(straight.host.real('b.pos.x')).toBeCloseTo(1, 8);
+    expect(straight.host.real('b.pos.z')).toBeCloseTo(0, 8);
+
+    // A uniform ball on a table with speed W turns its velocity at 2 W / 7.
+    const table = 2;
+    const { host } = launch(
+      [ground({ type: 'kinematic-velocity' }, { friction: 1 }), ball],
+      [
+        { id: 'ground', asset: 'floor', angularVelocity: [0, table, 0] },
+        {
+          id: 'b',
+          asset: 'solid',
+          position: [1, 0.5, 0],
+          linearVelocity: [0.3, 0, 0],
+          angularVelocity: [2 * table, 0, -0.6],
+        },
+      ]
+    );
+    host.advance(1);
+    const angle = (2 * table) / 7;
+    expect(host.real('b.pos_dt.x')).toBeCloseTo(0.3 * Math.cos(angle), 6);
+    expect(host.real('b.pos_dt.z')).toBeCloseTo(-0.3 * Math.sin(angle), 6);
+  });
+
+  it('limits the friction moment of a box that turns on a floor', () => {
+    const mu = 0.5;
+    const box = solid({ type: 'box', halfExtents: [0.4, 0.1, 0.3] }, mu);
+    const start = (spin: number) =>
+      launch(
+        [ground({}, { friction: mu }), box],
+        [
+          { id: 'ground', asset: 'floor' },
+          { id: 'b', asset: 'solid', position: [0, 0.1, 0], angularVelocity: [0, spin, 0] },
+        ]
+      );
+    // Each corner carries a quarter of 10 N at 0.5 m, so the capacity is 0.5 x 10 x 0.5 N m.
+    const capacity = mu * 10 * 0.5;
+    for (const sign of [1, -1]) {
+      const { host, rates, states } = start(0);
+      host.advance(0.02, { 'b.torque.y': sign * (capacity - 0.1) });
+      expect(states()[11]).toBeCloseTo(0, 9);
+      host.advance(0.02, { 'b.torque.y': sign * (capacity + 0.1) });
+      expect(rates()[11]).toBeCloseTo(sign * 1, 6);
+      expect(states()[11]).toBeCloseTo(sign * 0.02, 6);
+    }
+    // Friction takes 25 rad/s^2 from a free spin and stops it after 0.2 s.
+    const { host, states } = start(5);
+    host.advance(0.1);
+    expect(states()[11]).toBeCloseTo(2.5, 6);
+    host.advance(0.2);
+    expect(states()[11]).toBeCloseTo(0, 8);
+    expect(Math.hypot(states()[0]!, states()[2]!)).toBeLessThan(1e-8);
+    // A straight push keeps the limit mu N.
+    const push = start(0);
+    push.host.advance(0.02, { 'b.force.x': mu * 10 - 0.1 });
+    expect(push.states()[7]).toBeCloseTo(0, 9);
+    push.host.advance(0.02, { 'b.force.x': mu * 10 + 0.1 });
+    expect(push.rates()[7]).toBeCloseTo(0.1, 6);
+  });
+
+  it('refuses a restored slip direction that does not have unit length', () => {
+    const { unit } = launch(
+      [ground({}, { friction: 0.5 }), solid({ type: 'sphere', radius: 0.5 }, 0.5)],
+      [
+        { id: 'ground', asset: 'floor' },
+        { id: 'b', asset: 'solid', position: [0, 0.5, 0], linearVelocity: [1, 0, 0] },
+      ]
+    );
+    const saved = unit.getFmuState!();
+    unit.setFmuState!(saved);
+    for (const first of [0, 2, Number.NaN]) {
+      const broken = saved.slice();
+      // The slip of the only contact fills the last 32 bytes.
+      broken.fill(0, broken.length - 32);
+      new DataView(broken.buffer).setFloat64(broken.length - 32, first, true);
+      expect(() => unit.setFmuState!(broken)).toThrow('unit length');
+    }
+  });
+
+  it('removes only the contact of the pair for a filter joint', () => {
+    const { model, host } = launch(
+      [ground(), solid({ type: 'sphere', radius: 0.5 })],
+      [
+        { id: 'ground', asset: 'floor' },
+        { id: 'b', asset: 'solid', position: [0, 2, 0] },
+      ],
+      [{ id: 'skip', type: 'filter', bodyA: 'ground', bodyB: 'b', anchorA: [0, 2, 0] }]
+    );
+    expect(model.description.eventIndicators).toBe(0);
+    host.advance(1);
+    expect(host.real('b.pos.y')).toBeCloseTo(-3, 8);
+  });
 });

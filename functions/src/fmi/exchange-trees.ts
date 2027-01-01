@@ -20,6 +20,8 @@ interface TreeStopSpec {
 const POS_CLEAR = 1e-11;
 const TOUCH_EPS = 1e-9;
 const VEL_EPS = 1e-9;
+/** Equal limits leave no travel. The stop then holds the link in both directions. */
+const isHeld = (s: TreeStopSpec) => s.lower === s.upper;
 const DUMMY_LOOP = Object.freeze({ stabilization: 0, impulse: new Float64Array(1) });
 
 function applyDrives(m: Multibody, efforts: Float64Array, out?: Float64Array) {
@@ -62,7 +64,7 @@ function buildActiveStopRows(
   const rows: ProjectionRow[] = [];
   const activeStops: { stop: TreeStopSpec; side: 1 | 2 }[] = [];
   for (const stop of stops) {
-    const state = modes[stop.modeIndex]!;
+    const state = isHeld(stop) ? 1 : modes[stop.modeIndex]!;
     if (state !== 1 && state !== 2) continue;
     const jac = new Array<number>(m.velocity.length).fill(0);
     jac[stop.dof] = state === 1 ? 1 : -1;
@@ -202,6 +204,11 @@ export function exchangeTrees(
               reactionByMode.set(activeStops[k]!.stop.modeIndex, reactions[extraOffset + k]!);
             }
             for (const stop of stops) {
+              if (isHeld(stop)) {
+                // No event can release this stop.
+                indicatorsOut[stop.lowerIndicator] = indicatorsOut[stop.upperIndicator] = 1;
+                continue;
+              }
               const q = m.position[stop.qIndex]!;
               const st = modes[stop.modeIndex]!;
               indicatorsOut[stop.lowerIndicator] =
@@ -252,7 +259,8 @@ export function exchangeTrees(
           const diag = effDiag[i]!.d;
           if (diag <= 1e-18) continue;
           let targetImpulse = impulses[i]!;
-          if (atLower) targetImpulse = Math.max(0, impulses[i]! - v / diag);
+          if (isHeld(s)) targetImpulse = impulses[i]! - v / diag;
+          else if (atLower) targetImpulse = Math.max(0, impulses[i]! - v / diag);
           else if (atUpper) targetImpulse = Math.min(0, impulses[i]! - v / diag);
           const delta = targetImpulse - impulses[i]!;
           if (Math.abs(delta) > 0) {
@@ -269,7 +277,11 @@ export function exchangeTrees(
       for (const s of stops) {
         const q = m.position[s.qIndex]!;
         const v = m.velocity[s.dof]!;
-        if (q - s.lower <= TOUCH_EPS) {
+        if (isHeld(s)) {
+          m.position[s.qIndex] = s.lower;
+          m.velocity[s.dof] = 0;
+          modes[s.modeIndex] = 1;
+        } else if (q - s.lower <= TOUCH_EPS) {
           if (v > VEL_EPS) {
             modes[s.modeIndex] = 0;
             if (q - s.lower <= POS_CLEAR) m.position[s.qIndex] = s.lower + POS_CLEAR;
@@ -307,6 +319,7 @@ export function exchangeTrees(
         }
         let changed = false;
         for (const s of stops) {
+          if (isHeld(s)) continue;
           const cur = modes[s.modeIndex]!;
           const q = m.position[s.qIndex]!;
           const v = m.velocity[s.dof]!;

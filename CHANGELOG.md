@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `readGnssSignal` evaluates each satellite at the time it sent the signal, not at the reception time. The ranges change by tens of metres.
 - `readGnssSignal` returns an invalid fix for singular or ill-conditioned satellite geometry. It returned `fixValid: true` with `gdop` 0. A GDOP above 1e5 is also an invalid fix. `INSTRUMENTS.md` states the rule, and the tests pin both sides of the limit.
 
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.

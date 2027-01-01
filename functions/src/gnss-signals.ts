@@ -113,7 +113,7 @@ export interface GnssOcclusionOptions {
 export interface GnssSignalOptions {
   /** Satellite constellation. Defaults to a 24-SV GPS-like Walker-Delta constellation. */
   readonly constellation?: readonly SatelliteEphemeris[];
-  /** Ephemeris evaluation time, seconds. Defaults to world.time. */
+  /** Reception time, seconds. Satellites are evaluated when they sent the signal. Defaults to world.time. */
   readonly timeSec?: number;
   /** Minimum satellite elevation angle, degrees in [0, 90). Default 5. */
   readonly elevationMaskDeg?: number;
@@ -538,6 +538,29 @@ function seededNormal(seed: number, sequence: number, prn: number, channel: numb
 }
 
 /**
+ * State of a satellite when it sent the signal that arrives at `timeSec`. The Sagnac term takes
+ * the rotation of the Earth during the travel, because both positions are in the rotating frame.
+ */
+function transmittingSatellite(
+  sv: SatelliteEphemeris,
+  timeSec: number,
+  receiver: readonly number[],
+  useSagnac: boolean
+) {
+  let travelM = 0;
+  // Each pass reduces the error by the satellite speed over the speed of light, about 1e-5.
+  for (let pass = 0; ; pass++) {
+    const state = propagateSatelliteEcef(sv, timeSec - travelM / c);
+    const [x, y] = state.positionEcef;
+    const diffEcef = sub(state.positionEcef, receiver);
+    const geometricRangeM = length(diffEcef);
+    const sagnacM = useSagnac ? (EARTH_OMEGA / c) * (x! * receiver[1]! - y! * receiver[0]!) : 0;
+    if (pass === 4) return { state, diffEcef, geometricRangeM, sagnacM };
+    travelM = geometricRangeM + sagnacM;
+  }
+}
+
+/**
  * Simulate GNSS satellite visibility, raycast occlusion, atmospheric/multipath pseudorange errors,
  * and solve a 4-state (ECEF position + receiver clock bias) weighted least-squares navigation fix.
  */
@@ -587,9 +610,12 @@ export function readGnssSignal(
   let satellitesInView = 0;
 
   for (const sv of constellation) {
-    const state = propagateSatelliteEcef(sv, timeSec);
-    const diffEcef = sub(state.positionEcef, trueEcef);
-    const geometricRangeM = length(diffEcef);
+    const { state, diffEcef, geometricRangeM, sagnacM } = transmittingSatellite(
+      sv,
+      timeSec,
+      trueEcef,
+      useSagnac
+    );
     const losEnu = rxFrame.toEnu(diffEcef);
     const sinEl = Math.max(-1, Math.min(1, losEnu[2]! / geometricRangeM));
     const elevationRad = Math.asin(sinEl);
@@ -639,11 +665,6 @@ export function readGnssSignal(
     }
 
     const used = !occluded || nlosBiasM !== undefined;
-
-    const sagnacM = useSagnac
-      ? (EARTH_OMEGA / c) *
-        (state.positionEcef[0]! * trueEcef[1]! - state.positionEcef[1]! * trueEcef[0]!)
-      : 0;
 
     let ionoDelayM = 0;
     if (options.ionosphere !== undefined) {

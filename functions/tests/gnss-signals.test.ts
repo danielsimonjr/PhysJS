@@ -113,9 +113,14 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const body = addBody(world, { type: 'static', position: [0, 0, 0] });
     const fullConstellation = createWalkerConstellation();
+    // The four highest satellites are almost singular: their GDOP is 4.6e4 at t = 0 and
+    // 1.1e5, above the limit, 0.075 s earlier. Signals travel for about 0.075 s, so this
+    // reception time keeps the satellites near their t = 0 positions.
+    const timeSec = 0.075;
     const full = readGnssSignal(world, { body }, MADISON, {
       constellation: fullConstellation,
       elevationMaskDeg: 5,
+      timeSec,
     });
     expect(full.fixValid).toBe(true);
 
@@ -130,6 +135,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const narrow = readGnssSignal(world, { body }, MADISON, {
       constellation: fullConstellation.filter((sv) => top4Prns.has(sv.prn)),
       elevationMaskDeg: 5,
+      timeSec,
     });
     expect(narrow.fixValid).toBe(true);
     expect(narrow.satellitesUsed).toBe(4);
@@ -140,6 +146,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const underdetermined = readGnssSignal(world, { body }, MADISON, {
       constellation: fullConstellation.filter((sv) => threePrns.has(sv.prn)),
       elevationMaskDeg: 5,
+      timeSec,
     });
     expect(underdetermined.fixValid).toBe(false);
     expect(underdetermined.satellitesUsed).toBe(3);
@@ -151,7 +158,10 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const body = addBody(world, { type: 'static', position: [0, 0, 0] });
     const constellation = createWalkerConstellation();
-    const full = readGnssSignal(world, { body }, MADISON, { constellation });
+    // The signals of these satellites travel for about 0.075 s, so the satellites send them near
+    // t = 0. The cases below are close to the GDOP limit and were chosen for the sky of t = 0.
+    const timeSec = 0.075;
+    const full = readGnssSignal(world, { body }, MADISON, { constellation, timeSec });
     const top = full.observations
       .filter((o) => o.used)
       .sort((a, b) => b.elevationDeg - a.elevationDeg)
@@ -169,7 +179,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
       meanAnomaly0Rad: sv.meanAnomaly0Rad + offsetRad,
     });
     const read = (sats: SatelliteEphemeris[]) =>
-      readGnssSignal(world, { body }, MADISON, { constellation: sats });
+      readGnssSignal(world, { body }, MADISON, { constellation: sats, timeSec });
 
     const singular = [
       // rank 1: one line of sight four times
@@ -389,6 +399,46 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
         expect(Math.sin(residual)).toBeCloseTo(0, 11);
         expect(Math.cos(residual)).toBeCloseTo(1, 11);
       }
+  });
+
+  it('observes each satellite where it was when it sent the signal', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const timeSec = 1000;
+    const { observations, fixValid } = readGnssSignal(world, { body }, MADISON, { timeSec });
+    expect(fixValid).toBe(true);
+    // Receiver in WGS84 coordinates.
+    const [lat, lon] = [MADISON.latitude, MADISON.longitude].map((x) => (x * Math.PI) / 180);
+    const e2 = 6.69437999014e-3;
+    const curvature = 6378137 / Math.sqrt(1 - e2 * Math.sin(lat!) ** 2);
+    const across = (curvature + MADISON.altitude) * Math.cos(lat!);
+    const receiver = [
+      across * Math.cos(lon!),
+      across * Math.sin(lon!),
+      (curvature * (1 - e2) + MADISON.altitude) * Math.sin(lat!),
+    ];
+    const constellation = createWalkerConstellation();
+    let largest = 0;
+    for (const o of observations.filter((x) => x.used)) {
+      const sv = constellation.find((x) => x.prn === o.prn)!;
+      // Turn the satellite into the frame of the reception time and solve distance = c x delay.
+      const distance = (delay: number) => {
+        const [x, y, z] = propagateSatelliteEcef(sv, timeSec - delay).positionEcef;
+        const turn = 7.2921151467e-5 * delay;
+        return Math.hypot(
+          x! * Math.cos(turn) + y! * Math.sin(turn) - receiver[0]!,
+          y! * Math.cos(turn) - x! * Math.sin(turn) - receiver[1]!,
+          z! - receiver[2]!
+        );
+      };
+      let d = distance(0);
+      for (let k = 0; k < 6; k++) d = distance(d / 299792458);
+      expect(Math.abs(o.geometricRangeM + o.sagnacM - d)).toBeLessThan(0.005);
+      const atReception = propagateSatelliteEcef(sv, timeSec).positionEcef;
+      const instant = Math.hypot(...atReception.map((x, k) => x - receiver[k]!));
+      largest = Math.max(largest, Math.abs(instant - o.geometricRangeM));
+    }
+    expect(largest).toBeGreaterThan(5);
   });
 
   it('does not count a collider behind a low satellite as an obstacle', () => {

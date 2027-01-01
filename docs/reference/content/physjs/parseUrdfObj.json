@@ -1,0 +1,47 @@
+{
+  "usage": "parseUrdfObj(text)",
+  "definition": "`parseUrdfObj(text)` parses a triangulated Wavefront OBJ text string into `{ vertices, indices }` suitable for a `UrdfMesh` returned from `importUrdf`'s `resolveMesh` callback.",
+  "details": [
+    "Reads `v x y z` vertex records into `vertices: number[][]` and triangulated `f a b c` face records into flat zero-based triples `indices: number[]`. Supports `v`, `v/vt`, `v//vn`, and `v/vt/vn` face tokens as well as 1-based positive and negative (relative to current vertex count) OBJ indices.",
+    "Strips `#` line comments and ignores visual/grouping directives `vt`, `vn`, `g`, `o`, `s`, `mtllib`, and `usemtl`.",
+    "Throws `TypeError` for non-3-coordinate `v` lines, non-triangulated faces (fewer or more than 3 tokens on `f`), malformed vertex coordinates or face tokens, or unsupported OBJ keywords (such as `l` or `vp`).",
+    "Throws `RangeError` when a face index resolves outside `[0, vertices.length - 1]` (counting only the `v` records before that face) or when the input contains no faces (`empty OBJ surface`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { importUrdf, parseUrdfObj, urdfCollisionBounds } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a triangulated OBJ surface with comments and normal/UV face indices.",
+      "input": "const obj = [\n  '# unit triangle',\n  'o tri',\n  'v 0 0 0',\n  'v 1 0 0',\n  'v 0 1 0',\n  'vn 0 0 1',\n  'f 1//1 2//1 3//1'\n].join('\\n');\nconst mesh = parseUrdfObj(obj);\nassert.equal(mesh.vertices.length, 3);\nassert.deepEqual(mesh.indices, [0, 1, 2]);\nconsole.log(mesh.vertices.length, JSON.stringify(mesh.indices));",
+      "executed": true,
+      "output": "3 [0,1,2]"
+    },
+    {
+      "section": "Scope",
+      "description": "Negative OBJ indices resolve relative to the vertices defined so far, and parsed data plugs directly into `importUrdf` `resolveMesh`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst tetra = parseUrdfObj([\n  'v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'v 0 0 1',\n  'f -4 -2 -3', 'f 1/1 2/2 4/4', 'f 2 3 4', 'f 3 1 4'\n].join('\\n'));\nconst doc = {\n  documentElement: el('robot', { name: 'meshbot' },\n    el('link', { name: 'base' },\n      el('collision', {}, el('geometry', {}, el('mesh', { filename: 'tetra.obj', scale: '2 2 2' })))\n    )\n  )\n};\nconst robot = importUrdf(doc, { resolveMesh: () => ({ ...tetra, mode: 'triangles' }) });\nconst bounds = urdfCollisionBounds(robot);\nassert.deepEqual(tetra.indices.slice(0, 3), [0, 2, 1]);\nassert.deepEqual(bounds.min, [0, 0, 0]);\nassert.deepEqual(bounds.max, [2, 2, 2]);\nconsole.log(JSON.stringify(bounds.min), JSON.stringify(bounds.max));",
+      "executed": true,
+      "output": "[0,0,0] [2,2,2]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Produces zero-based index triples whose length is always `3 * triangleCount`.",
+      "input": "const quadSplit = parseUrdfObj([\n  'v 0 0 0', 'v 1 0 0', 'v 1 1 0', 'v 0 1 0',\n  'f 1 2 3', 'f 1 3 4'\n].join('\\n'));\nassert.equal(quadSplit.vertices.length, 4);\nassert.equal(quadSplit.indices.length, 6);\nassert.deepEqual(quadSplit.indices, [0, 1, 2, 0, 2, 3]);\nconsole.log(quadSplit.vertices.length, quadSplit.indices.length);",
+      "executed": true,
+      "output": "4 6"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Untriangulated quad faces, unsupported OBJ keywords, out-of-range indices, and empty surfaces throw immediately.",
+      "input": "const errs = [];\nfor (const text of [\n  'v 0 0 0\\nv 1 0 0\\nv 1 1 0\\nv 0 1 0\\nf 1 2 3 4',\n  'v 0 0 0\\nl 1 1',\n  'v 0 0 0\\nf 1 2 3',\n  'v 0 0 0'\n]) {\n  try { parseUrdfObj(text); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'TypeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"TypeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`parseUrdfStl`](parseUrdfStl.md) for ASCII/binary STL meshes and [`importUrdf`](importUrdf.md) for `resolveMesh` options.",
+  "seeAlso": [
+    "parseUrdfStl",
+    "importUrdf",
+    "urdfCollisionBounds"
+  ]
+}

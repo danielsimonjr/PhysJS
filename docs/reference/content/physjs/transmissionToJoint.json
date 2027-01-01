@@ -1,0 +1,47 @@
+{
+  "usage": "transmissionToJoint(transmission, state)",
+  "definition": "`transmissionToJoint({ reduction, offset }, state)` maps a single-actuator `TransmissionState` (`{ position, speed, effort }`) from actuator space to joint space using ROS Control's signed `SimpleTransmission` formulas while preserving mechanical power.",
+  "details": [
+    "Applies `position = state.position / n + offset`, `speed = state.speed / n`, and `effort = state.effort * n`, where `n = transmission.reduction` (signed gear ratio) and `offset = transmission.offset` (in joint units).",
+    "Mechanical power is invariant across the gearbox: `joint.speed * joint.effort` equals `state.speed * state.effort` up to floating-point rounding. Negative reductions invert direction and torque sign consistently.",
+    "Throws `RangeError` if `reduction` is `0`, if any input (`reduction`, `offset`, `position`, `speed`, `effort`) is non-finite, or if any computed output overflows to non-finite."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { transmissionToActuator, transmissionToJoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert actuator coordinates across a 10:1 reduction with a `0.25` rad joint offset.",
+      "input": "const tx = { reduction: 10, offset: 0.25 };\nconst joint = transmissionToJoint(tx, { position: 5, speed: 20, effort: 3 });\nassert.deepEqual(joint, { position: 0.75, speed: 2, effort: 30 });\nconsole.log(JSON.stringify(joint));",
+      "executed": true,
+      "output": "{\"position\":0.75,\"speed\":2,\"effort\":30}"
+    },
+    {
+      "section": "Scope",
+      "description": "Signed negative reductions invert shaft direction and torque while still adding the joint-space offset.",
+      "input": "const tx = { reduction: -4, offset: 1 };\nconst joint = transmissionToJoint(tx, { position: 8, speed: 12, effort: 2.5 });\nassert.deepEqual(joint, { position: -1, speed: -3, effort: -10 });\nconsole.log(JSON.stringify(joint));",
+      "executed": true,
+      "output": "{\"position\":-1,\"speed\":-3,\"effort\":-10}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Preserves shaft power (`speed * effort`) and round-trips through `transmissionToActuator` (exactly for these values).",
+      "input": "const tx = { reduction: 5, offset: -0.5 };\nconst act = { position: 12.5, speed: 15, effort: 4 };\nconst joint = transmissionToJoint(tx, act);\nconst back = transmissionToActuator(tx, joint);\nassert.equal(joint.speed * joint.effort, act.speed * act.effort);\nassert.deepEqual(back, act);\nconsole.log(joint.speed * joint.effort, JSON.stringify(back));",
+      "executed": true,
+      "output": "60 {\"position\":12.5,\"speed\":15,\"effort\":4}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Zero reduction, non-finite inputs, or an overflowing output throw `RangeError`.",
+      "input": "const errs = [];\nfor (const fn of [\n  () => transmissionToJoint({ reduction: 0, offset: 0 }, { position: 0, speed: 0, effort: 0 }),\n  () => transmissionToJoint({ reduction: 2, offset: 0 }, { position: NaN, speed: 0, effort: 0 }),\n  () => transmissionToJoint({ reduction: 1e308, offset: 0 }, { position: 0, speed: 0, effort: 10 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`transmissionToActuator`](transmissionToActuator.md) for the inverse mapping, [`commandUrdfActuator`](commandUrdfActuator.md) to command a URDF actuator, and [`coupledTransmissionToJoints`](coupledTransmissionToJoints.md) for paired transmissions.",
+  "seeAlso": [
+    "transmissionToActuator",
+    "commandUrdfActuator",
+    "getUrdfActuatorCoordinate",
+    "coupledTransmissionToJoints"
+  ]
+}

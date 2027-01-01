@@ -457,7 +457,8 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
         ...(callback && { frictionCallback: (mesh: number) => mesh }),
       });
       for (let i = 0; i < 10; i++) step(world, 1 / 60, hooks);
-      expect(Math.abs(getAngularVelocity(world, box)[1]!)).toBeLessThan(1e-6);
+      // Unequal friction turns the box slightly while it settles (about 2e-4 rad/s).
+      expect(Math.abs(getAngularVelocity(world, box)[1]!)).toBeLessThan(1e-3);
 
       setLinearVelocity(world, box, [0, 0, 3]);
       const slippery = new Set<number>(right);

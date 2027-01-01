@@ -351,22 +351,25 @@ function hullFromPoints(pts: Point[]): { vertices: Point[]; volume: number } {
   // (removes any coplanar vertices retained on flat faces by Quickhull).
   const vertices: Point[] = [];
   for (const [idx, normals] of star) {
+    // Compare with the least parallel normal. Rounding tilts the slivers of a flat face, so the
+    // first normal that differs can hide a corner.
     const n0 = normals[0]!;
     let n1: Point | undefined;
-    let isCorner = false;
-    for (let i = 1; i < normals.length; i++) {
-      const ni = normals[i]!;
-      if (!n1) {
-        const cx = n0[1]! * ni[2]! - n0[2]! * ni[1]!;
-        const cy = n0[2]! * ni[0]! - n0[0]! * ni[2]!;
-        const cz = n0[0]! * ni[1]! - n0[1]! * ni[0]!;
-        if (Math.hypot(cx, cy, cz) > 1e-5) n1 = ni;
-      } else if (Math.abs(triple(n0, n1, ni)) > 1e-5) {
-        isCorner = true;
-        break;
+    let widest = 1e-5;
+    for (const n of normals) {
+      const sine = Math.hypot(
+        n0[1]! * n[2]! - n0[2]! * n[1]!,
+        n0[2]! * n[0]! - n0[0]! * n[2]!,
+        n0[0]! * n[1]! - n0[1]! * n[0]!
+      );
+      if (sine > widest) {
+        widest = sine;
+        n1 = n;
       }
     }
-    if (isCorner) vertices.push(pts[idx]!);
+    const second = n1;
+    if (second && normals.some((n) => Math.abs(triple(n0, second, n)) > 1e-5))
+      vertices.push(pts[idx]!);
   }
   // Fallback to all referenced vertices if numerical tolerance dropped below 4.
   if (vertices.length < 4) {

@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `readGnssSignal` returns an invalid fix for singular or ill-conditioned satellite geometry. It returned `fixValid: true` with `gdop` 0.
+- `readGnssSignal` returns an invalid fix for singular or ill-conditioned satellite geometry. It returned `fixValid: true` with `gdop` 0. A GDOP above 1e5 is also an invalid fix.
 
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.

@@ -187,10 +187,17 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
       expect(sample.gdop).toBe(Infinity);
     }
 
-    const wellConditioned = read([a, b, c, d]);
-    expect(wellConditioned.fixValid).toBe(true);
-    expect(wellConditioned.gdop).toBeGreaterThan(1);
-    expect(Number.isFinite(wellConditioned.gdop)).toBe(true);
+    // A valid fix never reports a GDOP above 1e5, however close the fourth satellite comes.
+    for (const offsetRad of [1e-3, 1e-4, 3e-5, 1e-5, 3e-6, 1e-6]) {
+      const sample = read([a, b, c, copy(c, 101, offsetRad)]);
+      if (sample.fixValid) expect(sample.gdop).toBeLessThanOrEqual(1e5);
+      else expect(sample.gdop).toBe(Infinity);
+    }
+
+    // Four distinct satellites and the full sky still give a fix.
+    expect(read([a, b, c, d]).fixValid).toBe(true);
+    expect(full.fixValid).toBe(true);
+    expect(full.gdop).toBeLessThan(5);
   });
 
   it('models elevation-monotonic ionospheric and tropospheric delays and broadcast correction', () => {

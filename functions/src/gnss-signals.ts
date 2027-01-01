@@ -424,14 +424,16 @@ export function propagateSatelliteEcef(
  * Smallest accepted elimination pivot, relative to the largest diagonal entry of the normal matrix.
  * The rows are unit line-of-sight vectors and a clock column of ones, so rounding leaves a
  * rank-deficient matrix with pivots near 1e-14 (hundreds of epsilons), not exact zeros. A ratio of
- * 1e-10 rejects that noise and geometry whose dilution of precision is about 1e5 or more, where
- * 1 m of pseudorange error moves the fix by about 100 km.
+ * 1e-10 rejects that noise. It does not bound the conditioning, because row pivoting can split one
+ * small eigenvalue across two pivots; MAX_GDOP does that.
  */
 const MIN_PIVOT_RATIO = 1e-10;
 
+/** Largest accepted GDOP. At 1e5, 1 m of pseudorange error can move the fix by about 100 km. */
+const MAX_GDOP = 1e5;
+
 const minPivot = (a: readonly number[]) =>
-  MIN_PIVOT_RATIO *
-  Math.max(Math.abs(a[0]!), Math.abs(a[5]!), Math.abs(a[10]!), Math.abs(a[15]!));
+  MIN_PIVOT_RATIO * Math.max(Math.abs(a[0]!), Math.abs(a[5]!), Math.abs(a[10]!), Math.abs(a[15]!));
 
 /** Solve 4x4 linear system A * x = b via Gaussian elimination with partial pivoting. */
 function solve4x4(aIn: readonly number[], bIn: readonly number[]): number[] | undefined {
@@ -805,6 +807,7 @@ export function readGnssSignal(
   const pdop = Math.sqrt(Math.max(0, qEcef[0]! + qEcef[5]! + qEcef[10]!));
   const tdop = Math.sqrt(Math.max(0, qT));
   const gdop = Math.sqrt(Math.max(0, pdop * pdop + tdop * tdop));
+  if (!(gdop <= MAX_GDOP)) return invalidSample();
 
   const velocityEcef = base.toEcef(worldToEnu(velocityAtPoint(world, mount.body, pose.position)));
   const velocityEnu = vector('ENU velocity', fixFrame.toEnu(velocityEcef));

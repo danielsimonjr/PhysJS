@@ -1,0 +1,46 @@
+{
+  "usage": "sampleTireEnvelope(world, options, filter?)",
+  "definition": "`sampleTireEnvelope(world, options, filter?)` samples the vertical terrain profile under a 3-D wheel disc and returns an equivalent circular-segment contact at a prescribed hub pose `{ center, axle, radius }` without applying forces or waking bodies, returning `TireEnvelopeContact | undefined`.",
+  "details": [
+    "Requires a 3-D world (`world.dims === 3`), finite 3-component `center`, positive `radius`, and non-vertical `axle`. Sensors and disabled colliders are excluded; `filter` can exclude chassis or other bodies.",
+    "Casts 101 vertical rays along the wheel heading, sums the disc/terrain overlap `area` (m²) and converts it to an equivalent radial `depth`. Returns `{ center, forward, lateral, camber, area, depth, hit, supports }`: `hit` is on the support with the largest overlap, and `supports` lists one `{ hit, weight }` per body.",
+    "Returns `undefined` when the disc clears the terrain, the overlap exceeds half the disc, or the hub is at or below the surface under it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, sampleTireEnvelope } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample the equivalent envelope depth on flat ground. The result rounds to 0.02 m.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst env = sampleTireEnvelope(world, { center: [0, 0.33, 0], axle: [1, 0, 0], radius: 0.35 });\nassert.ok(env !== undefined);\nconst depth = Number(env.depth.toFixed(4));\nassert.equal(depth, 0.02);\nconsole.log(depth);",
+      "executed": true,
+      "output": "0.02"
+    },
+    {
+      "section": "Scope",
+      "description": "Sample an envelope that overlaps a raised cleat ahead of the wheel. The cleat contributes to the contact.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst cleat = addBody(world, { type: 'static', position: [0, 0.015, 0.12] });\naddCollider(world, cleat, { shape: { type: 'box', halfExtents: [1, 0.015, 0.03] }, density: 1 });\nconst env = sampleTireEnvelope(world, { center: [0, 0.34, 0], axle: [1, 0, 0], radius: 0.35 });\nassert.ok(env);\nassert.ok(env.supports.some(({ hit }) => hit.body === cleat));\nassert.ok(env.depth > 0.01);\nconst depth = Number(env.depth.toFixed(4));\nassert.equal(depth, 0.0162);\nconsole.log(env.depth > 0.01, depth);",
+      "executed": true,
+      "output": "true 0.0162"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Returns `undefined` when the disc is above the road or when the road body is excluded.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst high = sampleTireEnvelope(world, { center: [0, 0.5, 0], axle: [1, 0, 0], radius: 0.35 });\nconst excl = sampleTireEnvelope(world, { center: [0, 0.33, 0], axle: [1, 0, 0], radius: 0.35 }, { excludeBody: ground });\nassert.equal(high, undefined);\nassert.equal(excl, undefined);\nconsole.log(high, excl);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-positive `radius`, vertical `axle`, or 2-D world throws `RangeError`.",
+      "input": "const w3 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst w2 = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst errs = [];\nfor (const fn of [\n  () => sampleTireEnvelope(w3, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0 }),\n  () => sampleTireEnvelope(w3, { center: [0, 0.3, 0], axle: [0, 1, 0], radius: 0.35 }),\n  () => sampleTireEnvelope(w2, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0.35 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`sampleTireTread`](sampleTireTread.md) for multi-strip lateral enveloping and [`sampleTireSinglePoint`](sampleTireSinglePoint.md) / [`sampleTireFourPoint`](sampleTireFourPoint.md) for disc contact models.",
+  "seeAlso": [
+    "sampleTireTread",
+    "sampleTireSinglePoint",
+    "sampleTireFourPoint"
+  ]
+}

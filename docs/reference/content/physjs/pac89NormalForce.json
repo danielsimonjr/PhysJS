@@ -1,0 +1,45 @@
+{
+  "usage": "pac89NormalForce(model, radius, deflection)",
+  "definition": "`pac89NormalForce(model, radius, deflection)` evaluates the static vertical force (N) of a `Pac89Model` at radial deflection `deflection` (m) on a wheel of unloaded `radius` (m), including optional quadratic stiffness and rim bottoming.",
+  "details": [
+    "Computes `deflection * (radialStiffness + (radialQuadratic ?? 0) * deflection)` plus linear rim bottoming when `model.bottoming` is defined and `deflection > radius - bottoming.radius`.",
+    "Throws `RangeError` if `model.model !== \"pac89\"`, `radius <= 0`, `deflection < 0`, `deflection > radius`, or `bottoming.radius >= radius`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { pac89NormalForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute static vertical load for a PAC89 tire at `0.025 m` deflection.",
+      "input": "const pac89 = {\n  model: 'pac89',\n  width: 0.22,\n  referenceFriction: 0.8,\n  lateralStiffness: 120000,\n  radialStiffness: 200000,\n  longitudinal: [1.65, 0, 1688, 0, 229, 0, 0, 0, -10, 0, 0],\n  lateral: [1.3, 0, 1688, 1784, 7.1, 0, -0.359, 1, 0, 0, 0, 0, 0, 0],\n  aligning: [2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945, 0.03, 0.07, 0.01, 0, 0, 0]\n};\nconst fz = pac89NormalForce(pac89, 0.32, 0.025);\nassert.equal(fz, 5000);\nconsole.log(fz);",
+      "executed": true,
+      "output": "5000"
+    },
+    {
+      "section": "Scope",
+      "description": "Evaluate with both quadratic radial stiffness and a rim bottoming stop.",
+      "input": "const pac89 = {\n  model: 'pac89',\n  width: 0.22,\n  referenceFriction: 0.8,\n  lateralStiffness: 120000,\n  radialStiffness: 200000,\n  longitudinal: [1.65, 0, 1688, 0, 229, 0, 0, 0, -10, 0, 0],\n  lateral: [1.3, 0, 1688, 1784, 7.1, 0, -0.359, 1, 0, 0, 0, 0, 0, 0],\n  aligning: [2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945, 0.03, 0.07, 0.01, 0, 0, 0]\n};\nconst m = { ...pac89, radialQuadratic: 400000, bottoming: { radius: 0.24, stiffness: 800000 } };\nconst fz = pac89NormalForce(m, 0.32, 0.09);\nconst expected = 0.09 * (200000 + 400000 * 0.09) + 800000 * 0.01;\nassert.ok(Math.abs(fz - expected) < 1e-6);\nassert.equal(Math.round(fz), 29240);\nconsole.log(Math.round(fz));",
+      "executed": true,
+      "output": "29240"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "At zero deflection, the static vertical reaction is exactly `0`.",
+      "input": "const pac89 = {\n  model: 'pac89',\n  width: 0.22,\n  referenceFriction: 0.8,\n  lateralStiffness: 120000,\n  radialStiffness: 200000,\n  longitudinal: [1.65, 0, 1688, 0, 229, 0, 0, 0, -10, 0, 0],\n  lateral: [1.3, 0, 1688, 1784, 7.1, 0, -0.359, 1, 0, 0, 0, 0, 0, 0],\n  aligning: [2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945, 0.03, 0.07, 0.01, 0, 0, 0]\n};\nassert.equal(pac89NormalForce(pac89, 0.32, 0), 0);\nconsole.log(pac89NormalForce(pac89, 0.32, 0));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong model tag or out-of-range deflection throws `RangeError`.",
+      "input": "const pac89 = {\n  model: 'pac89',\n  width: 0.22,\n  referenceFriction: 0.8,\n  lateralStiffness: 120000,\n  radialStiffness: 200000,\n  longitudinal: [1.65, 0, 1688, 0, 229, 0, 0, 0, -10, 0, 0],\n  lateral: [1.3, 0, 1688, 1784, 7.1, 0, -0.359, 1, 0, 0, 0, 0, 0, 0],\n  aligning: [2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945, 0.03, 0.07, 0.01, 0, 0, 0]\n};\nconst errs = [];\nfor (const fn of [\n  () => pac89NormalForce({ ...pac89, model: 'pac02' }, 0.32, 0.02),\n  () => pac89NormalForce(pac89, 0.32, -0.01),\n  () => pac89NormalForce(pac89, 0.32, 0.35)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepPac89Tire`](stepPac89Tire.md) for PAC89 tangential forces and [`pac02NormalForce`](pac02NormalForce.md) for PAC2002.",
+  "seeAlso": [
+    "stepPac89Tire",
+    "pac02NormalForce",
+    "tmeasyNormalForce"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "pac02RelaxationLengths(tire, radius, normalLoad, camber?)",
+  "definition": "`pac02RelaxationLengths(tire, radius, normalLoad, camber?)` evaluates the native PAC2002 longitudinal and lateral relaxation length fits `{ longitudinal, lateral }` in metres at unloaded `radius` (m), `normalLoad` (N), and optional axle tilt `camber` (rad, default `0`).",
+  "details": [
+    "Requires a valid `Pac02Model` with positive `PTX1`, `PTY1`, `PTY2`, `LSGKP` and `LSGAL` (the `L` scale factors default to `1`); `PTX2` and `PTX3` default to `0`. `tire.relaxation` need not be set.",
+    "Clips `camber` (rad, must satisfy `|camber| < pi/2`) to `tire.camberLimit ?? pi/60` before evaluating the Magic Formula length equations. Returns `{ longitudinal: 0, lateral: 0 }` when `normalLoad === 0` (off the ground).",
+    "Throws `RangeError` for non-PAC02 models, non-positive `radius`, negative `normalLoad`, `|camber| >= pi/2`, or invalid/non-positive fitted relaxation lengths."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { pac02RelaxationLengths } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute longitudinal and lateral relaxation lengths at nominal load (`4000 N`) and zero camber.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst len = pac02RelaxationLengths(pac02, 0.32, 4000);\nassert.ok(len.longitudinal > 0 && len.lateral > 0);\nassert.equal(Number(len.longitudinal.toFixed(4)), 0.64);\nassert.equal(Number(len.lateral.toFixed(4)), 0.5977);\nconsole.log(Number(len.longitudinal.toFixed(4)), Number(len.lateral.toFixed(4)));",
+      "executed": true,
+      "output": "0.64 0.5977"
+    },
+    {
+      "section": "Scope",
+      "description": "Passing `normalLoad = 0` returns zero relaxation lengths off the ground.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst off = pac02RelaxationLengths(pac02, 0.32, 0);\nassert.deepEqual(off, { longitudinal: 0, lateral: 0 });\nconsole.log(JSON.stringify(off));",
+      "executed": true,
+      "output": "{\"longitudinal\":0,\"lateral\":0}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Camber beyond `camberLimit` (`pi/60` by default) is clipped to `camberLimit`, so larger upright camber angles yield the same clipped relaxation lengths.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst withPky3 = { ...pac02, coefficients: { ...pac02.coefficients, PKY3: 0.5 } };\nconst atLimit = pac02RelaxationLengths(withPky3, 0.32, 4000, Math.PI / 60);\nconst aboveLimit = pac02RelaxationLengths(withPky3, 0.32, 4000, 0.2);\nassert.deepEqual(aboveLimit, atLimit);\nassert.equal(Number(atLimit.lateral.toFixed(4)), 0.5821);\nconsole.log(Number(atLimit.lateral.toFixed(4)), aboveLimit.lateral === atLimit.lateral);",
+      "executed": true,
+      "output": "0.5821 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-PAC02 tire, negative `normalLoad`, or `|camber| >= pi/2` throws `RangeError`.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst errs = [];\nfor (const fn of [\n  () => pac02RelaxationLengths({ ...pac02, model: 'pac89' }, 0.32, 4000),\n  () => pac02RelaxationLengths(pac02, 0.32, -10),\n  () => pac02RelaxationLengths(pac02, 0.32, 4000, Math.PI / 2)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepPac02Tire`](stepPac02Tire.md) to step transient PAC02 relaxation and [`loadPac02Tir`](loadPac02Tir.md) to import PAC2002 `.tir` files.",
+  "seeAlso": [
+    "stepPac02Tire",
+    "loadPac02Tir",
+    "pac02NormalForce"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "chronoFialaNormalForce(model, radius, deflection)",
+  "definition": "`chronoFialaNormalForce(model, radius, deflection)` evaluates the static vertical reaction (N) of a `ChronoFialaModel` at radial compression `deflection` (m) on a wheel of unloaded `radius` (m), using either its piecewise-linear `verticalCurve` or `radialStiffness * deflection`.",
+  "details": [
+    "Validates `model` via `checkedChronoFiala` (requiring `model.model === \"chronoFiala\"`), positive `radius`, and `0 <= deflection <= radius`.",
+    "When `model.verticalCurve` is provided (monotonic `[deflection, load]` pairs), interpolates linearly along the table; otherwise returns `model.radialStiffness * deflection`.",
+    "Tire vertical damping (`tireDamping`) is applied separately by a physical carrier and is not included in this static law."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFialaNormalForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate linear static vertical reaction of a Chrono Fiala tire at `0.02 m` deflection.",
+      "input": "const chronoFiala = {\n  model: 'chronoFiala',\n  width: 0.22,\n  radialStiffness: 220000,\n  rollingLever: 0.005,\n  longitudinalStiffness: 90000,\n  lateralStiffness: 70000,\n  minFriction: 0.6,\n  maxFriction: 0.9,\n  referenceFriction: 0.8\n};\nconst fz = chronoFialaNormalForce(chronoFiala, 0.35, 0.02);\nassert.equal(fz, 4400);\nconsole.log(fz);",
+      "executed": true,
+      "output": "4400"
+    },
+    {
+      "section": "Scope",
+      "description": "When `verticalCurve` is supplied, interpolates the tabulated load-deflection curve instead of linear `radialStiffness`.",
+      "input": "const chronoFiala = {\n  model: 'chronoFiala',\n  width: 0.22,\n  radialStiffness: 220000,\n  rollingLever: 0.005,\n  longitudinalStiffness: 90000,\n  lateralStiffness: 70000,\n  minFriction: 0.6,\n  maxFriction: 0.9,\n  referenceFriction: 0.8\n};\nconst nonlinear = {\n  ...chronoFiala,\n  verticalCurve: [[0, 0], [0.02, 3000], [0.04, 8000]]\n};\nconst fz = chronoFialaNormalForce(nonlinear, 0.35, 0.03);\nassert.equal(fz, 5500);\nconsole.log(fz);",
+      "executed": true,
+      "output": "5500"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Zero deflection gives zero vertical load.",
+      "input": "const chronoFiala = {\n  model: 'chronoFiala',\n  width: 0.22,\n  radialStiffness: 220000,\n  rollingLever: 0.005,\n  longitudinalStiffness: 90000,\n  lateralStiffness: 70000,\n  minFriction: 0.6,\n  maxFriction: 0.9,\n  referenceFriction: 0.8\n};\nconst f0 = chronoFialaNormalForce(chronoFiala, 0.35, 0);\nassert.equal(f0, 0);\nconsole.log(f0);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Deflection exceeding `radius`, negative deflection, or wrong model throws `RangeError`.",
+      "input": "const chronoFiala = {\n  model: 'chronoFiala',\n  width: 0.22,\n  radialStiffness: 220000,\n  rollingLever: 0.005,\n  longitudinalStiffness: 90000,\n  lateralStiffness: 70000,\n  minFriction: 0.6,\n  maxFriction: 0.9,\n  referenceFriction: 0.8\n};\nconst errs = [];\nfor (const fn of [\n  () => chronoFialaNormalForce(chronoFiala, 0.35, 0.4),\n  () => chronoFialaNormalForce(chronoFiala, 0.35, -0.01),\n  () => chronoFialaNormalForce({ ...chronoFiala, model: 'fiala' }, 0.35, 0.02)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`loadFialaTireJson`](loadFialaTireJson.md) to import Chrono Fiala JSON files and [`evaluateTire`](evaluateTire.md) for tangential Fiala brush forces.",
+  "seeAlso": [
+    "loadFialaTireJson",
+    "evaluateTire",
+    "tmeasyNormalForce"
+  ]
+}

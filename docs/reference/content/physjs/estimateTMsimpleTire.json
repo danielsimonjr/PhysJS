@@ -1,0 +1,46 @@
+{
+  "usage": "estimateTMsimpleTire(options)",
+  "definition": "`estimateTMsimpleTire(options)` synthesizes a validated `TMsimpleModel`, unloaded wheel `radius` (m), and vertical `tireDamping` (N s/m) from tire category (`\"passenger\"` or `\"truck\"`), rated load, mass, section width, aspect ratio, and rim diameter.",
+  "details": [
+    "Computes `section = width * aspectRatio`, `radius = 0.5 * rimDiameter + section`, `nominalLoad = 0.5 * ratedLoad * pressureRatio^0.8` (default `pressureRatio = 1`), `radialStiffness = ratedLoad / (0.16 * section)`, and `tireDamping = 2 * dampingRatio * sqrt(mass * radialStiffness)` (default `dampingRatio = 0.5`).",
+    "Fits longitudinal and lateral stiffness/peak/sliding pairs at `1x` and `2x` `nominalLoad` using passenger 70-series or truck 80-series reference curve families, with `maxLoad = 3.5 * nominalLoad`, `referenceFriction = 0.8`, `rollingResistance = 0.015`, and rim bottoming at `rimRadius + 0.01 m` with `5 * radialStiffness`.",
+    "Returns `{ radius, tire, tireDamping }` ready for `createVehicle` (`radius`, `tire`, and `suspension.tireDamping`) or standalone `stepTMsimpleTire`. Throws `RangeError` for invalid category, non-positive geometry/load/mass/`pressureRatio`, negative `dampingRatio` or a section too shallow for the rim bottoming stop, and `TypeError` for unknown keys or missing/non-numeric values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { estimateTMsimpleTire } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Estimate a 215/60R16 passenger tire and inspect its unloaded radius, nominal load, and damping.",
+      "input": "const est = estimateTMsimpleTire({\n  category: 'passenger',\n  ratedLoad: 6000,\n  mass: 12,\n  width: 0.215,\n  aspectRatio: 0.6,\n  rimDiameter: 0.4064\n});\nassert.ok(Math.abs(est.radius - (0.2032 + 0.215 * 0.6)) < 1e-12);\nassert.equal(est.tire.model, 'tmsimple');\nassert.equal(est.tire.nominalLoad, 3000);\nassert.ok(est.tireDamping > 0);\nassert.equal(Number(est.radius.toFixed(4)), 0.3322);\nassert.equal(Math.round(est.tireDamping), 1868);\nconsole.log(Number(est.radius.toFixed(4)), est.tire.nominalLoad, Math.round(est.tireDamping));",
+      "executed": true,
+      "output": "0.3322 3000 1868"
+    },
+    {
+      "section": "Scope",
+      "description": "Compare `truck` category and adjusted `pressureRatio` / `dampingRatio`.",
+      "input": "const base = estimateTMsimpleTire({\n  category: 'truck', ratedLoad: 25000, mass: 45, width: 0.295, aspectRatio: 0.8, rimDiameter: 0.5715\n});\nconst over = estimateTMsimpleTire({\n  category: 'truck', ratedLoad: 25000, mass: 45, width: 0.295, aspectRatio: 0.8, rimDiameter: 0.5715,\n  pressureRatio: 1.2, dampingRatio: 0.25\n});\nassert.ok(over.tire.nominalLoad > base.tire.nominalLoad);\nassert.ok(Math.abs(over.tireDamping - 0.5 * base.tireDamping) < 1e-9);\nassert.equal(Number((over.tireDamping / base.tireDamping).toFixed(2)), 0.5);\nconsole.log(over.tire.nominalLoad > base.tire.nominalLoad, Number((over.tireDamping / base.tireDamping).toFixed(2)));",
+      "executed": true,
+      "output": "true 0.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The returned `tire` is frozen, with `maxLoad` at 3.5 times `nominalLoad` and `referenceFriction` 0.8.",
+      "input": "const est = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 5000, mass: 10, width: 0.2, aspectRatio: 0.65, rimDiameter: 0.381\n});\nassert.equal(Object.isFrozen(est.tire), true);\nassert.equal(est.tire.maxLoad, 3.5 * est.tire.nominalLoad);\nassert.equal(est.tire.referenceFriction, 0.8);\nconsole.log(Object.isFrozen(est.tire), est.tire.referenceFriction);",
+      "executed": true,
+      "output": "true 0.8"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unsupported category, non-positive `ratedLoad`, or unknown option keys throw.",
+      "input": "const base = { category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064 };\nconst errs = [];\nfor (const opts of [\n  { ...base, category: 'racing' },\n  { ...base, ratedLoad: 0 },\n  { ...base, speedRating: 'H' }\n]) {\n  try { estimateTMsimpleTire(opts); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepTMsimpleTire`](stepTMsimpleTire.md) and [`tmsimpleNormalForce`](tmsimpleNormalForce.md) to evaluate the estimated tire, and [`createVehicle`](createVehicle.md) to mount it.",
+  "seeAlso": [
+    "stepTMsimpleTire",
+    "tmsimpleNormalForce",
+    "createVehicle"
+  ]
+}

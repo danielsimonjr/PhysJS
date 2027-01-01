@@ -82,9 +82,9 @@ export interface CharacterProposal extends CharacterMove {
   readonly hits: CharacterHit[];
 }
 
-const SLIDE_PLANE_TOL = 1e-7;
+/** Inward motion below this fraction is rounding. The sweep blocks motion above 1e-9. */
+const SLIDE_PLANE_TOL = 1e-10;
 const FLAT_NORMAL_EPS = 1e-5;
-const SLOPE_COS_TOL = 1e-6;
 const GRAZE_SIN_MAX = 0.01;
 const GRAZE_NORMAL_TOL = 1e-4;
 
@@ -129,7 +129,8 @@ function projectOntoPlanes(rest: number[], planes: readonly SlidePlane[], dims: 
     for (let i = 0; i < planes.length; i++) {
       const ni = planes[i]!.normal;
       for (let j = i + 1; j < planes.length; j++) {
-        const dir = unit(cross(ni, planes[j]!.normal), 1e-6);
+        // Nearly opposite walls still leave the corridor direction free.
+        const dir = unit(cross(ni, planes[j]!.normal), 1e-9);
         if (dir) consider(scale(dir, dot(rest, dir)));
       }
     }
@@ -149,7 +150,8 @@ function creaseNudge(planes: readonly SlidePlane[], nudge: number): number[] | u
   return scale(dir, nudge);
 }
 
-/** Sort non-box oblique contacts closest-first with a rotation-invariant local tangent tie-breaker. */
+/** Sort oblique contacts closest-first with a rotation-invariant local tangent tie-breaker.
+ * A contact on a local axis of the obstacle keeps its order. */
 function orderObliqueContacts(
   world: World,
   body: BodyHandle,
@@ -159,6 +161,7 @@ function orderObliqueContacts(
   if (contacts.length <= 1) return contacts.slice();
   const pose = bodyPose(world, body);
   const localNormal = directionToLocal(pose, normal);
+  if (localNormal.some((x) => Math.abs(x) > 1 - 1e-6)) return contacts.slice();
   let t1: number[];
   let t2: number[];
   if (world.dims === 2) {
@@ -175,10 +178,15 @@ function orderObliqueContacts(
     const a = Math.atan2(dot(d, t2), dot(d, t1));
     return a < 0 ? a + 2 * Math.PI : a;
   };
-  return contacts.slice().sort((u, v) => {
-    if (Math.abs(u.gap - v.gap) > 1e-7) return u.gap - v.gap;
-    return rank(u.point) - rank(v.point);
-  });
+  // Equal keys, not pairwise tolerances, keep the order transitive.
+  return contacts
+    .map((contact) => ({
+      contact,
+      level: Math.round(contact.gap / 1e-7),
+      angle: rank(contact.point),
+    }))
+    .sort((u, v) => u.level - v.level || u.angle - v.angle)
+    .map(({ contact }) => contact);
 }
 
 /** Sweep and slide a convex character. Returns a proposal without mutating the world. */
@@ -245,11 +253,20 @@ function proposeCharacter(
   let p = start,
     grounded = false,
     supported = false;
-  let nudgeProbe = 0;
+  // Outward nudges, each with the number of hits before it. A later hit on a face
+  // brings the shape back to the skin and clears the earlier separation from that face.
+  const nudges: { after: number; shift: number[] }[] = [];
+  let firstHit = 0;
+  const nudgeClearance = (from: number, normal: readonly number[]) =>
+    nudges.reduce((sum, n) => (n.after > from ? sum + Math.max(0, dot(n.shift, normal)) : sum), 0);
   let grazingProbe = 0;
   const grazingLifts: GrazingLift[] = [];
   const jumping = dot(delta, up) > 0;
   const walkable = Math.cos(slope);
+  // Allow for normal noise as an angle. A fixed cosine margin is a large angle near zero slope.
+  const walkableLimit = Math.cos(Math.min(Math.PI / 2, slope + FLAT_NORMAL_EPS));
+  const isGround = (alignment: number) =>
+    alignment > COLLISION_DEFAULTS.tolerance && alignment >= walkableLimit;
   const probe = (origin: number[], direction: number[]) =>
     shapeCast(world, shape, trim(origin), trim(direction), cast);
 
@@ -272,6 +289,8 @@ function proposeCharacter(
   function carry(standingOnly = false, preventInward = false) {
     const margin = cast.skin + prediction + COLLISION_DEFAULTS.tolerance;
     const requested = delta;
+    // The caller and the slide planes keep the old vector.
+    delta = delta.slice();
     const patches = characterContactPatches(world, shape, trim(p), cast, margin);
     for (const { body, normal, contacts } of patches) {
       const type = getBodyType(world, body);
@@ -295,7 +314,10 @@ function proposeCharacter(
       // witness's normal motion. Tangential motion uses the patch centroid.
       const last = travel(active[active.length - 1]!.point);
       const normalDelta = dot(sub(last, delta), normal);
-      if ((!standingOnly && !preventInward) || normalDelta < 0)
+      // Only a surface below the character can descend from it. Walls and ceilings transfer
+      // their normal motion in both directions.
+      const supporting = dot(up!, normal) < -COLLISION_DEFAULTS.tolerance;
+      if (!supporting || (!standingOnly && !preventInward) || normalDelta < 0)
         delta = add(delta, scale(normal, normalDelta));
       const center =
         active.length === 1
@@ -376,6 +398,8 @@ function proposeCharacter(
   const activePlanes: SlidePlane[] = [];
   const planeKeepDist = Math.max(cast.skin, nudge) + 1e-5;
   if (platformDt && options.carryStanding && !jumping) carry(true, true);
+  // The motion still to make, before its projection on the active planes.
+  let intent = delta;
   for (let i = 0; i < limit; i++) {
     const hit = probe(p, delta);
     if (!hit) {
@@ -384,9 +408,10 @@ function proposeCharacter(
     }
     const { applied, remaining: rest } = record(hit, delta);
     p = add(p, applied);
+    intent = sub(intent, applied);
     onHit?.(trim(p), hit.normal, rest);
     const alignment = Math.min(1, Math.max(-1, dot(up, hit.normal)));
-    if (alignment >= walkable - SLOPE_COS_TOL) grounded = true;
+    if (isGround(alignment)) grounded = true;
     if (alignment > COLLISION_DEFAULTS.tolerance) supported = true;
     if (options.slide === false) break;
     if (stairs && alignment >= -1e-6 && alignment < 1 - COLLISION_DEFAULTS.tolerance) {
@@ -394,7 +419,10 @@ function proposeCharacter(
       if (stepUp) {
         p = stepUp.position;
         delta = stepUp.remaining;
+        intent = delta;
         activePlanes.length = 0;
+        nudges.length = 0;
+        firstHit = hits.length;
         grazingLifts.length = 0;
         grazingProbe = 0;
         continue;
@@ -406,7 +434,7 @@ function proposeCharacter(
     // Steep faces must not turn a horizontal push into uphill motion.
     if (
       alignment > 0 &&
-      alignment < walkable - SLOPE_COS_TOL &&
+      alignment < walkableLimit &&
       !jumping &&
       dot(single, up) > COLLISION_DEFAULTS.tolerance
     ) {
@@ -417,6 +445,7 @@ function proposeCharacter(
       }
     }
     const appliedLen = length(applied);
+    const planeCount = activePlanes.length;
     if (appliedLen > planeKeepDist) {
       activePlanes.length = 0;
     } else {
@@ -425,6 +454,8 @@ function proposeCharacter(
         if (dot(sub(p, pl.anchor), pl.normal) > planeKeepDist) activePlanes.splice(k, 1);
       }
     }
+    // After the shape leaves a plane, the part which that plane removed is gone.
+    if (!activePlanes.length || activePlanes.length < planeCount) intent = rest;
     const existing = activePlanes.findIndex(
       (pl) =>
         (pl.collider === hit.collider && dot(pl.normal, planeNormal) > 1 - 1e-6) ||
@@ -450,8 +481,12 @@ function proposeCharacter(
             delta = sub(delta, scale(downhill, dot(delta, downhill)));
         }
       }
+      // A slope rule can remove more than the plane does. Keep that removal.
+      if (delta !== single) intent = delta;
     } else {
-      delta = projectOntoPlanes(rest, activePlanes, world.dims);
+      // Project the motion before the earlier planes cut it. The result then does not
+      // depend on which of two simultaneous planes the sweep reports first.
+      delta = projectOntoPlanes(intent, activePlanes, world.dims);
       if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
         const horizontal = sub(hit.normal, scale(up, alignment));
         if (length(horizontal) > FLAT_NORMAL_EPS) {
@@ -462,11 +497,13 @@ function proposeCharacter(
               activePlanes,
               world.dims
             );
+            intent = delta;
           }
         }
       }
       if (!platformDt && dot(delta, initialDelta) < -1e-9 * Math.max(1, length(initialDelta))) {
         delta = [0, 0, 0];
+        intent = delta;
       }
     }
     if (!jumping && alignment > COLLISION_DEFAULTS.tolerance && !steepHorizontal) {
@@ -497,29 +534,34 @@ function proposeCharacter(
     if (activePlanes.length === 1) {
       // Sweep the nudge with the next segment to respect nearby obstacles.
       if (nudge) {
-        delta = add(delta, scale(hit.normal, nudge));
-        if (alignment > COLLISION_DEFAULTS.tolerance)
-          nudgeProbe = Math.max(nudgeProbe, nudge / alignment);
+        const shift = scale(hit.normal, nudge);
+        delta = add(delta, shift);
+        nudges.push({ after: hits.length, shift });
       }
     } else if (nudge && length(delta) >= 1e-9) {
       const outNudge = creaseNudge(activePlanes, nudge);
       if (outNudge) {
         delta = add(delta, outNudge);
-        const upNudge = dot(outNudge, up);
-        if (upNudge > COLLISION_DEFAULTS.tolerance) {
-          nudgeProbe = Math.max(nudgeProbe, upNudge);
-        }
+        nudges.push({ after: hits.length, shift: outNudge });
       }
     }
     const beforeCarry = delta;
     if (platformDt) carry(false, Boolean(options.carryStanding));
     const carryChanged =
       platformDt > 0 && length(sub(delta, beforeCarry)) > COLLISION_DEFAULTS.tolerance;
+    if (carryChanged) intent = delta;
     if (length(delta) < 1e-9) break;
     if (repeatedZeroHit && !carryChanged && length(sub(delta, rest)) <= 1e-9) break;
   }
   if (!jumping) {
     // Account for an outward nudge or grazing-edge lift without increasing the requested snap.
+    // The distance down to a face is its normal separation over its upward alignment.
+    const nudgeProbe = hits.reduce((most, h, k) => {
+      const alignment = dot(up, h.normal);
+      return k >= firstHit && alignment > COLLISION_DEFAULTS.tolerance
+        ? Math.max(most, nudgeClearance(k, h.normal) / alignment)
+        : most;
+    }, 0);
     const extraProbe =
       nudgeProbe > 0 || grazingProbe > 0
         ? nudgeProbe + grazingProbe + COLLISION_DEFAULTS.tolerance
@@ -544,8 +586,12 @@ function proposeCharacter(
       }
     }
     const normalGap = support ? support.distance * dot(up, support.normal) : Infinity;
+    let lastSupport = -1;
+    if (support)
+      for (let k = firstHit; k < hits.length; k++)
+        if (sameOrCoplanarHit(hits[k]!, support)) lastSupport = k;
     const nudgeAllowance =
-      support && nudge > 0 && hits.some((h) => sameOrCoplanarHit(h, support)) ? nudge : 0;
+      support && lastSupport >= 0 ? nudgeClearance(lastSupport, support.normal) : 0;
     // Only the face (or a coplanar continuation) that supplied the nudge or grazing lift
     // can use its extra separation.
     const hit =
@@ -556,7 +602,7 @@ function proposeCharacter(
         ? support
         : undefined;
     supported = !!hit && dot(up, hit.normal) > COLLISION_DEFAULTS.tolerance;
-    grounded = !!hit && dot(up, hit.normal) >= walkable - SLOPE_COS_TOL;
+    grounded = !!hit && isGround(dot(up, hit.normal));
     if (hit && grounded && snap > 0 && hit.distance <= snap) {
       p = add(p, scale(down, hit.fraction));
       record(hit, down);
@@ -565,7 +611,7 @@ function proposeCharacter(
   if (prediction) {
     const faces = supports(cast.skin + prediction);
     supported = faces.some((s) => dot(s.normal, up) >= 1e-3);
-    grounded = faces.some((s) => dot(s.normal, up) >= Math.max(walkable, 1e-3));
+    grounded = faces.some((s) => dot(s.normal, up) >= Math.max(walkableLimit, 1e-3));
   }
   return { position: trim(p), translation: trim(sub(p, start)), grounded, supported, hits };
 }

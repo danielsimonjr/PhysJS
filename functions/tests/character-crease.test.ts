@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   addBody,
   addCollider,
+  characterContactPatches,
   createWorld,
   getAngularVelocity,
   getLinearVelocity,
@@ -238,6 +239,182 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     });
     expect(lowerTile.grounded).toBe(false);
     expect(lowerTile.supported).toBe(false);
+  });
+
+  const halfSpaces = (dims: 2 | 3, ...planes: { normal: number[]; position: number[] }[]) => {
+    const world = createWorld({ dims, gravity: dims === 2 ? [0, 0] : [0, 0, 0] });
+    for (const { normal, position } of planes) {
+      const body = addBody(world, { type: 'static', position });
+      addCollider(world, body, {
+        shape: { type: dims === 2 ? 'halfSpace2d' : 'halfSpace', normal },
+        density: 1,
+      });
+    }
+    return world;
+  };
+  const ball = { type: 'sphere' as const, radius: 0.5 };
+  const disc = { type: 'circle' as const, radius: 0.5 };
+
+  it('slides along a crease when the motion into a touching plane is tiny', () => {
+    const world = halfSpaces(
+      3,
+      { normal: [0, 1, 0], position: [0, 0, 0] },
+      { normal: [1, 0, 0], position: [0, 0, 0] }
+    );
+    const move = moveCharacter(world, ball, [0.51, 0.51, 0], [-0.1, -5e-8, 1], { skin: 0.01 });
+    expect(move.translation[0]).toBeCloseTo(0, 6);
+    expect(move.translation[1]).toBeCloseTo(0, 6);
+    expect(move.translation[2]).toBeCloseTo(1, 6);
+  });
+
+  it('keeps the free direction between two nearly opposite walls', () => {
+    const world = halfSpaces(
+      3,
+      { normal: [1, 0, 0], position: [0, 0, 0] },
+      { normal: unitVec([-1, 5e-7, 0]), position: [1.02, 0, 0] }
+    );
+    const move = moveCharacter(world, ball, [0.51, 0, 0], [0, -1, 1], { skin: 0.01 });
+    expect(move.translation[2]).toBeCloseTo(1, 5);
+  });
+
+  it('does not report a vertical wall or a slope above the limit as ground', () => {
+    const wall = halfSpaces(2, { normal: [-1, 0], position: [1, 0] });
+    const jump = moveCharacter(wall, disc, [0, 0], [1, 0.5], { skin: 0.01, maxSlope: Math.PI / 2 });
+    expect(jump.hits.length).toBeGreaterThan(0);
+    expect(jump.grounded).toBe(false);
+    expect(jump.supported).toBe(false);
+
+    const normal = [-Math.sin(0.001), Math.cos(0.001)];
+    const incline = halfSpaces(2, { normal, position: [0, 0] });
+    const start = normal.map((x) => 0.51 * x);
+    const climb = moveCharacter(incline, disc, start, [1, 0], { skin: 0.01, maxSlope: 0 });
+    expect(climb.translation[1]!).toBeLessThan(1e-6);
+    expect(climb.grounded).toBe(false);
+  });
+
+  it('applies the same slope tolerance with and without ground prediction', () => {
+    const normal = unitVec([-1e-6, 1]);
+    const world = halfSpaces(2, { normal, position: [0, 0] });
+    for (const groundPrediction of [0, 0.01]) {
+      const options = { skin: 0.01, maxSlope: 0, groundPrediction };
+      expect(moveCharacter(world, disc, [0, 0.51], [0.1, -0.1], options).grounded).toBe(true);
+    }
+  });
+
+  it('projects on two simultaneous planes in either order', () => {
+    const planes = [
+      [1, 0],
+      [Math.sqrt(0.75), 0.5],
+    ].map((normal) => ({ normal, position: normal.map((x) => -0.51 * x) }));
+    const input = [-0.1, -1];
+    const n = planes[1]!.normal;
+    const inward = input[0]! * n[0]! + input[1]! * n[1]!;
+    for (const order of [planes, planes.slice().reverse()]) {
+      const move = moveCharacter(halfSpaces(2, ...order), disc, [0, 0], input, { skin: 0.01 });
+      expect(move.translation[0]).toBeCloseTo(input[0]! - inward * n[0]!, 6);
+      expect(move.translation[1]).toBeCloseTo(input[1]! - inward * n[1]!, 6);
+    }
+  });
+
+  it('keeps its support after nudges away from a floor and a wall', () => {
+    const wall = { normal: [-1, 0, 0], position: [1, 0, 0] };
+    const level = halfSpaces(3, { normal: [0, 1, 0], position: [0, 0, 0] }, wall);
+    const floorFirst = moveCharacter(level, ball, [0, 0.51, 0], [1, -0.1, 0.3], {
+      skin: 0.01,
+      normalNudge: 0.0001,
+    });
+    expect(floorFirst.grounded).toBe(true);
+    expect(floorFirst.supported).toBe(true);
+
+    // The ball meets the wall 4 mm above a 30 degree floor.
+    const normal = [0.5, Math.sqrt(0.75), 0];
+    const center = [0.44, 0.1, 0.0];
+    const gap = 0.51 + 0.05 * (Math.sqrt(0.75) - 0.5) + 0.004;
+    const position = center.map((x, k) => x - gap * normal[k]!);
+    const inclined = halfSpaces(3, wall, { normal, position });
+    const wallFirst = moveCharacter(inclined, ball, center, [0.2, -0.2, 0.3], {
+      skin: 0.01,
+      normalNudge: 0.0001,
+    });
+    expect(wallFirst.hits.length).toBeGreaterThan(1);
+    expect(wallFirst.grounded).toBe(true);
+    expect(wallFirst.supported).toBe(true);
+  });
+
+  it('follows moving walls and ceilings in the same way with carryStanding', () => {
+    for (const speed of [0.3, -0.3])
+      for (const normal of [
+        [-1, 0],
+        [0, -1],
+      ]) {
+        const results = [false, true].map((carryStanding) => {
+          const world = createWorld({ dims: 2, gravity: [0, 0] });
+          const body = addBody(world, {
+            type: 'kinematic-velocity',
+            position: normal.map((x) => -1 * x),
+            linearVelocity: normal.map((x) => -speed * x),
+          });
+          addCollider(world, body, {
+            shape: { type: 'rectangle', halfExtents: [0.2, 0.2] },
+            density: 1,
+          });
+          const heading = normal.map((x) => -0.5 * x);
+          return moveCharacter(world, disc, [0, 0], heading, {
+            skin: 0.01,
+            platformDt: 0.1,
+            carryStanding,
+          });
+        });
+        expect(results[0]!.hits.length).toBeGreaterThan(0);
+        expect(results[1]!.translation).toEqual(results[0]!.translation);
+      }
+  });
+
+  it('keeps the full contact polygon of two boxes with a small compound rotation', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const [y, z] = [2e-4, 3e-4];
+    const rotation = unitVec([1, 0, y / 2, z / 2]);
+    const target = addBody(world, { type: 'dynamic', position: [1.01, 0.1, 0.2], rotation });
+    addCollider(world, target, {
+      shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+      density: 1,
+    });
+    const mover = { type: 'box' as const, halfExtents: [0.5, 0.5, 0.5] as const };
+    const [patch] = characterContactPatches(world, mover, [0, 0, 0], {}, 0.02);
+    // The faces overlap in [-0.4, 0.5] x [-0.3, 0.5].
+    const corners = patch!.contacts.map(({ point }) => point.slice(1));
+    expect(corners).toHaveLength(4);
+    for (const corner of [
+      [-0.4, -0.3],
+      [-0.4, 0.5],
+      [0.5, -0.3],
+      [0.5, 0.5],
+    ])
+      expect(corners.some((c) => Math.hypot(c[0]! - corner[0]!, c[1]! - corner[1]!) < 1e-3)).toBe(
+        true
+      );
+    const move = moveCharacterAndPush(world, mover, [0, 0, 0], [0.3, 0, 0], {
+      mass: 5,
+      dt: 1 / 60,
+      skin: 0.005,
+    });
+    expect(move.pushes.length).toBeGreaterThan(1);
+    expect(getLinearVelocity(world, target)[0]!).toBeGreaterThan(0);
+  });
+
+  it('starts clear of the overhang and slides along the crease on the floor', () => {
+    const world = halfSpaces(
+      3,
+      { normal: [0, 1, 0], position: [0, 0, 0] },
+      { normal: [-Math.SQRT1_2, -Math.SQRT1_2, 0], position: [1, 0, 0] }
+    );
+    const move = moveCharacter(world, ball, [-0.24, 0.51, 0], [0.5, -0.1, 1], {
+      skin: 0.01,
+      maxSlides: 6,
+    });
+    expect(move.translation[2]).toBeCloseTo(1, 2);
+    expect(move.translation[1]).toBeCloseTo(0, 6);
+    expect(move.grounded).toBe(true);
   });
 
   it('preserves deterministic oblique push response for compound-rotated boxes and non-box convex movers', () => {

@@ -48,6 +48,8 @@ for (const dims of [2, 3] as const) {
         type: 'spring',
         bodyA: left,
         bodyB: ball,
+        anchorA: v(0, 0),
+        anchorB: v(0, 0),
         stiffness: 0,
         damping: 0,
         collideConnected: false,

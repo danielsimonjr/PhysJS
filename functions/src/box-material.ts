@@ -1,17 +1,19 @@
 /** Native surface state lives alongside replay. A Box2D speed follows
  * the contact normal. Box3D velocities follow native body and child frames. */
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
-import type {
-  BodyHandle,
-  ColliderHandle,
-  ContactManifold,
-  World,
+import {
+  VALUE_RULES,
+  type BodyHandle,
+  type ColliderHandle,
+  type ContactManifold,
+  type World,
 } from '@danielsimonjr/physjs-core';
 import { boxHostEdits, type BoxHostPosition } from './box-host-edits';
 import type { BoxShapeFilter } from './box-filters';
 import { readMaterial, setColliderMaterial } from './world/colliders';
+import { rejectUnknownKeys, requireRecord } from './world/validate';
 import { sub } from './collision/vector';
-import type { ContactMaterial } from './dynamics/solver';
+import { mixContactPatches, type ContactMaterial, type StepHooks } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 
 /** Native material identifier and tangential motion of a Box surface. */
@@ -34,6 +36,116 @@ export interface BoxSurface {
 /** A pure friction or restitution mixer. Use a symmetric function since
  * collider order and the number of calls can differ between solvers. */
 export type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint) => number;
+
+/** Live host friction or restitution mixer receiving numeric collider `userMaterialId`s (default 0). */
+export type MaterialMixCallback = (
+  valueA: number,
+  materialIdA: number,
+  valueB: number,
+  materialIdB: number
+) => number;
+
+/** Live host contact mixing callbacks and Box2D-style 2D normal-following tangent speeds. */
+export interface MaterialMixOptions {
+  /** Custom friction mixing callback receiving both coefficients and `userMaterialId`s. */
+  readonly frictionCallback?: MaterialMixCallback;
+  /** Custom restitution mixing callback receiving both coefficients and `userMaterialId`s. */
+  readonly restitutionCallback?: MaterialMixCallback;
+  /** Per-collider 2D tangent speed along the right perpendicular to the contact normal, m/s. */
+  readonly tangentSpeeds?: ReadonlyMap<ColliderHandle, number>;
+}
+
+const mixOptionKeys = new Set(['frictionCallback', 'restitutionCallback', 'tangentSpeeds']);
+
+/** Attach custom live material mixing callbacks and/or 2D normal-following tangent speeds to
+ * existing step hooks (such as `box2DContactHooks` or `preSolve`). Explicit `preSolve`
+ * overrides always take precedence over callback values. */
+export function withMaterialMix(
+  base: StepHooks | undefined,
+  options: MaterialMixOptions = {}
+): StepHooks {
+  // Widened so the runtime guard does not erase the declared option types.
+  requireRecord('materialMix options', options as unknown);
+  rejectUnknownKeys('materialMix options', options, mixOptionKeys);
+  const { frictionCallback, restitutionCallback, tangentSpeeds } = options;
+  if (frictionCallback !== undefined && typeof frictionCallback !== 'function')
+    throw new TypeError('expected a function frictionCallback');
+  if (restitutionCallback !== undefined && typeof restitutionCallback !== 'function')
+    throw new TypeError('expected a function restitutionCallback');
+  if (tangentSpeeds !== undefined) {
+    if (
+      typeof tangentSpeeds !== 'object' ||
+      tangentSpeeds === null ||
+      typeof tangentSpeeds.get !== 'function' ||
+      typeof tangentSpeeds.entries !== 'function'
+    )
+      throw new TypeError('expected a Map for tangentSpeeds');
+    for (const [, speed] of tangentSpeeds.entries()) {
+      if (typeof speed !== 'number' || !Number.isFinite(speed))
+        throw new RangeError('tangentSpeeds entries must be finite numbers');
+    }
+  }
+  const baseMix = base?.[mixContactPatches];
+  return {
+    ...base,
+    [mixContactPatches](
+      world: World,
+      contacts: readonly ContactManifold[],
+      overrides: Map<ContactManifold, ContactMaterial>,
+      solve = true
+    ) {
+      baseMix?.(world, contacts, overrides, solve);
+      if (!frictionCallback && !restitutionCallback && !tangentSpeeds) return;
+      for (const contact of contacts) {
+        const left = world.colliders.byHandle.get(contact.colliderA);
+        const right = world.colliders.byHandle.get(contact.colliderB);
+        if (!left || !right) continue;
+        const existing = overrides.get(contact);
+        const idA = left.userMaterialId ?? 0;
+        const idB = right.userMaterialId ?? 0;
+        let friction: number | undefined;
+        let restitution: number | undefined;
+        let relativeSurfaceVelocity: number[] | undefined;
+        if (frictionCallback && existing?.friction === undefined) {
+          friction = frictionCallback(left.friction, idA, right.friction, idB);
+          if (!VALUE_RULES.nonNegative.test(friction))
+            throw new RangeError('invalid contact coefficient friction');
+        }
+        if (restitutionCallback && existing?.restitution === undefined) {
+          restitution = restitutionCallback(left.restitution, idA, right.restitution, idB);
+          if (!VALUE_RULES.unitInterval.test(restitution))
+            throw new RangeError('invalid contact coefficient restitution');
+        }
+        if (tangentSpeeds && world.dims === 2 && existing?.relativeSurfaceVelocity === undefined) {
+          const speed =
+            (tangentSpeeds.get(contact.colliderA) ?? 0) +
+            (tangentSpeeds.get(contact.colliderB) ?? 0);
+          if (speed !== 0) {
+            relativeSurfaceVelocity = [speed * contact.normal[1]!, -speed * contact.normal[0]!, 0];
+          }
+        }
+        if (
+          friction !== undefined ||
+          restitution !== undefined ||
+          relativeSurfaceVelocity !== undefined
+        ) {
+          overrides.set(contact, {
+            ...existing,
+            ...(friction !== undefined && { friction }),
+            ...(restitution !== undefined && { restitution }),
+            ...(relativeSurfaceVelocity !== undefined && { relativeSurfaceVelocity }),
+          });
+        }
+      }
+    },
+  };
+}
+
+/** Create step hooks for custom live friction/restitution mixing callbacks and 2D normal-following
+ * tangent speeds, usable directly with `step()` and `stepContinuous()` in 2D and 3D worlds. */
+export function materialMixHooks(options: MaterialMixOptions = {}): StepHooks {
+  return withMaterialMix(undefined, options);
+}
 
 /** Material properties read from a Box recording. */
 export interface NativeMaterial {

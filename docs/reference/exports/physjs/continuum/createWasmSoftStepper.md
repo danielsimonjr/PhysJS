@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-step.ts:458`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-step.ts#L458)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-step.ts:458`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-step.ts#L458)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Compile the AssemblyScript integrator once and reuse it for coupled steps.
 import { createWasmSoftStepper } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createWasmSoftStepper(options?: WasmOptions): typeof stepSoftBodies & { readonly simd: boolean; }
@@ -37,6 +39,6 @@ function createWasmSoftStepper(options?: WasmOptions): typeof stepSoftBodies & {
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-step.ts#L458`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-step.ts#L458)
+- Source [`functions/src/continuum/soft-step.ts#L458`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-step.ts#L458)
 
 <!-- END GENERATED -->

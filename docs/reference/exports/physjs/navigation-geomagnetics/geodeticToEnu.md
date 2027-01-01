@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/navigation.ts:98`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/navigation.ts#L98)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/navigation.ts:98`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/navigation.ts#L98)
 
 **Usage**
 
@@ -22,7 +22,9 @@ East, north and up displacements in metres, measured in the reference tangent fr
 import { geodeticToEnu } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function geodeticToEnu(reference: GnssReference, point: GnssReference): number[]
@@ -37,6 +39,6 @@ function geodeticToEnu(reference: GnssReference, point: GnssReference): number[]
 - [Public API index](../../../API.md)
 - [Navigation & Geomagnetics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/navigation.ts#L98`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/navigation.ts#L98)
+- Source [`functions/src/navigation.ts#L98`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/navigation.ts#L98)
 
 <!-- END GENERATED -->

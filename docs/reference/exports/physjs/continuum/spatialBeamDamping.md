@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-damping.ts:244`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-damping.ts#L244)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-damping.ts:244`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/beam-damping.ts#L244)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Inspect material damping at the current or supplied state without changing the b
 import { spatialBeamDamping } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialBeamDamping(s: SpatialBeam, displacement?: Float64Array, rotation?: Float64Array, velocity?: Float64Array): SpatialBeamDamping<number[][]>
@@ -39,6 +41,6 @@ function spatialBeamDamping(s: Model, displacement?: Float64Array, rotation?: Fl
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-damping.ts#L244`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-damping.ts#L244)
+- Source [`functions/src/continuum/beam-damping.ts#L244`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/beam-damping.ts#L244)
 
 <!-- END GENERATED -->

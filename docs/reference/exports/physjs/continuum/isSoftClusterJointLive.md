@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:204`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L204)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:204`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-joint.ts#L204)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Check the registration and endpoints of a cluster joint.
 import { isSoftClusterJointLive } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function isSoftClusterJointLive(joint: SoftClusterJoint): boolean
@@ -37,6 +39,6 @@ function isSoftClusterJointLive(joint: SoftClusterJoint): boolean
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-joint.ts#L204`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L204)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L204`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-joint.ts#L204)
 
 <!-- END GENERATED -->

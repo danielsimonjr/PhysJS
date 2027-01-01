@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:417`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario-snapshot.ts#L417)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:451`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario-snapshot.ts#L451)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Record the initial document, world and every named controller in one binary enve
 import { snapshotScenario } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function snapshotScenario(scene: LoadedScenario): ArrayBuffer
@@ -37,6 +39,6 @@ function snapshotScenario(scene: LoadedScenario): ArrayBuffer
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario-snapshot.ts#L417`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario-snapshot.ts#L417)
+- Source [`functions/src/scenario-snapshot.ts#L451`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario-snapshot.ts#L451)
 
 <!-- END GENERATED -->

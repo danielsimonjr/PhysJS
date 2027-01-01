@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L52)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-idler.ts#L52)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface TrackIdlerState
 import type { TrackIdlerState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackIdlerState
@@ -45,7 +47,7 @@ interface TrackIdlerState
 <a id="member-bearing"></a>
 - `readonly bearing: { readonly force: readonly number[]; readonly torque: readonly number[]; }` — Last bearing reaction on the wheel, including any axle motor.
 <a id="member-tensioner"></a>
-- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly da...` — *Unverified: no doc comment*
+- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly dampingPower: number; readonly reaction: readonly number[]; }` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -56,6 +58,6 @@ interface TrackIdlerState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-idler.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L52)
+- Source [`functions/src/track-idler.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-idler.ts#L52)
 
 <!-- END GENERATED -->

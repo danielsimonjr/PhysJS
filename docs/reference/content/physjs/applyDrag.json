@@ -1,0 +1,66 @@
+{
+  "usage": "applyDrag(world, body, point, flow, density, area, coefficient)",
+  "definition": "`applyDrag(world, body, point, flow, density, area, coefficient)` adds a quadratic drag force at the world point `point` for one step: `0.5 density area coefficient |u| u`, where `u = flow - velocity of the body at point`.",
+  "details": [
+    "`flow` is the world velocity of the fluid in m/s. `density` is in kg/m^3, `area` is in m^2 and `coefficient` has no unit. The force is in N.",
+    "The force has the direction of the relative flow `u`, so it opposes the motion of the body through the fluid. It is zero when the point moves with the fluid.",
+    "The velocity of the body at `point` includes the spin. The force acts at `point`, so it also gives a moment about the centre of mass.",
+    "The force is computed once, from the velocities at the call. Call the function before each step. A large time step can change the sign of the relative velocity, because the force is explicit.",
+    "`point` and `flow` have 3 components in a 3-D world and 2 components in a 2-D world.",
+    "Calls add to other loads. Only a dynamic body responds, and a sleeping body wakes. A disabled body keeps the load, and the first step after the body is enabled applies it.",
+    "A `density`, `area` or `coefficient` that is negative or not finite throws a `RangeError` (`invalid drag parameters`).",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyDrag, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body moves at 10 m/s in still air. The drag is 0.5 * 1 * 0.2 * 1 * 100 = 10 N, so a step of 0.1 s on 1 kg reduces the speed to 9 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [10, 0] });\napplyDrag(world, body, [0, 0], [0, 0], 1, 0.2, 1);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, body);\nassert.ok(Math.abs(v[0] - 9) < 1e-12 && Math.abs(v[1]) < 1e-12);\nconsole.log(v[0].toFixed(6));",
+      "executed": true,
+      "output": "9.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "Wind of 4 m/s pushes a body that is at rest. The force is 0.5 * 2 * 1 * 1 * 16 = 16 N, so 1 s on 16 kg gives 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 16 });\napplyDrag(world, body, [0, 0], [4, 0], 2, 1, 1);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [1, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Drag at a point off the centre turns the body. The force of 0.5 N at an arm of 2 m gives a moment of -1 N m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\napplyDrag(world, body, [0, 2], [1, 0], 1, 1, 1);\nstep(world, 1);\nconst w = getAngularVelocity(world, body);\nassert.deepEqual(w, [-1]);\nconsole.log(w);",
+      "executed": true,
+      "output": "[-1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The drag is zero when the body moves with the fluid. The speed stays 3 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });\napplyDrag(world, body, [0, 0], [3, 0], 1000, 1, 1);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [3, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[3,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The force is explicit. With a long step, the velocity changes sign: 10 m/s becomes -40 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [10, 0] });\napplyDrag(world, body, [0, 0], [0, 0], 1, 1, 1);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [-40, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[-40,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` applies drag to the unrelated first body of world `b`, which slows from 2 m/s to 0 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\napplyDrag(b, fromA, [0, 0], [0, 0], 1, 1, 1);\nstep(b, 1);\nconst v = getLinearVelocity(b, other);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
+    }
+  ],
+  "seeAlsoText": "See [`velocityAtPoint`](velocityAtPoint.md) for the velocity in the formula, [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyBuoyancy`](applyBuoyancy.md) for the hydrostatic force, and [`setDamping`](setDamping.md) for linear damping.",
+  "seeAlso": [
+    "velocityAtPoint",
+    "applyForceAtPoint",
+    "applyBuoyancy",
+    "setDamping"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "usage": "setActiveCollisionTypes(world, handle, mask)",
+  "definition": "`setActiveCollisionTypes(world, handle, mask)` sets the pairs of body types that this collider can touch. `mask` is a bitwise OR of `ActiveCollisionTypes` values, or `undefined` to remove the explicit mask.",
+  "details": [
+    "Without a mask on both colliders, a pair needs a dynamic body or a sensor. Two static or kinematic solids do not touch.",
+    "When one collider has a mask, the pair is accepted when either mask accepts the two body types. The other collider then uses `ActiveCollisionTypes.DEFAULT` when it has no mask.",
+    "`DEFAULT` is 15: it accepts pairs with a dynamic body. `ALL` accepts all pairs except two static bodies. `EVERY_PAIR` also accepts two static bodies.",
+    "The group masks and the other rules still apply.",
+    "The touching pairs change at the next step. A change on a solid, enabled collider wakes its body, and the bodies in contact with it when the solver groups accept the pair. A sensor or a disabled collider wakes no body.",
+    "Two bodies that are not dynamic get no velocity change from the contact. The use of the mask is events and detection.",
+    "An unknown bit throws a `RangeError`. A call with the current value does nothing.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ActiveCollisionTypes, addBody, addCollider, createWorld, findContacts, getCollider, setActiveCollisionTypes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A kinematic platform overlaps a static wall. By default there are 0 contacts. With `KINEMATIC_FIXED` there is 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\naddCollider(world, addBody(world, { type: 'static' }), { shape, density: 1 });\nconst lift = addCollider(world, addBody(world, { type: 'kinematic-velocity', position: [1, 0] }), { shape, density: 1 });\nconst before = findContacts(world).length;\nsetActiveCollisionTypes(world, lift, ActiveCollisionTypes.KINEMATIC_FIXED);\nconst after = findContacts(world).length;\nassert.deepEqual([before, after], [0, 1]);\nconsole.log([before, after]);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "`EVERY_PAIR` finds 1 contact of two static bodies. `ALL` finds 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\naddCollider(world, addBody(world, { type: 'static' }), { shape, density: 1 });\nconst h = addCollider(world, addBody(world, { type: 'static', position: [1, 0] }), { shape, density: 1 });\nsetActiveCollisionTypes(world, h, ActiveCollisionTypes.ALL);\nconst all = findContacts(world).length;\nsetActiveCollisionTypes(world, h, ActiveCollisionTypes.EVERY_PAIR);\nconst every = findContacts(world).length;\nassert.deepEqual([all, every], [0, 1]);\nconsole.log([all, every]);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`undefined` removes the mask. The contact count returns to 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\naddCollider(world, addBody(world, { type: 'static' }), { shape, density: 1 });\nconst h = addCollider(world, addBody(world, { type: 'kinematic-velocity', position: [1, 0] }), { shape, density: 1 });\nsetActiveCollisionTypes(world, h, ActiveCollisionTypes.ALL);\nsetActiveCollisionTypes(world, h, undefined);\nconst count = findContacts(world).length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`NONE` on one collider does not switch off a dynamic pair, because the other collider still uses `DEFAULT`. The count is 1, and it is 0 when both have `NONE`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveCollisionTypes(world, a, ActiveCollisionTypes.NONE);\nconst one = findContacts(world).length;\nsetActiveCollisionTypes(world, b, ActiveCollisionTypes.NONE);\nconst both = findContacts(world).length;\nassert.deepEqual([one, both], [1, 0]);\nconsole.log([one, both]);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` sets the mask 1 on the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveCollisionTypes(b, ca, ActiveCollisionTypes.DYNAMIC_DYNAMIC);\nconst masks = [getCollider(a, ca).activeCollisionTypes, getCollider(b, cb).activeCollisionTypes];\nassert.deepEqual(masks, [undefined, 1]);\nconsole.log(String(masks[0]), masks[1]);",
+      "executed": true,
+      "output": "undefined 1"
+    }
+  ],
+  "seeAlsoText": "See [`setCollisionGroups`](setCollisionGroups.md) for group masks, [`setActiveHooks`](setActiveHooks.md) for a filter function, [`setSensor`](setSensor.md), and [`findContacts`](findContacts.md).",
+  "seeAlso": [
+    "setCollisionGroups",
+    "setActiveHooks",
+    "setSensor",
+    "findContacts"
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "usage": "queryAabb(world, min, max, filter?)",
+  "definition": "`queryAabb(world, min, max, filter?)` returns the handles of the enabled colliders whose world-frame axis-aligned bounding box overlaps the query box, in ascending collider-handle order. The function tests only bounds, so it can report false positives near rotated and curved shapes.",
+  "details": [
+    "`min` and `max` are the opposite corner points of an axis-aligned world-frame box in metres: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world. A plain array and a typed array such as `Float64Array` both work. A value with the wrong length or a value that is not an array throws `TypeError: min must be an array of N numbers; got ...` (label `min` or `max`), and a non-finite component throws `RangeError: min[k] must be a finite number; got ...`.",
+    "Both corners are read before the scan. `RangeError: min must not exceed max` is thrown when a `min` component is greater than the matching `max` component. Equal components are valid, so the box can have zero thickness on any axis.",
+    "For each finite collider the test is `aabbOverlap(queryBox, colliderAabb(world, record))`. The test is inclusive on every axis: a query box that shares only a face, an edge or a corner with the bounds of the collider is reported. The result is a new array of handles in ascending order.",
+    "The collider bounds are the geometric world bounds (`colliderAabb` with margin 0). They do not include `contactSkin`. Contact detection uses the same bounds grown by the skin, so a pair can be a contact candidate when this query does not report an overlap.",
+    "`filter` is a `QueryFilter`. `flags` is a bitmask of `QueryFilterFlags`: `EXCLUDE_FIXED` 1, `EXCLUDE_KINEMATIC` 2, `EXCLUDE_DYNAMIC` 4, `EXCLUDE_SENSORS` 8 and `EXCLUDE_SOLIDS` 16, with the composites `ONLY_DYNAMIC` 3, `ONLY_KINEMATIC` 5 and `ONLY_FIXED` 6. A value that is not an integer from 0 to 31 throws `RangeError: flags contains an invalid mask`. The other fields are `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)`. All given restrictions apply together.",
+    "Sensor colliders are included by default. Disabled colliders and the colliders of disabled bodies are never reported. The colliders of sleeping bodies are reported, because only the enabled state is checked. The `predicate` runs before the bounds test, so it also receives colliders outside the query box.",
+    "A half-space collider is tested against its plane, not against finite bounds. The query box is reported when its deepest corner satisfies `n · (corner - origin) <= 0`, where `n` is the outward world normal and `origin` is the plane origin. Thus a box that touches the plane, crosses it or lies in the solid side is reported, and a box fully on the open side is not.",
+    "A query box in an empty corner of the bounds of a sphere, a rotated box or a mesh triangle is still reported. To refine the result, use an exact query such as `overlap` or `pointQuery`.",
+    "`visitAabb` passes the same matches to a visitor as `(collider, body)` until the visitor returns `false`, and returns `{ visited, stopped }`. The `queryAabb` method of `createQueryIndex(world)` reads a captured scene, so call `refresh()` after the world changes.",
+    "The query reads the current body poses and does not change the world. No `step` is needed before a query of a new world."
+  ],
+  "exampleImports": "import assert from \"node:assert/strict\";\nimport { addBody, addCollider, createQueryIndex, createWorld, pointQuery, queryAabb, setBodyEnabled, setColliderEnabled, visitAabb } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A sphere and a box in a 3-D world: boxes over each collider are reported by handle; a region clear of both bounds is not.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ball = addBody(world, { type: 'static', position: [5, 0, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst block = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, block, { shape: { type: 'box', halfExtents: [2, 1, 1] }, density: 1 });\nconst overBall = queryAabb(world, [4.5, -1, -1], [6, 1, 1]);\nconst overBlock = queryAabb(world, [-2, -1, 4], [2, 1, 6]);\nconst clear = queryAabb(world, [9, -1, -1], [10, 1, 1]);\nassert.deepEqual(overBall, [1]);\nassert.deepEqual(overBlock, [2]);\nassert.deepEqual(clear, []);\nconsole.log(JSON.stringify(overBall));\nconsole.log(JSON.stringify(overBlock));\nconsole.log(JSON.stringify(clear));",
+      "output": "[1]\n[2]\n[]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 2-D world the corners are `[x, y]`, and the test is inclusive: a query box sharing only the bounding-box face at `x = 2` still reports, a box 1 mm beyond it does not, and a box equal to the bounds of the ball reports.",
+      "input": "const world = createWorld({ dims: 2 });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [2, 1] }, density: 1 });\nconst ball = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst inside = queryAabb(world, [-1, -1], [2, 0]);\nconst face = queryAabb(world, [2, -1], [2.2, 1]);\nconst beyond = queryAabb(world, [2.001, -1], [2.2, 1]);\nconst equal = queryAabb(world, [4, -1], [6, 1]);\nassert.deepEqual(inside, [1]);\nassert.deepEqual(face, [1]);\nassert.deepEqual(beyond, []);\nassert.deepEqual(equal, [2]);\nfor (const hits of [inside, face, beyond, equal]) console.log(JSON.stringify(hits));",
+      "output": "[1]\n[1]\n[]\n[2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`visitAabb` streams the same hits until the visitor returns false, and reports how far it got.",
+      "input": "const world = createWorld({ dims: 3 });\nconst anchor = addBody(world, { type: 'static' });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 2 }, density: 1 });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst min = [-0.5, 0, 0], max = [0.5, 0, 0];\nconst hits = queryAabb(world, min, max);\nconst all = visitAabb(world, min, max, () => true);\nconst first = visitAabb(world, min, max, () => false);\nassert.deepEqual(hits, [1, 2]);\nassert.deepEqual(all, { visited: 2, stopped: false });\nassert.deepEqual(first, { visited: 1, stopped: true });\nconsole.log(JSON.stringify(hits));\nconsole.log(JSON.stringify(all));\nconsole.log(JSON.stringify(first));",
+      "output": "[1,2]\n{\"visited\":2,\"stopped\":false}\n{\"visited\":1,\"stopped\":true}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Sensors count by default; `excludeSensors` or the `EXCLUDE_SENSORS` flag (8) removes them.",
+      "input": "const world = createWorld({ dims: 3 });\nconst solid = addBody(world, { type: 'static' });\naddCollider(world, solid, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst zone = addBody(world, { type: 'static' });\naddCollider(world, zone, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true });\nconst min = [-0.5, 0, 0], max = [0.5, 0, 0];\nconst all = queryAabb(world, min, max);\nconst byField = queryAabb(world, min, max, { excludeSensors: true });\nconst byFlag = queryAabb(world, min, max, { flags: 8 });\nassert.deepEqual(all, [1, 2]);\nassert.deepEqual(byField, [1]);\nassert.deepEqual(byFlag, [1]);\nfor (const hits of [all, byField, byFlag]) console.log(JSON.stringify(hits));",
+      "output": "[1,2]\n[1]\n[1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Body-type `flags` select which body classes the search sees; `EXCLUDE_FIXED` (1) drops static bodies.",
+      "input": "const world = createWorld({ dims: 3 });\nconst fixed = addBody(world, { type: 'static' });\naddCollider(world, fixed, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst moving = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, moving, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst all = queryAabb(world, [-0.5, 0, 0], [0.5, 0, 0]);\nconst notFixed = queryAabb(world, [-0.5, 0, 0], [0.5, 0, 0], { flags: 1 });\nassert.deepEqual(all, [1, 2]);\nassert.deepEqual(notFixed, [2]);\nconsole.log(JSON.stringify(all));\nconsole.log(JSON.stringify(notFixed));",
+      "output": "[1,2]\n[2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The bounds test can report a box in an empty corner of the bounding box of a sphere. Here `pointQuery` shows that even the corner of the query box nearest to the centre is outside the ball.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ball = addBody(world, { type: 'static', position: [5, 0, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst bounds = queryAabb(world, [5.6, 0.9, 0], [6.2, 1.4, 0.5]);\nconst exact = pointQuery(world, [5.6, 0.9, 0]);\nassert.deepEqual(bounds, [1]);\nassert.deepEqual(exact, []);\nconsole.log(JSON.stringify(bounds));\nconsole.log(JSON.stringify(exact));",
+      "output": "[1]\n[]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`createQueryIndex` captures the scene, and `index.queryAabb` gives the same result as the direct call while the world is unchanged.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ball = addBody(world, { type: 'static', position: [5, 0, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst block = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, block, { shape: { type: 'box', halfExtents: [2, 1, 1] }, density: 1 });\nconst index = createQueryIndex(world);\nconst min = [4, -1, -1], max = [6, 1, 1];\nconst direct = queryAabb(world, min, max);\nconst captured = index.queryAabb(min, max);\nassert.deepEqual(direct, [1]);\nassert.deepEqual(captured, direct);\nconsole.log(JSON.stringify(direct));\nconsole.log(JSON.stringify(captured));\nconsole.log(JSON.stringify(direct) === JSON.stringify(captured));",
+      "output": "[1]\n[1]\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Disabling the collider removes it from the search, and re-enabling restores it. Disabling the body also removes it.",
+      "input": "const world = createWorld({ dims: 3 });\nconst holder = addBody(world, { type: 'static' });\nconst hit = addCollider(world, holder, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst search = () => queryAabb(world, [-1, -1, -1], [1, 1, 1]);\nconst results = [search()];\nsetColliderEnabled(world, hit, false);\nresults.push(search());\nsetColliderEnabled(world, hit, true);\nresults.push(search());\nsetBodyEnabled(world, holder, false);\nresults.push(search());\nassert.deepEqual(results, [[1], [], [1], []]);\nfor (const hits of results) console.log(JSON.stringify(hits));",
+      "output": "[1]\n[]\n[1]\n[]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A half-space is tested against its plane, not finite bounds: a box touching the plane from the open side reports, a box strictly on the open side does not, and a box that lies in the solid side reports.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1 });\nconst touching = queryAabb(world, [-2, 0, -2], [2, 1, 2]);\nconst above = queryAabb(world, [-2, 0.1, -2], [2, 1, 2]);\nconst below = queryAabb(world, [-2, -1, -2], [2, 0, 2]);\nassert.deepEqual(touching, [1]);\nassert.deepEqual(above, []);\nassert.deepEqual(below, [1]);\nfor (const hits of [touching, above, below]) console.log(JSON.stringify(hits));",
+      "output": "[1]\n[]\n[1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A wrong corner shape, a non-finite component, an inverted box, an out-of-range `flags` mask and a 3-component corner in a 2-D world each throw with the offending input named.",
+      "input": "const world = createWorld({ dims: 3 });\nconst flat = createWorld({ dims: 2 });\nconst attempt = (w, min, max, filter) => {\n  try {\n    queryAabb(w, min, max, filter);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst results = [\n  attempt(world, [0, 0]),\n  attempt(world, [0, 0, 0], [NaN, 0, 0]),\n  attempt(world, null),\n  attempt(world, [1, 0, 0], [0, 0, 0]),\n  attempt(world, [0, 0, 0], [0, 0, 0], { flags: 1.2 }),\n  attempt(flat, [0, 0, 0]),\n];\nassert.deepEqual(results, [\n  'TypeError: min must be an array of 3 numbers; got [0,0]',\n  'RangeError: max[0] must be a finite number; got NaN',\n  'TypeError: min must be an array of 3 numbers; got null',\n  'RangeError: min must not exceed max',\n  'RangeError: flags contains an invalid mask',\n  'TypeError: min must be an array of 2 numbers; got [0,0,0]',\n]);\nfor (const line of results) console.log(line);",
+      "output": "TypeError: min must be an array of 3 numbers; got [0,0]\nRangeError: max[0] must be a finite number; got NaN\nTypeError: min must be an array of 3 numbers; got null\nRangeError: min must not exceed max\nRangeError: flags contains an invalid mask\nTypeError: min must be an array of 2 numbers; got [0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Handles carry no world identity, and `excludeBody` and `excludeCollider` are compared by number without a check. A handle from another world does not throw: here it excludes an unrelated collider that has the same number.",
+      "input": "const part = { shape: { type: 'sphere', radius: 1 }, density: 1 };\nconst world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static' }), part);\nconst other = createWorld({ dims: 3 });\nconst foreign = addCollider(other, addBody(other, { type: 'static' }), part);\nconst all = queryAabb(world, [-1, -1, -1], [1, 1, 1]);\nconst filtered = queryAabb(world, [-1, -1, -1], [1, 1, 1], { excludeCollider: foreign });\nassert.deepEqual(all, [1]);\nassert.equal(foreign, 1);\nassert.deepEqual(filtered, []);\nconsole.log(JSON.stringify(all));\nconsole.log(JSON.stringify(filtered));",
+      "output": "[1]\n[]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`visitAabb`](visitAabb.md) for the streaming form of this query, [`colliderAabb`](colliderAabb.md) for the bounds it tests, [`pointQuery`](pointQuery.md) and [`overlap`](overlap.md) for the narrow-phase exact tests, and [`createQueryIndex`](createQueryIndex.md) for queries on a captured scene.",
+  "seeAlso": [
+    { "name": "visitAabb" },
+    { "name": "colliderAabb" },
+    { "name": "pointQuery" },
+    { "name": "overlap" },
+    { "name": "createQueryIndex" }
+  ]
+}

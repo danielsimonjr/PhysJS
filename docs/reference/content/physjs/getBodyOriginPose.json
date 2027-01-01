@@ -1,0 +1,57 @@
+{
+  "usage": "getBodyOriginPose(world, body)",
+  "definition": "`getBodyOriginPose(world, body)` returns `{ position, rotation }`: the world pose of the authored frame of a body.",
+  "details": [
+    "The authored frame is the frame of the `offset` and `rotation` values of the colliders. It does not move when the centre of mass changes.",
+    "For a body without `massFrame: \"automatic\"`, the result is equal to `getPosition` and `getRotation`.",
+    "`position` is in metres. `rotation` is a unit quaternion `[w, x, y, z]` in 3-D and `[angle]` about +z, in radians, in 2-D.",
+    "Use this pose to draw a model whose origin is the authored origin.",
+    "The arrays are copies.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodyOriginPose, getPosition, setAngularVelocity, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The authored origin is at `[10, 0]`, and the centre of mass is at `[12, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });\nconst origin = getBodyOriginPose(world, body).position;\nconst centre = getPosition(world, body);\nassert.deepEqual([origin, centre], [[10, 0], [12, 0]]);\nconsole.log(origin, centre);",
+      "executed": true,
+      "output": "[10,0] [12,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D the rotation is a quaternion. A turn of pi/2 about z is `[cos(pi/4), 0, 0, sin(pi/4)]`.",
+      "input": "const world = createWorld({ dims: 3 });\nconst half = Math.PI / 4;\nconst body = addBody(world, { type: 'static', rotation: [Math.cos(half), 0, 0, Math.sin(half)] });\nconst { rotation } = getBodyOriginPose(world, body);\nconst expected = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];\nassert.ok(rotation.every((x, i) => Math.abs(x - expected[i]) < 1e-12));\nconsole.log(rotation.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.707107\",\"0.000000\",\"0.000000\",\"0.707107\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A spin turns the body about its centre of mass, so the authored origin moves on a circle. After a half turn it is at `[14, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });\nsetAngularVelocity(world, body, [Math.PI]);\nstep(world, 1);\nconst { position } = getBodyOriginPose(world, body);\nassert.ok(Math.abs(position[0] - 14) < 1e-9 && Math.abs(position[1]) < 1e-9);\nconsole.log(position.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"14.000000\",\"0.000000\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`setPosition` moves the centre of mass, not the authored origin. After a move to `[0, 0]`, the origin is at `[-2, 0]`. Use `setBodyOriginPose` for the origin.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });\nsetPosition(world, body, [0, 0]);\nconst { position } = getBodyOriginPose(world, body);\nassert.deepEqual(position, [-2, 0]);\nconsole.log(position);",
+      "executed": true,
+      "output": "[-2,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads the pose `[7, 7]` of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'static', position: [7, 7] });\nconst { position } = getBodyOriginPose(b, fromA);\nassert.deepEqual(position, [7, 7]);\nconsole.log(position);",
+      "executed": true,
+      "output": "[7,7]"
+    }
+  ],
+  "seeAlsoText": "See [`setBodyOriginPose`](setBodyOriginPose.md) to move the authored frame, [`getBodyMassFrame`](getBodyMassFrame.md), [`getPosition`](getPosition.md), and [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for a pending target.",
+  "seeAlso": [
+    "setBodyOriginPose",
+    "getBodyMassFrame",
+    "getPosition",
+    "getNextBodyOriginPose"
+  ]
+}

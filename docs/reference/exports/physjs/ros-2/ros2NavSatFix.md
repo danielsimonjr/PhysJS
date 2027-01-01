@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L88)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L88)
 
 **Usage**
 
@@ -22,7 +22,9 @@ WGS84 latitude and longitude in degrees, ellipsoid height in metres.
 import { ros2NavSatFix } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2NavSatFix(frameId: string, sample: { readonly time: number; readonly latitude: number; readonly longitude: number; readonly altitude: number; }): Ros2Message
@@ -37,6 +39,6 @@ function ros2NavSatFix(frameId: string, sample: { readonly time: number; readonl
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L88)
+- Source [`functions/src/ros2/messages.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L88)
 
 <!-- END GENERATED -->

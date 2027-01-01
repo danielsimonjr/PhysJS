@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:657`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L657)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:657`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/model.ts#L657)
 
 **Usage**
 
@@ -22,7 +22,9 @@ setMultibodyShaftGearbox(m, id, selector)
 import { setMultibodyShaftGearbox } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setMultibodyShaftGearbox(m: Multibody, id: string, selector: ShaftGearSelector): void
@@ -37,6 +39,6 @@ function setMultibodyShaftGearbox(m: Multibody, id: string, selector: ShaftGearS
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L657`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L657)
+- Source [`functions/src/multibody/model.ts#L657`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/model.ts#L657)
 
 <!-- END GENERATED -->

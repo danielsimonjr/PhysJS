@@ -1,0 +1,72 @@
+{
+  "usage": "interface BodyMassProperties",
+  "definition": "`interface BodyMassProperties` is the record that `getBodyMassProperties` returns. It holds the mass, the principal moments, and the world-frame response of one body to impulses.",
+  "details": [
+    "The record is a copy. Later changes of the body do not change it.",
+    "The names with `effective` include the axis locks of the body. The other names do not.",
+    "The vectors and matrices have 3 axes in 3-D. In 2-D the translation part has 2 axes and the rotation part has 1 axis, about z.",
+    "Contacts and joints are not included.",
+    "`rawInertiaTensor` is optional. The property is absent, not `undefined`, when the body has no authored tensor."
+  ],
+  "members": {
+    "mass": "Mass in kg. `Infinity` for a static or kinematic body, and for a dynamic body without a finite mass.",
+    "inverseMass": "`1 / mass`, in 1/kg. 0 for an infinite mass.",
+    "effectiveInverseMass": "One value in 1/kg for each world translation axis. A locked axis has 0.",
+    "principalInertia": "Principal moments in the frame of `getRotation`, in kg m^2. With `massFrame: 'automatic'`, `inertiaTensor` or `setMassProperties`, this frame can differ from the authored frame. The array has 3 values in 3-D, 1 value in 2-D.",
+    "inversePrincipalInertia": "Reciprocals of the principal moments, in 1/(kg m^2). An infinite moment gives 0.",
+    "effectiveWorldInverseInertia": "World-frame inverse inertia `R I^-1 R^T` with locked axes removed, as rows then columns, in 1/(kg m^2).",
+    "effectiveAngularInertia": "Pseudoinverse of `effectiveWorldInverseInertia` on the axes that can turn, in kg m^2. An axis without response has 0.",
+    "rawInertiaTensor": "Optional. The authored 3 x 3 inertia tensor in body coordinates, as rows, in kg m^2, made symmetric. A 3-D body has it after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. A type change, a removal and a mass computation from the colliders clear it."
+  },
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBodyMassProperties, getMass, setAxisLocks, setMassProperties } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The record of a planar body of 2 kg and 4 kg m^2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4] });\nconst record = getBodyMassProperties(world, body);\nassert.deepEqual(record, {\n  mass: 2,\n  inverseMass: 0.5,\n  effectiveInverseMass: [0.5, 0.5],\n  principalInertia: [4],\n  inversePrincipalInertia: [0.25],\n  effectiveWorldInverseInertia: [[0.25]],\n  effectiveAngularInertia: [[4]],\n});\nconsole.log(record);",
+      "executed": true,
+      "output": "{\"mass\":2,\"inverseMass\":0.5,\"effectiveInverseMass\":[0.5,0.5],\"principalInertia\":[4],\"inversePrincipalInertia\":[0.25],\"effectiveWorldInverseInertia\":[[0.25]],\"effectiveAngularInertia\":[[4]]}"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D the rotation part has 3 axes: 3 moments and a 3 x 3 matrix.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nconst { principalInertia, effectiveWorldInverseInertia: m } = getBodyMassProperties(world, body);\nassert.deepEqual(principalInertia, [1, 2, 4]);\nassert.deepEqual([m.length, m[0].length], [3, 3]);\nconsole.log(principalInertia, [m.length, m[0].length]);",
+      "executed": true,
+      "output": "[1,2,4] [3,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "A body with an `inertiaTensor` has the authored rows in `rawInertiaTensor`. Its principal moments are 1, 2 and 4 kg m^2.",
+      "input": "const world = createWorld({ dims: 3 });\nconst inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst { rawInertiaTensor, principalInertia } = getBodyMassProperties(world, body);\nconst moments = principalInertia.toSorted((a, b) => a - b);\nassert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 3, 1], [0, 1, 3]]);\nassert.ok([1, 2, 4].every((x, i) => Math.abs(moments[i] - x) < 1e-9));\nconsole.log(rawInertiaTensor, moments.map((x) => x.toFixed(6)));",
+      "output": "[[1,0,0],[0,3,1],[0,1,3]] [\"1.000000\",\"2.000000\",\"4.000000\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A rotation lock changes the `effective` values only. The principal moment stays 4 kg m^2 and the effective response is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [4] });\nsetAxisLocks(world, body, { rotation: true });\nconst { principalInertia, effectiveWorldInverseInertia } = getBodyMassProperties(world, body);\nassert.deepEqual(principalInertia, [4]);\nassert.deepEqual(effectiveWorldInverseInertia, [[0]]);\nconsole.log(principalInertia, effectiveWorldInverseInertia);",
+      "executed": true,
+      "output": "[4] [[0]]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The record does not follow the body. It still shows 1 kg after the mass changes to 5 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst record = getBodyMassProperties(world, body);\nsetMassProperties(world, body, 5, [1]);\nconst masses = [record.mass, getMass(world, body)];\nassert.deepEqual(masses, [1, 5]);\nconsole.log(masses);",
+      "executed": true,
+      "output": "[1,5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`rawInertiaTensor` is not in each record. Three moments that can be inverted give no tensor. The singular moments `[1, 0, 4]` give a tensor with the diagonal 1, 0, 4.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nconst ordinary = getBodyMassProperties(world, body);\nsetMassProperties(world, body, 1, [1, 0, 4]);\nconst { rawInertiaTensor } = getBodyMassProperties(world, body);\nassert.equal('rawInertiaTensor' in ordinary, false);\nassert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 0, 0], [0, 0, 4]]);\nconsole.log('rawInertiaTensor' in ordinary, rawInertiaTensor);",
+      "output": "false [[1,0,0],[0,0,0],[0,0,4]]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md), which returns this record, [`setMassProperties`](setMassProperties.md) to set the values, and [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for one point and direction.",
+  "seeAlso": [
+    "getBodyMassProperties",
+    "setMassProperties",
+    "effectiveMassAtPoint"
+  ]
+}

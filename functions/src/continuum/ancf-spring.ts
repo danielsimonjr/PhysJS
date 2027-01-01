@@ -63,16 +63,17 @@ const xyz = [0, 1, 2];
 function attachment(
   rest: Float64Array,
   elements: Cable['elements'],
-  p: AncfCableSpringPoint
+  p: AncfCableSpringPoint,
+  dofsPerNode: 6 | 7 = 6
 ): Attachment {
   fields('cable spring point', p, ['node', 'element', 'parameter', 'position']);
   let entries: Weight[], reference: number[];
   if ('node' in p) {
     fields('cable spring node', p, ['node']);
-    if (!Number.isSafeInteger(p.node) || p.node < 0 || 6 * p.node >= rest.length)
+    if (!Number.isSafeInteger(p.node) || p.node < 0 || dofsPerNode * p.node >= rest.length)
       throw new RangeError('Invalid cable spring node');
-    entries = [weights(6 * p.node, 1)];
-    reference = Array.from(rest.slice(6 * p.node, 6 * p.node + 3));
+    entries = [weights(dofsPerNode * p.node, 1)];
+    reference = Array.from(rest.slice(dofsPerNode * p.node, dofsPerNode * p.node + 3));
   } else if ('position' in p) {
     fields('cable spring anchor', p, ['position']);
     reference = vector('cable spring anchor', p.position);
@@ -96,7 +97,7 @@ function attachment(
       return (
         x +
         entries.reduce(
-          (d, { base, weight }) => d + weight * (rest[base + k]! - (base % 6 ? 0 : x)),
+          (d, { base, weight }) => d + weight * (rest[base + k]! - (base % dofsPerNode ? 0 : x)),
           0
         )
       );
@@ -111,14 +112,15 @@ function attachment(
 export function springInput(
   rest: Float64Array,
   elements: Cable['elements'],
-  list: readonly AncfCableSpring[]
+  list: readonly AncfCableSpring[],
+  dofsPerNode: 6 | 7 = 6
 ) {
   if (!Array.isArray(list)) throw new TypeError('Expected cable springs');
   return Object.freeze(
     Array.from(list, (spring: AncfCableSpring): CableSpringData => {
       fields('cable spring', spring, ['a', 'b', 'restLength', 'stiffness', 'damping']);
-      const a = attachment(rest, elements, spring.a),
-        b = attachment(rest, elements, spring.b);
+      const a = attachment(rest, elements, spring.a, dofsPerNode),
+        b = attachment(rest, elements, spring.b, dofsPerNode);
       if (!a.weights.length && !b.weights.length)
         throw new RangeError('Expected at least one cable spring attachment');
       const stiffness = scalar('spring stiffness', spring.stiffness, 'nonNegative');

@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Live sensor overlaps and swept sensor crossings detect both sides of one-sided 2D chains and heightfields.
 - The documentation CI check detects broken API reference links and truncated type signatures.
 - URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
 - The multibody scene steppers solve fixed, hinge, spherical, distance and rope joints attached to mapped links. These joints report reactions and support break limits.

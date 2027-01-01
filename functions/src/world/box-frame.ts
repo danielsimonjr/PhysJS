@@ -28,7 +28,18 @@ import {
 import { requireSlot } from './handles';
 import { targetsAt } from './island-step';
 import { startTargets } from './targets';
-import { queueContactReports } from './events';
+import {
+  queueContactReports,
+  queueJointThresholdEvents,
+  type JointThresholdSample,
+} from './events';
+
+type JointThresholdMeta = {
+  readonly bodyA: BodyHandle;
+  readonly bodyB: BodyHandle;
+  readonly forceThreshold?: number;
+  readonly torqueThreshold?: number;
+};
 
 type Graph = NonNullable<World['solver']['box2D']>;
 type Anchor = {
@@ -72,6 +83,11 @@ export class BoxFrame {
   private readonly startTime: number;
   private readonly step: number;
   private readonly history: NonNullable<Graph['history']> = new Map();
+  private readonly fallbackHistory = new Map<
+    JointHandle,
+    { substep: number; force: number; torque: number }[]
+  >();
+  private readonly thresholdMeta = new Map<JointHandle, JointThresholdMeta>();
   private readonly results: SolvedContact[] = [];
   private summary?: StepProfile;
   readonly drives = new Map<JointHandle, BoxDriveData>();
@@ -215,7 +231,11 @@ export class BoxFrame {
     };
   }
 
-  record(points: SolverBatch['points']) {
+  record(
+    points: SolverBatch['points'],
+    fallbackSamples: readonly JointThresholdSample[] = [],
+    thresholdMeta?: ReadonlyMap<JointHandle, JointThresholdMeta>
+  ) {
     for (const p of points) {
       const anchor = this.anchors.get(p.position)!;
       anchor.normal.impulse += p.normal.impulse;
@@ -227,7 +247,16 @@ export class BoxFrame {
       for (const entries of this.world.solver.cache.values())
         for (const entry of entries) this.anchors.get(entry.position)!.previous = entry;
     }
+    if (thresholdMeta) {
+      for (const [joint, meta] of thresholdMeta) this.thresholdMeta.set(joint, meta);
+    }
     const graph = this.spatial ? this.world.solver.box3D : this.world.solver.box2D;
+    for (const s of fallbackSamples) {
+      if (graph?.joints.has(s.joint)) continue;
+      const loads = this.fallbackHistory.get(s.joint) ?? [];
+      loads.push({ substep: this.index + 1, force: s.force, torque: s.torque });
+      this.fallbackHistory.set(s.joint, loads);
+    }
     if (!graph) return;
     for (const [joint, { force, torque, nativeTorque }] of graph.joints) {
       const loads = this.history.get(joint) ?? [];
@@ -251,6 +280,31 @@ export class BoxFrame {
       world.solver.box2D = { ...world.solver.box2D!, step: this.step, history: this.history };
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
     queueContactReports(world, [...this.anchors.values()], dt);
+    if (this.thresholdMeta.size) {
+      const samples: JointThresholdSample[] = [];
+      for (const [joint, meta] of this.thresholdMeta) {
+        const loads = this.history.get(joint) ?? this.fallbackHistory.get(joint);
+        if (!loads) continue;
+        const trigger = loads.find(
+          (load) =>
+            (meta.forceThreshold !== undefined && load.force >= meta.forceThreshold) ||
+            (meta.torqueThreshold !== undefined && load.torque >= meta.torqueThreshold)
+        );
+        if (trigger) {
+          samples.push({
+            joint,
+            bodyA: meta.bodyA,
+            bodyB: meta.bodyB,
+            ...(meta.forceThreshold !== undefined && { forceThreshold: meta.forceThreshold }),
+            ...(meta.torqueThreshold !== undefined && { torqueThreshold: meta.torqueThreshold }),
+            force: trigger.force,
+            torque: trigger.torque,
+            substep: trigger.substep,
+          });
+        }
+      }
+      queueJointThresholdEvents(world, samples);
+    }
     updateSleep(world, dt, undefined, [
       ...new Set([...this.anchors.values()].map((a) => a.contact)),
       ...jointLinks(world),

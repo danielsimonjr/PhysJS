@@ -3,7 +3,13 @@
  * drains them, as fourJS's adapter `drainEvents` does.
  */
 
-import type { ContactManifold, PhysicsEvent, World } from '@danielsimonjr/physjs-core';
+import type {
+  BodyHandle,
+  ContactManifold,
+  JointHandle,
+  PhysicsEvent,
+  World,
+} from '@danielsimonjr/physjs-core';
 import { forceThreshold, wantsTransitions } from '../collision/interaction';
 import { pairKey } from '../dynamics/solver';
 import { activeCollider } from './handles';
@@ -81,6 +87,44 @@ interface ReportPoint {
   readonly position: readonly [number, number, number];
   readonly approachSpeed: number;
   readonly normal: { readonly impulse: number };
+}
+
+/** One joint reaction sample evaluated against its configured thresholds. */
+export interface JointThresholdSample {
+  readonly joint: JointHandle;
+  readonly bodyA: BodyHandle;
+  readonly bodyB: BodyHandle;
+  readonly forceThreshold?: number;
+  readonly torqueThreshold?: number;
+  readonly force: number;
+  readonly torque: number;
+  readonly substep?: number;
+}
+
+/** Queue `jointThreshold` events in ascending joint-handle order for qualifying samples. */
+export function queueJointThresholdEvents(
+  world: World,
+  samples: readonly JointThresholdSample[]
+): void {
+  if (!samples.length) return;
+  const qualified = samples
+    .filter(
+      (s) =>
+        (s.forceThreshold !== undefined && s.force >= s.forceThreshold) ||
+        (s.torqueThreshold !== undefined && s.torque >= s.torqueThreshold)
+    )
+    .sort((a, b) => a.joint - b.joint);
+  for (const s of qualified) {
+    emit(world, {
+      type: 'jointThreshold',
+      joint: s.joint,
+      bodyA: s.bodyA,
+      bodyB: s.bodyB,
+      force: s.force,
+      torque: s.torque,
+      ...(s.substep !== undefined && { substep: s.substep }),
+    });
+  }
 }
 
 /** Each solver emits all rows for a manifold contiguously. Read them after any worker solve. */

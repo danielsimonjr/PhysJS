@@ -1,0 +1,48 @@
+{
+  "usage": "ros2Radar(frameId, scan)",
+  "definition": "`ros2Radar(frameId, scan)` encodes a `ScanFrame<RadarReturn>` (`{ time, width, height, returns }`) into a `sensor_msgs/msg/PointCloud2` `Ros2Message` with six `FLOAT32` point fields (`x`, `y`, `z`, `range`, `radial_velocity`, `doppler_hz`, 24 bytes per point).",
+  "details": [
+    "Validates `width` and `height` as positive safe integers with `width * height <= 4194304` and `scan.returns.length === width * height` (`RangeError` otherwise).",
+    "Declares six `sensor_msgs/PointField` entries at byte offsets `0, 4, 8, 12, 16, 20` (`datatype = 7` / `FLOAT32`, `count = 1`): `'x'`, `'y'`, `'z'`, `'range'`, `'radial_velocity'`, and `'doppler_hz'`, with `is_bigendian = 0`, `point_step = 24`, and `row_step = width * 24`.",
+    "Missed rays (`null` / `undefined`) write six `NaN` floats and set `is_dense = 0`; when every slot has a hit, `is_dense = 1`.",
+    "Each present hit must have a 3-element `point` and `float32`-finite `point`, `range`, `radialVelocity`, and `dopplerHz` values, throwing `RangeError` otherwise."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2Radar } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a dense 1-return radar scan and verify all six `FLOAT32` fields (`x, y, z, range, radial_velocity, doppler_hz`).",
+      "input": "const msg = ros2Radar('radar_front', {\n  time: 2.0,\n  width: 1,\n  height: 1,\n  returns: [{ point: [10, 0, 0], range: 10, radialVelocity: -2.5, dopplerHz: 1280 }],\n});\nassert.equal(msg.type, 'sensor_msgs/msg/PointCloud2');\nassert.equal(msg.stamp, 2000000000n);\nconst isDense = msg.data[msg.data.byteLength - 1];\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 1 - 24;\nconst fields = [0, 4, 8, 12, 16, 20].map((o) => v.getFloat32(start + o, true));\nassert.equal(isDense, 1);\nassert.deepEqual(fields, [10, 0, 0, 10, -2.5, 1280]);\nconsole.log(isDense, fields);",
+      "executed": true,
+      "output": "1 [10,0,0,10,-2.5,1280]"
+    },
+    {
+      "section": "Scope",
+      "description": "A radar frame containing a missed slot writes `NaN` across all six fields for that point and sets `is_dense = 0`.",
+      "input": "const msg = ros2Radar('radar', {\n  time: 0.25,\n  width: 2,\n  height: 1,\n  returns: [null, { point: [5, 1, 0], range: 5, radialVelocity: 0, dopplerHz: 0 }],\n});\nconst isDense = msg.data[msg.data.byteLength - 1];\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 1 - 48;\nconst missDoppler = v.getFloat32(start + 20, true);\nconst hitX = v.getFloat32(start + 24, true);\nassert.equal(isDense, 0);\nassert.equal(Number.isNaN(missDoppler), true);\nassert.equal(hitX, 5);\nconsole.log(isDense, Number.isNaN(missDoppler), hitX);",
+      "executed": true,
+      "output": "0 true 5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Encodes `scanRadar` output with `point_step = 24` bytes (8 bytes wider than `ros2Lidar`'s `point_step = 16`).",
+      "input": "import { addBody, addCollider, createWorld, scanRadar } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mount = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst target = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 8], linearVelocity: [0, 0, -4] });\naddCollider(world, target, { shape: { type: 'box', halfExtents: [4, 4, 0.5] }, density: 1 });\nconst scan = scanRadar(world, { body: mount }, { azimuths: [0], maxRange: 30, carrierHz: 77e9 });\nconst msg = ros2Radar('radar', scan);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst dataLenOff = msg.data.byteLength - 1 - 24 - 4;\nassert.equal(v.getUint32(dataLenOff, true), 24);\nassert.equal(v.getUint32(dataLenOff - 8, true), 24);\nconsole.log(v.getUint32(dataLenOff - 8, true), v.getUint32(dataLenOff, true));",
+      "executed": true,
+      "output": "24 24"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-finite `dopplerHz` on a hit throws a `RangeError`.",
+      "input": "let threw = false;\ntry {\n  ros2Radar('radar', {\n    time: 0,\n    width: 1,\n    height: 1,\n    returns: [{ point: [5, 0, 0], range: 5, radialVelocity: 0, dopplerHz: Number.NaN }],\n  });\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`scanRadar`](scanRadar.md), [`ros2Lidar`](ros2Lidar.md), [`ros2DepthImage`](ros2DepthImage.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
+  "seeAlso": [
+    "scanRadar",
+    "ros2Lidar",
+    "ros2DepthImage",
+    "ros2SensorRecord"
+  ]
+}

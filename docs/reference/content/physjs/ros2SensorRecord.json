@@ -1,0 +1,48 @@
+{
+  "usage": "ros2SensorRecord(packet, topic, frameId)",
+  "definition": "`ros2SensorRecord(packet, topic, frameId)` converts a `SensorPacket` emitted by `createSensorManager` into a `Ros2Record` (`{ topic, message, received }`) that preserves both the sensor acquisition timestamp (`message.stamp`) and the delayed delivery timestamp (`received: packet.availableTime`).",
+  "details": [
+    "Dispatches `packet.type` to the matching ROS 2 encoder: `'imu'` -> `ros2Imu`, `'gnss'` -> `ros2NavSatFix`, `'magnetometer'` -> `ros2MagneticField`, `'depth'` -> `ros2DepthImage`, `'lidar'` -> `ros2Lidar`, and `'radar'` -> `ros2Radar`.",
+    "Sets `received` to `packet.availableTime` (in seconds), so passing the record to `streamRos2Mcap` or `encodeRos2Mcap` writes `log_time = availableTime` while keeping `publish_time = sample.time` even when packets are drained in batches.",
+    "Does not call `validateRos2Topic(topic)` eagerly; topic validation happens when the record is consumed by `streamRos2Mcap` or `encodeRos2Mcap`. `createRos2Bridge` `publish` does not validate the name; it throws `TypeError` for a topic or type that was not declared.",
+    "Propagates any validation errors from the underlying encoder (such as invalid `frameId`, out-of-range WGS84 coordinates, or non-finite sample values)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createSensorManager, createWorld, drainSensorPackets, encodeRos2Mcap, ros2SensorRecord, step, updateSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a delayed IMU `SensorPacket` from `createSensorManager` into a `Ros2Record` preserving acquisition vs. delivery timestamps.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, -9.81] });\nconst body = addBody(world, { type: 'static' });\nconst mgr = createSensorManager(world, [\n  { id: 'imu0', type: 'imu', mount: { body }, rateHz: 100, lag: 0.02 },\n]);\nstep(world, 0.01);\nupdateSensors(mgr);\nstep(world, 0.02);\nconst packets = drainSensorPackets(mgr);\nassert.equal(packets.length, 1);\nconst rec = ros2SensorRecord(packets[0], '/imu/data', 'imu_link');\nassert.equal(rec.topic, '/imu/data');\nassert.equal(rec.message.type, 'sensor_msgs/msg/Imu');\nassert.equal(rec.message.stamp, 10000000n);\nassert.ok(Math.abs(rec.received - 0.03) < 1e-12);\nconsole.log(rec.message.type, rec.message.stamp, Number(rec.received.toFixed(2)));",
+      "executed": true,
+      "output": "sensor_msgs/msg/Imu 10000000n 0.03"
+    },
+    {
+      "section": "Scope",
+      "description": "Convert heterogeneous sensor packets (magnetometer and GNSS) into ROS 2 records and encode them into a single MCAP file.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst mgr = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [2e-5, 0, -4e-5] },\n  { id: 'gps', type: 'gnss', mount: { body }, rateHz: 10, reference: { latitude: 30, longitude: -97, altitude: 100 } },\n]);\nstep(world, 0.1);\nupdateSensors(mgr);\nconst packets = drainSensorPackets(mgr);\nconst records = packets.map((p) => ros2SensorRecord(p, '/' + p.id, p.id + '_link'));\nconst types = records.map((r) => r.message.type);\nconst mcap = encodeRos2Mcap(records);\nassert.deepEqual(types, ['sensor_msgs/msg/MagneticField', 'sensor_msgs/msg/NavSatFix']);\nassert.ok(mcap.byteLength > 100);\nconsole.log(types, mcap.byteLength > 100);",
+      "executed": true,
+      "output": "[\"sensor_msgs/msg/MagneticField\",\"sensor_msgs/msg/NavSatFix\"] true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a zero-latency sensor packet, `rec.received * 1e9` equals `Number(rec.message.stamp)`.",
+      "input": "const packet = {\n  id: 'm1',\n  type: 'magnetometer',\n  captureTime: 0.5,\n  availableTime: 0.5,\n  sample: { time: 0.5, magneticField: [0, 2e-5, -4e-5] },\n};\nconst rec = ros2SensorRecord(packet, '/mag', 'mag_frame');\nassert.equal(rec.received, 0.5);\nassert.equal(rec.message.stamp, 500000000n);\nconsole.log(rec.received, rec.message.stamp);",
+      "executed": true,
+      "output": "0.5 500000000n"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an invalid `frameId` throws immediately inside the underlying encoder, while an invalid `topic` is caught when passed to `encodeRos2Mcap`.",
+      "input": "const packet = {\n  id: 'm1',\n  type: 'magnetometer',\n  captureTime: 0,\n  availableTime: 0,\n  sample: { time: 0, magneticField: [0, 0, 0] },\n};\nlet badFrame = false;\nlet badTopic = false;\ntry {\n  ros2SensorRecord(packet, '/mag', '/leading_slash');\n} catch (err) {\n  badFrame = err instanceof RangeError;\n}\nconst rec = ros2SensorRecord(packet, 'relative_topic', 'mag_link');\ntry {\n  encodeRos2Mcap([rec]);\n} catch (err) {\n  badTopic = err instanceof RangeError;\n}\nassert.equal(badFrame, true);\nassert.equal(badTopic, true);\nconsole.log(badFrame, badTopic);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`createSensorManager`](createSensorManager.md), [`drainSensorPackets`](drainSensorPackets.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), and [`streamRos2Mcap`](streamRos2Mcap.md).",
+  "seeAlso": [
+    "createSensorManager",
+    "drainSensorPackets",
+    "encodeRos2Mcap",
+    "streamRos2Mcap"
+  ]
+}

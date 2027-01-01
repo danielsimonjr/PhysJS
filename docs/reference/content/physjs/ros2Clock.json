@@ -1,0 +1,46 @@
+{
+  "usage": "ros2Clock(time)",
+  "definition": "`ros2Clock(time)` encodes simulation `time` in seconds as a `Ros2Message` of type `'rosgraph_msgs/msg/Clock'` containing an encapsulated little-endian XCDR1 `builtin_interfaces/Time` payload.",
+  "details": [
+    "Returns `{ type: 'rosgraph_msgs/msg/Clock', stamp, data }`, where `stamp` is a `bigint` timestamp in nanoseconds (`BigInt(seconds) * 1000000000n + BigInt(nanoseconds)`) and `data` is a 12-byte `Uint8Array`: 4-byte XCDR1 little-endian header `[0, 1, 0, 0]`, 4-byte `sec` (`int32` in the schema, never negative, little-endian), and 4-byte `nanosec` (`uint32` little-endian).",
+    "Splits `time` via `seconds = Math.floor(time)` and `nanoseconds = Math.round((time - seconds) * 1e9)`. If rounding reaches `1e9`, carries `+1` into `seconds` and resets `nanoseconds` to `0`.",
+    "Throws a `RangeError` (`'invalid ROS time'`) if `time` is negative or non-finite, and throws a `RangeError` (`'ROS seconds out of range'`) if `seconds > 0x7fffffff` (`2147483647`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2Clock } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode `1.25` seconds into a `rosgraph_msgs/msg/Clock` message and verify its nanosecond stamp and XCDR1 payload.",
+      "input": "const msg = ros2Clock(1.25);\nconst view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst sec = view.getUint32(4, true);\nconst nsec = view.getUint32(8, true);\nassert.equal(msg.type, 'rosgraph_msgs/msg/Clock');\nassert.equal(msg.stamp, 1250000000n);\nassert.equal(msg.data.byteLength, 12);\nassert.deepEqual(Array.from(msg.data.subarray(0, 4)), [0, 1, 0, 0]);\nassert.equal(sec, 1);\nassert.equal(nsec, 250000000);\nconsole.log(msg.type, msg.stamp, sec, nsec);",
+      "executed": true,
+      "output": "rosgraph_msgs/msg/Clock 1250000000n 1 250000000"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode `0` seconds and a value whose fractional nanoseconds round up to `1e9`, verifying the carry into `sec`.",
+      "input": "const zero = ros2Clock(0);\nconst carry = ros2Clock(1 - 1e-12);\nconst vCarry = new DataView(carry.data.buffer, carry.data.byteOffset, carry.data.byteLength);\nassert.equal(zero.stamp, 0n);\nassert.equal(carry.stamp, 1000000000n);\nassert.equal(vCarry.getUint32(4, true), 1);\nassert.equal(vCarry.getUint32(8, true), 0);\nconsole.log(zero.stamp, carry.stamp);",
+      "executed": true,
+      "output": "0n 1000000000n"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded `Ros2Message` can be written directly into an MCAP stream with `encodeRos2Mcap`.",
+      "input": "import { encodeRos2Mcap } from '@danielsimonjr/physjs';\nconst mcap = encodeRos2Mcap([{ topic: '/clock', message: ros2Clock(2.5) }]);\nassert.equal(mcap[0], 0x89);\nassert.equal(mcap[1], 0x4d);\nassert.ok(mcap.byteLength > 32);\nconsole.log(mcap.byteLength > 32, mcap[0]);",
+      "executed": true,
+      "output": "true 137"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative or out-of-range (`sec > 2^31 - 1`) timestamps throw a `RangeError`.",
+      "input": "let negThrew = false;\nlet hugeThrew = false;\ntry {\n  ros2Clock(-0.1);\n} catch (err) {\n  negThrew = err instanceof RangeError;\n}\ntry {\n  ros2Clock(0x80000000);\n} catch (err) {\n  hugeThrew = err instanceof RangeError;\n}\nassert.equal(negThrew, true);\nassert.equal(hugeThrew, true);\nconsole.log(negThrew, hugeThrew);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`encodeRos2Mcap`](encodeRos2Mcap.md), [`streamRos2Mcap`](streamRos2Mcap.md), and [`ros2Transforms`](ros2Transforms.md).",
+  "seeAlso": [
+    "encodeRos2Mcap",
+    "streamRos2Mcap",
+    "ros2Transforms"
+  ]
+}

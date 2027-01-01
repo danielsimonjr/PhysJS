@@ -1,0 +1,48 @@
+{
+  "usage": "ros2NavSatFix(frameId, sample)",
+  "definition": "`ros2NavSatFix(frameId, sample)` encodes a WGS84 geodetic position sample (`{ time, latitude, longitude, altitude }` with latitude/longitude in degrees and altitude in metres) into a `sensor_msgs/msg/NavSatFix` `Ros2Message`.",
+  "details": [
+    "Validates `Math.abs(sample.latitude) <= 90` and `Math.abs(sample.longitude) <= 180` (throwing `RangeError('invalid WGS84 coordinates')` otherwise) as well as finite `latitude`, `longitude`, and `altitude` values.",
+    "Sets `status.status = 0` (`STATUS_FIX`), `status.service = 1` (`SERVICE_GPS`), 9 zero `float64` `position_covariance` entries, and `position_covariance_type = 0` (`COVARIANCE_TYPE_UNKNOWN`).",
+    "Accepts samples returned directly by `readGnss`, and is dispatched internally by `ros2SensorRecord` for `'gnss'` packets.",
+    "Also validates `frameId` (non-empty, no leading `'/'` or whitespace) and `sample.time`, throwing a `RangeError` if invalid."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, readGnss, ros2NavSatFix } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a GNSS reading into `sensor_msgs/msg/NavSatFix` and verify `latitude`, `longitude`, `altitude`, and `COVARIANCE_TYPE_UNKNOWN`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst sample = readGnss(world, { body }, { latitude: 37.7749, longitude: -122.4194, altitude: 15 });\nconst msg = ros2NavSatFix('gps_link', sample);\nassert.equal(msg.type, 'sensor_msgs/msg/NavSatFix');\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst covType = msg.data[msg.data.byteLength - 1];\nconst latOff = msg.data.byteLength - 1 - 12 * 8;\nconst lat = v.getFloat64(latOff, true);\nconst lon = v.getFloat64(latOff + 8, true);\nconst alt = v.getFloat64(latOff + 16, true);\nassert.equal(covType, 0);\nassert.ok(Math.abs(lat - 37.7749) < 1e-9);\nassert.ok(Math.abs(lon - -122.4194) < 1e-9);\nassert.ok(Math.abs(alt - 15) < 1e-9);\nconsole.log(Number(lat.toFixed(4)), Number(lon.toFixed(4)), Number(alt.toFixed(2)), covType);",
+      "executed": true,
+      "output": "37.7749 -122.4194 15 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode boundary WGS84 coordinates (`latitude = -90`, `longitude = 180`, negative ellipsoid altitude) and verify `STATUS_FIX` (`0`) and `SERVICE_GPS` (`1`).",
+      "input": "const msg = ros2NavSatFix('gnss', { time: 4, latitude: -90, longitude: 180, altitude: -12.5 });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst latOff = msg.data.byteLength - 1 - 12 * 8;\nassert.equal(msg.stamp, 4000000000n);\nassert.equal(v.getFloat64(latOff, true), -90);\nassert.equal(v.getFloat64(latOff + 8, true), 180);\nassert.equal(v.getFloat64(latOff + 16, true), -12.5);\n// status (int8) and service (uint16) follow the header and frame ID \"gnss\".\nassert.equal(v.getInt8(21), 0);\nassert.equal(v.getUint16(22, true), 1);\nconsole.log(msg.stamp, v.getFloat64(latOff, true), v.getFloat64(latOff + 8, true), v.getFloat64(latOff + 16, true));",
+      "executed": true,
+      "output": "4000000000n -90 180 -12.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "All nine `position_covariance` entries are zero and `position_covariance_type` is `0` (`COVARIANCE_TYPE_UNKNOWN`).",
+      "input": "const msg = ros2NavSatFix('gps', { time: 0, latitude: 0, longitude: 0, altitude: 0 });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst covOff = msg.data.byteLength - 1 - 9 * 8;\nconst cov = Array.from({ length: 9 }, (_, i) => v.getFloat64(covOff + i * 8, true));\nconst covType = msg.data[msg.data.byteLength - 1];\nassert.equal(cov.every((x) => x === 0), true);\nassert.equal(covType, 0);\nconsole.log(cov.length, covType);",
+      "executed": true,
+      "output": "9 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Latitudes outside `[-90, 90]` degrees or longitudes outside `[-180, 180]` degrees throw a `RangeError`.",
+      "input": "let badLat = false;\nlet badLon = false;\ntry {\n  ros2NavSatFix('gps', { time: 0, latitude: 91, longitude: 0, altitude: 0 });\n} catch (err) {\n  badLat = err instanceof RangeError;\n}\ntry {\n  ros2NavSatFix('gps', { time: 0, latitude: 0, longitude: -181, altitude: 0 });\n} catch (err) {\n  badLon = err instanceof RangeError;\n}\nassert.equal(badLat, true);\nassert.equal(badLon, true);\nconsole.log(badLat, badLon);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readGnss`](readGnss.md), [`enuToGeodetic`](enuToGeodetic.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2MagneticField`](ros2MagneticField.md).",
+  "seeAlso": [
+    "readGnss",
+    "enuToGeodetic",
+    "ros2SensorRecord",
+    "ros2MagneticField"
+  ]
+}

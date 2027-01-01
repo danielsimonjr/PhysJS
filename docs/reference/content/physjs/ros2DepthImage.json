@@ -1,0 +1,48 @@
+{
+  "usage": "ros2DepthImage(frameId, image)",
+  "definition": "`ros2DepthImage(frameId, image)` encodes a `DepthFrame` (`{ time, width, height, depth }`) into a REP 118 little-endian `32FC1` `sensor_msgs/msg/Image` `Ros2Message` with depth values in metres and `Infinity` mapped to quiet `NaN`.",
+  "details": [
+    "Validates `width` and `height` as positive safe integers with `width * height <= 4194304` (`RangeError('invalid instrument resolution')`) and verifies `image.depth.length === width * height` (`RangeError('depth buffer length mismatch')`).",
+    "Writes `height`, `width`, `encoding = '32FC1'`, `is_bigendian = 0`, `step = width * 4`, and `4 * width * height` little-endian `float32` depth bytes.",
+    "Every pixel depth must either be `Infinity` (no return, encoded as `NaN` per REP 118) or a non-negative finite `float32`-representable number (`d >= 0 && Number.isFinite(Math.fround(d))`); negative values, `NaN`, or `float32`-overflowing finite values throw `RangeError('invalid depth')`.",
+    "Accepts frames returned directly by `captureDepth`, and is used internally by `ros2SensorRecord` for `'depth'` packets."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2DepthImage } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a `2x2` depth frame containing both finite metre distances and an `Infinity` no-hit pixel into `sensor_msgs/msg/Image` (`32FC1`).",
+      "input": "const msg = ros2DepthImage('cam_depth', {\n  time: 0.5,\n  width: 2,\n  height: 2,\n  depth: new Float64Array([1.5, 2.25, Infinity, 0]),\n});\nassert.equal(msg.type, 'sensor_msgs/msg/Image');\nassert.equal(msg.stamp, 500000000n);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst pixelStart = msg.data.byteLength - 16;\nconst p0 = v.getFloat32(pixelStart, true);\nconst p1 = v.getFloat32(pixelStart + 4, true);\nconst p2 = v.getFloat32(pixelStart + 8, true);\nconst p3 = v.getFloat32(pixelStart + 12, true);\nassert.equal(p0, 1.5);\nassert.equal(p1, 2.25);\nassert.equal(Number.isNaN(p2), true);\nassert.equal(p3, 0);\nconsole.log(p0, p1, Number.isNaN(p2), p3);",
+      "executed": true,
+      "output": "1.5 2.25 true 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode the output of `captureDepth` from a 3-D world containing a static wall in front of the camera.",
+      "input": "import { addBody, addCollider, captureDepth, createWorld } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst camBody = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst wall = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, wall, { shape: { type: 'box', halfExtents: [5, 5, 0.5] }, density: 1 });\nconst frame = captureDepth(world, { body: camBody }, { width: 2, height: 1, verticalFov: Math.PI / 2, far: 20 });\nconst msg = ros2DepthImage('camera_optical', frame);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 8;\nconst d0 = v.getFloat32(start, true);\nassert.ok(Math.abs(d0 - 4.5) < 1e-5);\nassert.equal(frame.width, 2);\nassert.equal(frame.height, 1);\nconsole.log(frame.width, frame.height, Number(d0.toFixed(3)));",
+      "executed": true,
+      "output": "2 1 4.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded image carries `encoding = '32FC1'`, `is_bigendian = 0`, and `step = width * 4`.",
+      "input": "const msg = ros2DepthImage('cam', { time: 0, width: 3, height: 2, depth: new Float64Array(6).fill(1) });\nconst ascii = new TextDecoder().decode(msg.data);\nassert.ok(ascii.includes('32FC1'));\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst dataLenOff = msg.data.byteLength - 24 - 4;\nassert.equal(v.getUint32(dataLenOff, true), 24);\nassert.equal(v.getUint32(dataLenOff - 4, true), 12);\nconsole.log(ascii.includes('32FC1'), v.getUint32(dataLenOff - 4, true), v.getUint32(dataLenOff, true));",
+      "executed": true,
+      "output": "true 12 24"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative depths, input `NaN` values, or buffer length mismatches throw a `RangeError`.",
+      "input": "let neg = false;\nlet nan = false;\nlet mismatch = false;\ntry {\n  ros2DepthImage('cam', { time: 0, width: 1, height: 1, depth: [-0.5] });\n} catch (err) {\n  neg = err instanceof RangeError;\n}\ntry {\n  ros2DepthImage('cam', { time: 0, width: 1, height: 1, depth: [Number.NaN] });\n} catch (err) {\n  nan = err instanceof RangeError;\n}\ntry {\n  ros2DepthImage('cam', { time: 0, width: 2, height: 2, depth: [1, 2] });\n} catch (err) {\n  mismatch = err instanceof RangeError;\n}\nassert.equal(neg, true);\nassert.equal(nan, true);\nassert.equal(mismatch, true);\nconsole.log(neg, nan, mismatch);",
+      "executed": true,
+      "output": "true true true"
+    }
+  ],
+  "seeAlsoText": "See [`captureDepth`](captureDepth.md), [`ros2Lidar`](ros2Lidar.md), [`ros2Radar`](ros2Radar.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
+  "seeAlso": [
+    "captureDepth",
+    "ros2Lidar",
+    "ros2Radar",
+    "ros2SensorRecord"
+  ]
+}

@@ -555,6 +555,166 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     expect(Math.abs(getAngularVelocity(wasm.world, wasm.box)[1]!)).toBeGreaterThan(0.5);
   });
 
+  // Each outer step mixes the materials once and then solves the contacts `substeps` times.
+  // The default is one solve.
+  describe.each([2, 4, 8])('split response with %i substeps', (substeps) => {
+    // An 8 m deep strip from (x0, y0) to (x1, y1), with its normal up.
+    const strip = (
+      world: ReturnType<typeof createWorld>,
+      body: BodyHandle,
+      [x0, y0, x1, y1]: [number, number, number, number],
+      surface: { friction: number; surfaceVelocity?: number[]; userMaterialId?: number }
+    ) =>
+      addTriangleMesh(
+        world,
+        body,
+        [
+          [x0, y0, -4],
+          [x0, y0, 4],
+          [x1, y1, 4],
+          [x1, y1, -4],
+        ],
+        [0, 1, 2, 0, 2, 3],
+        surface
+      ).handles;
+
+    it('keeps the friction of each slope with splitResponse: cluster', () => {
+      const speed = (splitResponse: 'merged' | 'cluster', left: number, right: number) => {
+        const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+        const trough = addBody(world, { type: 'static' });
+        const handles = [
+          ...strip(world, trough, [-2, 1, 0, 0], { friction: left }),
+          ...strip(world, trough, [0, 0, 2, 1], { friction: right }),
+        ];
+        const ball = addBody(world, {
+          type: 'dynamic',
+          position: [0, 0.56, 0],
+          linearVelocity: [0, 0, 2],
+        });
+        addCollider(world, ball, {
+          shape: { type: 'sphere', radius: 0.5 },
+          density: 1,
+          friction: 1,
+        });
+        const hooks = box3DContactHooks(world, {
+          meshes: [handles],
+          splitResponse,
+          oneSided: true,
+          substeps,
+        });
+        for (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);
+        return getLinearVelocity(world, ball)[2]!;
+      };
+      // The ideal speeds 2, 10/7 and 4/3 and the small excess from the contact offset are
+      // derived in the V-trough test above. They do not depend on the number of substeps.
+      const excess = (vz: number, ideal: number) => vz / ideal - 1;
+      expect(Math.abs(speed('cluster', 0, 0) - 2)).toBeLessThan(1e-9);
+      const oneSlope = speed('cluster', 0, 0.9);
+      for (const e of [excess(oneSlope, 10 / 7), excess(speed('cluster', 0.9, 0.9), 4 / 3)]) {
+        expect(e).toBeGreaterThan(0);
+        expect(e).toBeLessThan(0.0035);
+      }
+      // The merged average gives both slopes friction, so the ball brakes as on two rough slopes.
+      const merged = excess(speed('merged', 0, 0.9), 4 / 3);
+      expect(merged).toBeGreaterThan(0);
+      expect(merged).toBeLessThan(0.0035);
+    });
+
+    const belts = (
+      splitResponse: 'merged' | 'cluster' | 'material',
+      right: number,
+      options: { substeps?: number; frictionCallback?: (a: number) => number } = {}
+    ) => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      const floor = addBody(world, { type: 'static' });
+      const belt = (x: number, speed: number) =>
+        strip(world, floor, [x, 0, x + 2, 0], {
+          friction: 0.8,
+          surfaceVelocity: [0, 0, speed],
+          userMaterialId: speed > 0 ? 1 : 2,
+        });
+      const handles = [...belt(-2, 4), ...belt(0, right)];
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.6, 0.5, 0.6] },
+        density: 1,
+        friction: 0.8,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [handles],
+        splitResponse,
+        oneSided: true,
+        substeps,
+        ...options,
+      });
+      return { world, box, hooks };
+    };
+
+    it('mixes the materials once per outer step', () => {
+      for (const splitResponse of ['cluster', 'material'] as const) {
+        const run = (count: number) => {
+          let calls = 0,
+            points = 0;
+          const { world, hooks } = belts(splitResponse, -4, {
+            substeps: count,
+            frictionCallback: (friction) => {
+              calls++;
+              return friction;
+            },
+          });
+          step(world, 1 / 60, { ...hooks, postSolve: () => points++ });
+          return { calls, points };
+        };
+        const one = run(1),
+          many = run(substeps);
+        expect(one.calls).toBeGreaterThan(0);
+        expect(many.calls).toBe(one.calls);
+        // The substeps did run: each of them reports every point.
+        expect(many.points).toBe(substeps * one.points);
+      }
+    });
+
+    it('drives each material zone with its own belt with splitResponse: material', () => {
+      const spin = (splitResponse: 'merged' | 'material') => {
+        const { world, box, hooks } = belts(splitResponse, -4);
+        for (let i = 0; i < 20; i++) step(world, 1 / 60, hooks);
+        return getAngularVelocity(world, box)[1]!;
+      };
+      // The belt at -X moves to +Z and the belt at +X to -Z: a positive couple about Y.
+      expect(spin('material')).toBeGreaterThan(0.5);
+      // Opposite belts average to zero.
+      expect(Math.abs(spin('merged'))).toBeLessThan(1e-3);
+    });
+
+    it('matches the merged response when both material zones are equal', () => {
+      const split = belts('material', 4),
+        merged = belts('merged', 4);
+      for (let i = 0; i < 20; i++) {
+        step(split.world, 1 / 60, split.hooks);
+        step(merged.world, 1 / 60, merged.hooks);
+        expect(checksum(split.world)).toBe(checksum(merged.world));
+      }
+      // Friction 0.8 under 10 m/s^2 accelerates the slipping box by 8 m/s^2 for 1/3 s.
+      expect(getLinearVelocity(split.world, split.box)[2]!).toBeCloseTo(8 / 3, 2);
+    });
+
+    it('matches TS and WASM, and a restored snapshot, with splitResponse: material', () => {
+      const ts = belts('material', -4),
+        wasm = belts('material', -4);
+      const stepper = createWasmStepper();
+      let saved: ArrayBuffer | undefined;
+      for (let i = 0; i < 20; i++) {
+        step(ts.world, 1 / 60, ts.hooks);
+        stepper(wasm.world, 1 / 60, wasm.hooks);
+        expect(checksum(wasm.world)).toBe(checksum(ts.world));
+        if (i === 9) saved = snapshot(wasm.world);
+      }
+      restore(wasm.world, saved!);
+      for (let i = 10; i < 20; i++) stepper(wasm.world, 1 / 60, wasm.hooks);
+      expect(checksum(wasm.world)).toBe(checksum(ts.world));
+    });
+  });
+
   it('matches TS, WASM and snapshot/restore checksums with persistMovingPatches and validates options', () => {
     const setup = () => {
       const world = createWorld({ dims: 3, gravity: [0, -10, 0] });

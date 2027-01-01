@@ -673,12 +673,14 @@ function build(scenario: Scenario): LoadedScenario {
   if (rail !== undefined) {
     requireRecord('hydraulic rail', rail);
     rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
-    const { hose } = checkRail([...hydraulics.values()], rail, machines.size);
-    // Materialize even a quiescent line so a truncated restart cannot
-    // silently reset a travelling pressure wave to uniform conditions.
-    const state = hose
-      ? { ...rail.state, hose: { pressures: hose.p, flows: hose.q } }
-      : structuredClone(rail.state);
+    const { hose, thermalState } = checkRail([...hydraulics.values()], rail, machines.size);
+    // Materialize even a quiescent line and cold oil so a truncated restart cannot
+    // silently reset a travelling pressure wave or the oil temperature.
+    const state = {
+      ...structuredClone(rail.state),
+      ...(hose && { hose: { pressures: hose.p, flows: hose.q } }),
+      ...(thermalState && { thermal: thermalState }),
+    };
     hydraulicRail = { options: rail.options, state };
   }
   const shellTires = new Map<string, ShellTire>();

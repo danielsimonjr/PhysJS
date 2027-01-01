@@ -774,6 +774,35 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     }
   });
 
+  it('starts the oil at ambient temperature and refuses a checkpoint without it', () => {
+    const scene = loadScenario(
+      JSON.stringify({
+        version: 1,
+        world: { dims: 3, gravity: [0, 0, 0] },
+        assets: [],
+        instances: [],
+        hydraulicRail: {
+          options: {
+            supply: 1e7,
+            tank: 1e5,
+            volume: 0.001,
+            hose: { length: 1, diameter: 0.02, sections: 2 },
+            thermal: { heatCapacity: 1500, ambientTemperature: 300 },
+          },
+          state: { spool: 0, pressure: 1e6 },
+        },
+      })
+    );
+    const rail = scene.hydraulicRail!;
+    expect(rail.state.thermal).toEqual({ temperature: 300, generatedHeat: 0, rejectedHeat: 0 });
+    const mark = snapshotScenario(scene);
+    expect(restoreScenario(mark).hydraulicRail!.state).toEqual(rail.state);
+    const { thermal, ...rest } = rail.state;
+    expect(thermal).toBeDefined();
+    rail.state = rest;
+    expect(() => snapshotScenario(scene)).toThrow('missing hydraulic thermal state');
+  });
+
   it('validates cavitation, turbulent hose and thermal options strictly', () => {
     expect(() => darcyFrictionFactor(0)).toThrow();
     expect(() => darcyFrictionFactor(-10)).toThrow();

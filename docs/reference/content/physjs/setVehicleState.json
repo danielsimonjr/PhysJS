@@ -1,0 +1,47 @@
+{
+  "usage": "setVehicleState(vehicle, state)",
+  "definition": "`setVehicleState(vehicle, state)` validates and atomically replaces an inertial vehicle's `wheelSpeeds` (rad/s), `wheelAngles` (rad), and any configured sub-states (`powertrain`, `shaftDrive`, `spinAxes`, `bristles`, `relaxedSlip`).",
+  "details": [
+    "Requires an inertial vehicle (`vehicle.state` present); otherwise throws `RangeError(\"wheel state requires an inertial vehicle\")`.",
+    "Accepts only the keys active on that vehicle (`wheelSpeeds`, `wheelAngles`, plus optional `bristles`, `relaxedSlip`, `spinAxes`, `powertrain`, `shaftDrive` when configured); unknown or inactive keys throw `TypeError`. Every active key is required.",
+    "Validates every array length (`wheelSpeeds`/`wheelAngles` must match wheel count) and sub-state before mutating internal buffers, so invalid calls leave the vehicle untouched."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createVehicle, createWorld, getVehicleState, setVehicleState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set explicit wheel speeds and spin angles on an inertial vehicle and read them back.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: { model: 'pacejka', longitudinalStiffness: 90000, lateralStiffness: 60000 }\n});\nsetVehicleState(vehicle, {\n  wheelSpeeds: [10, 10, 12, 12],\n  wheelAngles: [0.5, 0.5, 0.6, 0.6]\n});\nconst s = getVehicleState(vehicle);\nassert.deepEqual(s.wheelSpeeds, [10, 10, 12, 12]);\nassert.deepEqual(s.wheelAngles, [0.5, 0.5, 0.6, 0.6]);\nconsole.log(JSON.stringify(s.wheelSpeeds), JSON.stringify(s.wheelAngles));",
+      "executed": true,
+      "output": "[10,10,12,12] [0.5,0.5,0.6,0.6]"
+    },
+    {
+      "section": "Scope",
+      "description": "Restore both wheel state and nested `powertrain` state together.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: { model: 'pacejka', longitudinalStiffness: 90000, lateralStiffness: 60000 },\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -40]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]]\n  }\n});\nsetVehicleState(vehicle, {\n  wheelSpeeds: [15, 15, 15, 15],\n  wheelAngles: [1, 1, 1, 1],\n  powertrain: { gear: 2, shiftRemaining: 0, shaftSpeed: 111, engineTorque: 180 }\n});\nconst s = getVehicleState(vehicle);\nassert.equal(s.powertrain.gear, 2);\nassert.equal(s.wheelSpeeds[0], 15);\nconsole.log(s.powertrain.gear, s.wheelSpeeds[0]);",
+      "executed": true,
+      "output": "2 15"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trips identically with `getVehicleState`.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: { model: 'pacejka', longitudinalStiffness: 90000, lateralStiffness: 60000 }\n});\nconst target = { wheelSpeeds: [4, 5, 6, 7], wheelAngles: [0.1, 0.2, 0.3, 0.4] };\nsetVehicleState(vehicle, target);\nassert.deepEqual(getVehicleState(vehicle), target);\nconsole.log(JSON.stringify(getVehicleState(vehicle).wheelSpeeds));",
+      "executed": true,
+      "output": "[4,5,6,7]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong wheel count, non-finite speed, or unexpected keys throw without partially mutating state.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: { model: 'pacejka', longitudinalStiffness: 90000, lateralStiffness: 60000 }\n});\nconst errs = [];\nfor (const bad of [\n  { wheelSpeeds: [1, 2], wheelAngles: [0, 0, 0, 0] },\n  { wheelSpeeds: [NaN, 0, 0, 0], wheelAngles: [0, 0, 0, 0] },\n  { wheelSpeeds: [0, 0, 0, 0], wheelAngles: [0, 0, 0, 0], powertrain: {} }\n]) {\n  try { setVehicleState(vehicle, bad); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'TypeError']);\nassert.deepEqual(getVehicleState(vehicle).wheelSpeeds, [0, 0, 0, 0]);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getVehicleState`](getVehicleState.md) to capture checkpoints and [`setPowertrainState`](setPowertrainState.md) for standalone powertrains.",
+  "seeAlso": [
+    "getVehicleState",
+    "createVehicle",
+    "setPowertrainState",
+    "applyVehicle"
+  ]
+}

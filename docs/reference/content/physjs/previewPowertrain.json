@@ -1,0 +1,47 @@
+{
+  "usage": "previewPowertrain(powertrain, input, dt)",
+  "definition": "`previewPowertrain(powertrain, input, dt)` computes one synchronization step of a `MappedPowertrain`—including gear shifting, CVT variator ratio, engine map interpolation, power cutoff, and physical clutch impulse/slip work—without mutating `powertrain.state`.",
+  "details": [
+    "Accepts `input = { speed, throttle, gear, clutch? }` where `speed` is the signed output shaft speed (rad/s after final reduction), `throttle` is in `[0, 1]`, `gear` is `\"auto\"` or an integer in `[-1, gears.length]` (`-1` reverse, `0` neutral), and optional `clutch` in `[0, 1]` (allowed only when `clutchTorque` is configured, default `1`). Requires positive `dt`.",
+    "In `\"auto\"` mode, shifts at most one stepped gear per call based on the previous `shaftSpeed` RPM against `shiftBands[gear - 1]` (staying in gear while `shiftRemaining > 0`, and returning to gear 1 from neutral/reverse). Shifting between two nonzero gears starts a `shiftTime` interruption, scaling `engagement = pressure * (1 - min(1, wait / dt))`.",
+    "Samples `closedThrottle` and `torqueCurve` at the previous `rotorSpeed ?? shaftSpeed` RPM (a negative speed reads as 0; the sample point is clamped to `maxRpm ?? lastKnot`) and linearly blends the two with `throttle`. Only when `maxPower` is set, full-throttle torque is also capped at `maxPower / speed`, and positive full-throttle torque is cut at or above `maxRpm ?? lastKnot`.",
+    "In massless mode, transmits `inputTorque = engagement * previousEngineTorque` and `outputTorque = inputTorque * ratio * efficiency` (`slipWork = 0`). In physical clutch mode, solves the constrained clutch impulse against `drivetrainInertia` and reflected `outputInertia` (selecting passive back-drive efficiency `1/efficiency` or `1` when `work < 0`), reporting `slipWork` and `gearLoss` in the telemetry, and updated `rotorSpeed`/`clutchHeat` in the returned detached `state`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMappedPowertrain, previewPowertrain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Preview a synchronization step and confirm `powertrain.state` remains untouched.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst before = pt.state;\nconst t = previewPowertrain(pt, { speed: 10, throttle: 1, gear: 'auto' }, 0.05);\nassert.equal(pt.state, before);\nassert.equal(t.gear, 1);\nassert.ok(Math.abs(t.ratio - 3.2 * 3.8) < 1e-12);\nassert.equal(t.engineTorque, 120);\nassert.equal(t.state.engineTorque, 120);\nconsole.log(t.gear, Number(t.ratio.toFixed(2)), t.engineTorque, pt.state.engineTorque);",
+      "executed": true,
+      "output": "1 12.16 120 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Preview a physical clutch engagement and inspect flywheel deceleration, `slipWork`, and `gearLoss`.",
+      "input": "const pt = createMappedPowertrain({\n  torqueCurve: [[800, 120], [5000, 200]],\n  gears: [3.0],\n  reverseRatio: 3.0,\n  finalDrive: 3.5,\n  efficiency: 0.9,\n  drivetrainInertia: 0.25,\n  outputInertia: 4.0,\n  automatic: {\n    closedThrottle: [[800, -10], [5000, -40]],\n    shiftBands: [[1000, 4500]],\n    clutchTorque: 200,\n    initialSpeed: 200\n  }\n});\nconst t = previewPowertrain(pt, { speed: 5, throttle: 0.5, gear: 1, clutch: 0.8 }, 0.02);\nassert.equal(t.engagement, 0.8);\nassert.ok(t.inputTorque > 0 && t.inputTorque <= 160 + 1e-9);\nassert.ok(t.slipWork > 0 && t.gearLoss > 0);\nassert.equal(pt.state.clutchHeat, 0);\nassert.ok(t.state.clutchHeat > 0);\nassert.ok(t.state.rotorSpeed < 200);\nconsole.log(t.engagement, t.slipWork > 0, t.gearLoss > 0, pt.state.clutchHeat);",
+      "executed": true,
+      "output": "0.8 true true 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With a CVT, the variator reduction interpolates harmonically (`1 / ((1-p)/start + p/end)`) across `[startSpeed, endSpeed]`.",
+      "input": "const cvt = createMappedPowertrain({\n  torqueCurve: [[800, 100], [5000, 160]],\n  gears: [2.0],\n  reverseRatio: 2.0,\n  finalDrive: 4.0,\n  efficiency: 0.9,\n  automatic: {\n    closedThrottle: [[800, -5], [5000, -25]],\n    cvt: { startSpeed: 20, endSpeed: 100, endReduction: 0.5 }\n  }\n});\nconst mid = previewPowertrain(cvt, { speed: 15, throttle: 0.5, gear: 'auto' }, 0.02);\n// gearbox output speed = 15 * 4 = 60 -> progress = 0.5 -> reduction = 1 / (0.5/2 + 0.5/0.5) = 0.8\nassert.equal(mid.cvt.speed, 60);\nassert.equal(mid.cvt.progress, 0.5);\nassert.ok(Math.abs(mid.cvt.reduction - 0.8) < 1e-12);\nconsole.log(mid.cvt.speed, mid.cvt.progress, Number(mid.cvt.reduction.toFixed(4)));",
+      "executed": true,
+      "output": "60 0.5 0.8"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `clutch` on a massless powertrain, throttle outside `[0, 1]`, or non-positive `dt` throws `RangeError`.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst errs = [];\nfor (const fn of [\n  () => previewPowertrain(pt, { speed: 0, throttle: 0.5, gear: 1, clutch: 0.5 }, 0.02),\n  () => previewPowertrain(pt, { speed: 0, throttle: 1.5, gear: 1 }, 0.02),\n  () => previewPowertrain(pt, { speed: 0, throttle: 0.5, gear: 1 }, 0)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`advancePowertrain`](advancePowertrain.md) to commit the previewed state, and [`createMappedPowertrain`](createMappedPowertrain.md) to configure curves and clutches.",
+  "seeAlso": [
+    "advancePowertrain",
+    "createMappedPowertrain",
+    "setPowertrainState"
+  ]
+}

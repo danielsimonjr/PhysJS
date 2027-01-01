@@ -46,6 +46,10 @@ interface TreadInput {
   model: TreadModel;
   side: 'left' | 'right';
   body: BodyHandle;
+  /** Resolved values of this wheel's axle. */
+  spring: { radius: number; restLength: number; stiffness: number; damping: number };
+  /** A hub carried by a physical body without a strut: no massless spring in series. */
+  carrier?: { tireDamping: number };
   center: Vec;
   axle: Vec;
   down: Vec;
@@ -73,6 +77,8 @@ export function solveTread({
   model,
   side,
   body,
+  spring,
+  carrier,
   center,
   axle,
   down,
@@ -91,8 +97,8 @@ export function solveTread({
   // its wrench once, along with the other full-width forces.
   const local = model.model === 'chronoFiala' ? model : { ...model, width: model.width! * weight };
   const suspension =
-    compression === undefined
-      ? { travel: o.restLength, stiffness: o.stiffness, tire: model }
+    compression === undefined && !carrier
+      ? { travel: spring.restLength, stiffness: spring.stiffness, tire: model }
       : undefined;
   const tread =
     down[1]! < -1e-6
@@ -100,7 +106,7 @@ export function solveTread({
           world,
           center,
           axle,
-          o.radius,
+          spring.radius,
           model.width!,
           count,
           filter,
@@ -108,7 +114,9 @@ export function solveTread({
           exposed
         )
       : { center, compression: 0, samples: [] };
-  const damping = suspension ? o.damping : (o.suspension?.tireDamping ?? 0);
+  const damping = suspension
+    ? spring.damping
+    : (carrier?.tireDamping ?? o.suspension?.tireDamping ?? 0);
   const bristles = new Float64Array(2 * count);
   let normalLoad = 0,
     force = [0, 0, 0],
@@ -125,12 +133,12 @@ export function solveTread({
     if (dot(normal, down) >= -1e-6) continue;
     const { road, conveyor, friction } = surface(e);
     const relative = sub(velocityAtPoint(world, body, e.center), road);
-    const load = radialForce(model, o.radius, e.depth) - damping * dot(relative, normal);
+    const load = radialForce(model, spring.radius, e.depth) - damping * dot(relative, normal);
     if (!Number.isFinite(load)) throw new RangeError('tread load overflow');
     if (load <= 0) continue;
     const velocity = conveyor ? sub(relative, conveyor) : relative;
     const input = {
-      radius: o.radius,
+      radius: spring.radius,
       normalLoad: load,
       friction,
       longitudinalSpeed: dot(velocity, e.forward),
@@ -164,7 +172,11 @@ export function solveTread({
         : model.model === 'pac89'
           ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
             Math.sign(initial)
-          : -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
+          : -(model.rollingResistance ?? 0) *
+            share *
+            spring.radius *
+            Math.tanh(initial) *
+            law.startup;
     const f = add(
       scale(normal, share),
       add(scale(e.forward, tire.longitudinalForce), scale(e.lateral, tire.lateralForce))

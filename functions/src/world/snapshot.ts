@@ -10,6 +10,12 @@
 
 import { BODY_FIELDS, type World } from '@danielsimonjr/physjs-core';
 import { validateRollerPatches } from '../collision/roller-patch';
+import {
+  applySnapshotUserData,
+  recordSnapshotMeta,
+  snapshotUserData,
+  type WorldUserData,
+} from './user-data';
 import { resetQueryBvh } from '../collision/query-bvh';
 
 const MAGIC = 'PHYSJS-SNAPSHOT';
@@ -269,11 +275,17 @@ const columnBytes =
   Uint32Array.BYTES_PER_ELEMENT +
   2 * Uint8Array.BYTES_PER_ELEMENT +
   Float64Array.BYTES_PER_ELEMENT * Object.values(BODY_FIELDS).reduce((n, f) => n + f.components, 0);
-function writeWorld(world: World) {
+function writeWorld(world: World, includeUserData = true) {
   const w = new Writer(4096 + columnBytes * world.bodies.alive.length);
   write(w, header(world));
-  write(w, { ...world });
+  const userData = includeUserData ? snapshotUserData(world) : undefined;
+  write(w, userData ? { ...world, userData } : { ...world });
   return w;
+}
+
+/** Internal physical-state snapshot omitting host `userData` (for change detection). */
+export function physicsSnapshot(world: World): ArrayBuffer {
+  return writeWorld(world, false).result();
 }
 
 /**
@@ -286,7 +298,9 @@ function writeWorld(world: World) {
  * ```
  */
 export function snapshot(world: World): ArrayBuffer {
-  return writeWorld(world).result();
+  const bytes = writeWorld(world, true).result();
+  recordSnapshotMeta(world, bytes);
+  return bytes;
 }
 
 /**
@@ -307,16 +321,19 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
   }
   const state = read(r) as Record<string, unknown>;
   if (!r.done) throw new RangeError('snapshot has trailing bytes');
+  const savedUserData = state.userData as WorldUserData | undefined;
+  delete state.userData;
   validateRollerPatches(state as unknown as World);
   delete world.targets;
   delete world.locks;
   Object.assign(world, state);
+  applySnapshotUserData(world, data, savedUserData);
   resetQueryBvh(world);
 }
 
-/** 32-bit FNV-1a of the world's snapshot, as 8 hex digits. Equal worlds give equal checksums. */
+/** 32-bit FNV-1a of the world's physical state, as 8 hex digits. Equal physical worlds give equal checksums regardless of host `userData`. */
 export function checksum(world: World): string {
-  return writeWorld(world).checksum();
+  return writeWorld(world, false).checksum();
 }
 
 /** Internal envelope for trusted local checkpoints that include a world snapshot. */

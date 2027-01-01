@@ -1,0 +1,46 @@
+{
+  "usage": "advancePowertrain(powertrain, input, dt)",
+  "definition": "`advancePowertrain(powertrain, input, dt)` runs `previewPowertrain(powertrain, input, dt)`, commits the resulting `state` onto `powertrain.state`, and returns the full `PowertrainTelemetry` for that step.",
+  "details": [
+    "Calls `previewPowertrain(p, input, dt)` directly and assigns `p.state = result.state`, so all validation rules, gear-shift hysteresis, CVT interpolation, and physical clutch equations are identical to `previewPowertrain`.",
+    "Useful for driving standalone powertrains—for example feeding torque into a tracked vehicle carrier or a custom driveline test stand—across successive fixed timesteps.",
+    "Because `previewPowertrain` validates all inputs before returning, an invalid call throws without mutating `powertrain.state`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { advancePowertrain, createMappedPowertrain, previewPowertrain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a stepped automatic across two steps and observe the automatic upshift and its torque interruption (`engagement` 0).",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst s1 = advancePowertrain(pt, { speed: 35, throttle: 1, gear: 'auto' }, 0.05);\nconst s2 = advancePowertrain(pt, { speed: 35, throttle: 1, gear: 'auto' }, 0.05);\nassert.equal(s1.gear, 1);\nassert.equal(s2.gear, 2);\nassert.equal(s2.shifted, true);\nassert.equal(s2.engagement, 0);\nassert.equal(pt.state.gear, 2);\nconsole.log(s1.gear, s2.gear, s2.shifted, s2.engagement);",
+      "executed": true,
+      "output": "1 2 true 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Advance a physical clutch powertrain across steps to accumulate `clutchHeat` and spin down slip.",
+      "input": "const pt = createMappedPowertrain({\n  torqueCurve: [[800, 120], [5000, 200]],\n  gears: [3.0],\n  reverseRatio: 3.0,\n  finalDrive: 3.5,\n  efficiency: 0.92,\n  drivetrainInertia: 0.25,\n  outputInertia: 3.0,\n  automatic: {\n    closedThrottle: [[800, -10], [5000, -40]],\n    shiftBands: [[1000, 4500]],\n    clutchTorque: 250,\n    initialSpeed: 180\n  }\n});\nconst a = advancePowertrain(pt, { speed: 6, throttle: 0.6, gear: 1 }, 0.02);\nconst b = advancePowertrain(pt, { speed: 8, throttle: 0.6, gear: 1 }, 0.02);\nassert.ok(a.slipWork > 0);\nassert.ok(pt.state.clutchHeat >= a.slipWork);\nassert.ok(b.state.rotorSpeed < 180);\nconsole.log(a.slipWork > 0, pt.state.clutchHeat >= a.slipWork, b.state.rotorSpeed < 180);",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`advancePowertrain` returns the exact telemetry produced by `previewPowertrain` and updates `powertrain.state` to match `result.state`.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst pre = previewPowertrain(pt, { speed: 12, throttle: 0.7, gear: 1 }, 0.02);\nconst adv = advancePowertrain(pt, { speed: 12, throttle: 0.7, gear: 1 }, 0.02);\nassert.deepEqual(adv, pre);\nassert.equal(pt.state, adv.state);\nassert.equal(Number(adv.state.shaftSpeed.toFixed(2)), 145.92);\nconsole.log(adv.gear, Number(adv.state.shaftSpeed.toFixed(2)), pt.state === adv.state);",
+      "executed": true,
+      "output": "1 145.92 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An invalid step leaves `powertrain.state` unchanged.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst before = pt.state;\nlet errName = '';\ntry {\n  advancePowertrain(pt, { speed: 10, throttle: 0.5, gear: 99 }, 0.02);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nassert.equal(pt.state, before);\nconsole.log(errName, pt.state === before);",
+      "executed": true,
+      "output": "RangeError true"
+    }
+  ],
+  "seeAlsoText": "See [`previewPowertrain`](previewPowertrain.md) for a non-mutating evaluation and [`setPowertrainState`](setPowertrainState.md) to restore saved states.",
+  "seeAlso": [
+    "previewPowertrain",
+    "createMappedPowertrain",
+    "setPowertrainState"
+  ]
+}

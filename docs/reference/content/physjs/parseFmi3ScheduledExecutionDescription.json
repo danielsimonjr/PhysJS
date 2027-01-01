@@ -1,0 +1,47 @@
+{
+  "usage": "parseFmi3ScheduledExecutionDescription(root)",
+  "definition": "`parseFmi3ScheduledExecutionDescription(root)` parses the FMI 3.0 `ScheduledExecution` declaration of an `fmiModelDescription` XML tree, producing a frozen `Fmi3ScheduleDescription` with normalized `Clock` records.",
+  "details": [
+    "Reuses the shared FMI 3.0 parser against `<ScheduledExecution>`, requiring `fmiVersion === '3.0'`, one `<ScheduledExecution>` element with a valid `modelIdentifier`, and at least one scheduled input clock (`TypeError('expected a scheduled FMI input clock')`).",
+    "Reads `<ClockType>` definitions under `<TypeDefinitions>` (rejecting duplicates with `TypeError('duplicate clock type <name>')`); each `<Clock>` variable may inherit defaults via `declaredType` (`TypeError('unknown clock type <declaredType>')`) and override any timing attribute.",
+    "Validates `intervalVariability` in `['constant', 'fixed', 'tunable', 'changing', 'countdown', 'triggered']` and causality (`'input'`, or `'output'` only when `intervalVariability === 'triggered'`). `priority` (uint32) is required on input clocks and forbidden on output clocks (`TypeError('expected priority on scheduled inputs only')`).",
+    "Periodic kinds (`'constant'`, `'fixed'`, `'tunable'`) declare timing via `intervalDecimal`/`shiftDecimal` (seconds) or a counter grid (`intervalCounter`, optional `shiftCounter`, positive `resolution`, and `supportsFraction` `'true'`/`'1'`), setting `period` and `shift` in seconds plus an exact bigint `grid`. `'constant'` clocks require a positive period. Non-periodic kinds (`'changing'`, `'countdown'`, `'triggered'`) reject interval and shift attributes."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseFmi3ScheduledExecutionDescription, startFmi3ScheduledExecution } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a scheduled-execution description with a constant input clock and a triggered output clock.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Timing', instantiationToken: 'tok-1' }, [\n  xml('ScheduledExecution', { modelIdentifier: 'Timing', canGetAndSetFMUState: 'true', canSerializeFMUState: 'true' }),\n  xml('ModelVariables', {}, [\n    xml('Clock', { name: 'frame', causality: 'input', priority: '0', intervalVariability: 'constant', intervalDecimal: '1', valueReference: '1001' }),\n    xml('Clock', { name: 'pulse', causality: 'output', intervalVariability: 'triggered', valueReference: '1002' }),\n    xml('Int32', { name: 'count', causality: 'output', valueReference: '2001' }),\n  ]),\n]);\nconst model = parseFmi3ScheduledExecutionDescription(root);\nassert.equal(model.mode, 'ScheduledExecution');\nassert.equal(model.clocks.length, 2);\nassert.equal(model.clocks[0].period, 1);\nassert.equal(model.clocks[1].kind, 'triggered');\nassert.equal(Object.isFrozen(model.clocks[0]), true);\nconsole.log(model.mode, model.clocks.length, model.clocks[0].period);",
+      "executed": true,
+      "output": "ScheduledExecution 2 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Inherit a rational counter grid from a `<ClockType>` definition and override `intervalCounter` on a specific clock.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst type = xml('ClockType', { name: 'tick', intervalVariability: 'fixed', resolution: '10', intervalCounter: '2', shiftCounter: '1', supportsFraction: 'true' });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Grid', instantiationToken: 'tok-2' }, [\n  xml('ScheduledExecution', { modelIdentifier: 'Grid' }),\n  xml('TypeDefinitions', {}, [type]),\n  xml('ModelVariables', {}, [\n    xml('Clock', { name: 'c1', causality: 'input', priority: '0', valueReference: '1001', declaredType: 'tick' }),\n    xml('Clock', { name: 'c2', causality: 'input', priority: '1', valueReference: '1002', declaredType: 'tick', intervalCounter: '5' }),\n  ]),\n]);\nconst model = parseFmi3ScheduledExecutionDescription(root);\nassert.equal(model.clocks[0].period, 0.2);\nassert.equal(model.clocks[0].shift, 0.1);\nassert.equal(model.clocks[0].grid.resolution, 10n);\nassert.equal(model.clocks[1].period, 0.5);\nconsole.log(model.clocks[0].period, model.clocks[0].shift, model.clocks[1].period);",
+      "executed": true,
+      "output": "0.2 0.1 0.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Feed the parsed description into `startFmi3ScheduledExecution` to run activations on the declared 0.25 s period.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Ticker', instantiationToken: 'tok-6' }, [\n  xml('ScheduledExecution', { modelIdentifier: 'Ticker' }),\n  xml('ModelVariables', {}, [\n    xml('Clock', { name: 'c', causality: 'input', priority: '0', intervalVariability: 'constant', intervalDecimal: '0.25', valueReference: '1001' }),\n  ]),\n]);\nconst desc = parseFmi3ScheduledExecutionDescription(root);\nconst session = startFmi3ScheduledExecution(desc, {\n  enterInitializationMode: () => 'ok',\n  exitInitializationMode: () => 'ok',\n  terminate: () => 'ok',\n  reset: () => 'ok',\n  getFloat64: () => new Float64Array(),\n  setFloat64: () => 'ok',\n  activateModelPartition: () => 'ok',\n});\nconst trace = session.runUntil(0.75);\nassert.deepEqual(trace.map((e) => e.time), [0, 0.25, 0.5, 0.75]);\nassert.equal(session.nextTime, 1);\nconsole.log(trace.length, session.nextTime);",
+      "executed": true,
+      "output": "4 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Missing input priority, zero periodic intervals, incomplete counter grids, and schedules with no input clock throw immediately.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst mk = (clocks) => xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'M', instantiationToken: 't' }, [\n  xml('ScheduledExecution', { modelIdentifier: 'M' }),\n  xml('ModelVariables', {}, clocks),\n]);\nconst errs = [];\nfor (const clocks of [\n  [xml('Clock', { name: 'b', causality: 'input', valueReference: '1', intervalVariability: 'triggered' })],\n  [xml('Clock', { name: 'c', causality: 'input', priority: '0', valueReference: '1', intervalVariability: 'constant', intervalDecimal: '0' })],\n  [xml('Clock', { name: 'o', causality: 'output', valueReference: '1', intervalVariability: 'triggered' })],\n]) {\n  try { parseFmi3ScheduledExecutionDescription(mk(clocks)); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'TypeError: expected priority on scheduled inputs only',\n  'RangeError: invalid periodic interval',\n  'TypeError: expected a scheduled FMI input clock',\n]);\nconsole.log(errs.length, errs[1]);",
+      "executed": true,
+      "output": "3 RangeError: invalid periodic interval"
+    }
+  ],
+  "seeAlsoText": "See [`startFmi3ScheduledExecution`](startFmi3ScheduledExecution.md) to execute the parsed clock schedule, and [`parseFmi3Description`](parseFmi3Description.md) and [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) for the other FMI 3.0 interfaces.",
+  "seeAlso": [
+    "startFmi3ScheduledExecution",
+    "parseFmi3Description",
+    "parseFmi3ModelExchangeDescription"
+  ]
+}

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:344`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermoelastic.ts#L344)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:344`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/thermoelastic.ts#L344)
 
 **Usage**
 
 ```ts
-thermoelasticElementStress(s, t, index, expansion, coordinates)
+thermoelasticElementStress(s, t, index, expansion, coordinates?)
 ```
 
 Total strain, elastic strain and stress with local thermal eigenstrain removed across any element family (`truss`, `tetra` order 1/2, or `hexa` order 1/2).
@@ -39,6 +39,6 @@ function thermoelasticElementStress(s: Mechanical, t: Field, index: number, expa
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L344`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermoelastic.ts#L344)
+- Source [`functions/src/continuum/thermoelastic.ts#L344`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/thermoelastic.ts#L344)
 
 <!-- END GENERATED -->

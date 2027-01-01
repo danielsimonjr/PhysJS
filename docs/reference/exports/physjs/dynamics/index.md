@@ -42,8 +42,8 @@
 | [`createRayVehicle`](createRayVehicle.md) | function | `createRayVehicle(world, chassis, options?)` creates a vehicle controller for a dynamic body of a 3-D world. Each wheel is a suspension ray  |
 | [`effectiveMassAtPoint`](effectiveMassAtPoint.md) | function | `effectiveMassAtPoint(world, body, point, direction)` returns the mass in kg that an impulse along the world direction `direction` meets at  |
 | [`explode`](explode.md) | function | `explode(world, center, radius, peakImpulse, occlusion?)` applies an outward impulse to each enabled dynamic body whose centre of mass is ne |
-| [`ExplosionHit`](ExplosionHit.md) | interface | One shape impulse applied by {@link applyExplosion}. |
-| [`ExplosionOptions`](ExplosionOptions.md) | interface | Options for {@link applyExplosion}. |
+| [`ExplosionHit`](ExplosionHit.md) | interface | One shape impulse applied by applyExplosion. |
+| [`ExplosionOptions`](ExplosionOptions.md) | interface | Options for applyExplosion. |
 | [`getBodyMassProperties`](getBodyMassProperties.md) | function | `getBodyMassProperties(world, body)` returns a `BodyMassProperties` record: the mass, the principal moments, and the world-frame response of |
 | [`getForce`](getForce.md) | function | Reads the pending one-step force accumulator, N (`[fx, fy]` in 2-D). |
 | [`getPersistentLoad`](getPersistentLoad.md) | function | `getPersistentLoad(world, body)` returns `{ force, torque }`: copies of the persistent world-frame force, in N, and torque, in N m, of `body |

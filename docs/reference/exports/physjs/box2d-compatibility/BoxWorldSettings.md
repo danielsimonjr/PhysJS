@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-world.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-world.ts#L19)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-world.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-world.ts#L19)
 
 **Usage**
 
@@ -41,11 +41,11 @@ interface BoxWorldSettings
 <a id="member-contactspeed"></a>
 - `contactSpeed: number` — *Unverified: no doc comment*
 <a id="member-restitutioniterations"></a>
-- `restitutionIterations?: number` — *Unverified: no doc comment*
+- `restitutionIterations?: number | undefined` — *Unverified: no doc comment*
 <a id="member-restitutionpropagation"></a>
-- `restitutionPropagation?: boolean` — *Unverified: no doc comment*
+- `restitutionPropagation?: boolean | undefined` — *Unverified: no doc comment*
 <a id="member-speculative"></a>
-- `speculative?: boolean` — *Unverified: no doc comment*
+- `speculative?: boolean | undefined` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -56,6 +56,6 @@ interface BoxWorldSettings
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-world.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-world.ts#L19)
+- Source [`functions/src/box-world.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-world.ts#L19)
 
 <!-- END GENERATED -->

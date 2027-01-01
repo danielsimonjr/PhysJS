@@ -1527,7 +1527,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     pair(0);
   });
 
-  it('refuses friction models other than the Coulomb disk for contacts with friction', () => {
+  it('refuses unsupported contact friction models', () => {
     const drop = (frictionModel: string, friction: number) =>
       launch(
         [solid({ type: 'sphere', radius: 0.5 }, friction)],
@@ -1541,6 +1541,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
       );
     expect(() => drop('cone', 0.5)).toThrow("frictionModel 'cone'");
     expect(() => drop('compression', 0.5)).toThrow("frictionModel 'compression'");
+    expect(() => drop('compression', 0)).toThrow("frictionModel 'compression'");
     drop('coulomb', 0.5);
     drop('cone', 0);
   });

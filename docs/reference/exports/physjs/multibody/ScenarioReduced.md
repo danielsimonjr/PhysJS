@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scenario.ts#L35)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scenario.ts#L35)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface ScenarioReduced
 ## Public Members
 
 <a id="member-mechanisms"></a>
-- `readonly mechanisms: readonly { readonly id: string; readonly model: MultibodyDescriptor; readonly proxies?: readonly { readonly link: string; readonly colliders: readonly ColliderDescriptor[]; }[]; readonly selfCollision?: MultibodySceneEntry["selfCollision"]; }[]` — *Unverified: no doc comment*
+- `readonly mechanisms: readonly { readonly id: string; readonly model: MultibodyDescriptor; readonly proxies?: readonly { readonly link: string; readonly colliders: readonly ColliderDescriptor[]; }[]; readonly selfCollision?: MultibodySceneEntry['selfCollision']; }[]` — *Unverified: no doc comment*
 <a id="member-shaftnetwork"></a>
 - `readonly shaftNetwork?: MultibodyShaftDevices & { readonly ports: readonly { readonly id: string; readonly scene: string; readonly link: string; }[]; }` — *Unverified: no doc comment*
 <a id="member-joints"></a>
@@ -48,6 +48,6 @@ interface ScenarioReduced
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scenario.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scenario.ts#L35)
+- Source [`functions/src/multibody/scenario.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scenario.ts#L35)
 
 <!-- END GENERATED -->

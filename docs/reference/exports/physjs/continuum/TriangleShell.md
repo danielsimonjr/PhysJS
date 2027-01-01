@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:106`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-shell.ts#L106)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:106`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L106)
 
 **Usage**
 
@@ -41,7 +41,7 @@ interface TriangleShell
 <a id="member-boundary"></a>
 - `readonly boundary: readonly Boundary[]` — *Unverified: no doc comment*
 <a id="member-loadassembly"></a>
-- `readonly loadAssembly: "consistent" | "chrono-10"` — *Unverified: no doc comment*
+- `readonly loadAssembly: "chrono-10" | "consistent"` — *Unverified: no doc comment*
 <a id="member-followerpressure"></a>
 - `readonly followerPressure: Float64Array<ArrayBufferLike>` — Target follower pressures in Pa, one per triangle.
 <a id="member-previousfollowerpressure"></a>
@@ -88,6 +88,6 @@ interface TriangleShell
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L106`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-shell.ts#L106)
+- Source [`functions/src/continuum/triangle-shell.ts#L106`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L106)
 
 <!-- END GENERATED -->

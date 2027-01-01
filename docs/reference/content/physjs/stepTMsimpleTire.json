@@ -1,0 +1,47 @@
+{
+  "usage": "stepTMsimpleTire(tire, input, bristles, dt)",
+  "definition": "`stepTMsimpleTire(tire, input, bristles, dt)` advances a prescribed `TMsimpleModel` wheel by one timestep `dt`, updating its 2-component tread bristle displacements `[sx, sy]` (m) and returning `TireForces` plus `{ next: [sx, sy] }`.",
+  "details": [
+    "Requires `tire.model === \"tmsimple\"` (`RangeError(\"expected a TMsimple tire\")` otherwise), a 2-component finite `bristles` array (m), and positive `dt`.",
+    "Works directly with models produced by `estimateTMsimpleTire(options).tire` as well as custom `TMsimpleModel` objects.",
+    "Leaves the caller's `bristles` array unmodified and returns updated bristle displacements in `next`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { estimateTMsimpleTire, stepTMsimpleTire } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Estimate a passenger TMsimple tire and step it forward from relaxed bristles `[0, 0]`.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst res = stepTMsimpleTire(tire, {\n  normalLoad: 3500, friction: 0.85, radius,\n  longitudinalSpeed: 10, lateralSpeed: 0.5, angularSpeed: 10.5 / radius\n}, [0, 0], 0.01);\nassert.ok(res.longitudinalForce > 0 && res.lateralForce < 0);\nassert.equal(res.next.length, 2);\nconsole.log(res.longitudinalForce > 0, res.lateralForce < 0, res.next.length);",
+      "executed": true,
+      "output": "true true 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Feed `next` across consecutive steps at low speed where elastic tread damping governs traction.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'truck', ratedLoad: 25000, mass: 45, width: 0.295, aspectRatio: 0.8, rimDiameter: 0.5715\n});\nconst input = { normalLoad: 15000, friction: 0.8, radius, longitudinalSpeed: 0.05, lateralSpeed: 0, angularSpeed: 0.3 };\nconst a = stepTMsimpleTire(tire, input, [0, 0], 0.01);\nconst b = stepTMsimpleTire(tire, input, a.next, 0.01);\nassert.ok(b.longitudinalForce > 0 && Number.isFinite(b.next[0]));\nconsole.log(b.longitudinalForce > 0, Number.isFinite(b.next[0]));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports optional `deflection` (m) and `camber` (rad) overrides in `input`.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst r = stepTMsimpleTire(tire, {\n  normalLoad: 3500, friction: 0.8, radius, deflection: 0.015, camber: 0.04,\n  longitudinalSpeed: 10, lateralSpeed: 0, angularSpeed: 10 / (radius - 0.015)\n}, [0, 0], 0.01);\nassert.equal(r.deflection, 0.015);\nassert.equal(r.camber, 0.04);\nconsole.log(r.deflection, r.camber);",
+      "executed": true,
+      "output": "0.015 0.04"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-TMsimple tire model or non-positive `dt` throws `RangeError`.",
+      "input": "const { radius, tire } = estimateTMsimpleTire({\n  category: 'passenger', ratedLoad: 6000, mass: 12, width: 0.215, aspectRatio: 0.6, rimDiameter: 0.4064\n});\nconst inp = { normalLoad: 3500, friction: 0.8, radius, longitudinalSpeed: 5, lateralSpeed: 0, angularSpeed: 15 };\nconst errs = [];\nfor (const fn of [\n  () => stepTMsimpleTire({ ...tire, model: 'tmeasy' }, inp, [0, 0], 0.01),\n  () => stepTMsimpleTire(tire, inp, [0, 0], -0.01)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`estimateTMsimpleTire`](estimateTMsimpleTire.md) to generate a tire from load/dimensions and [`tmsimpleNormalForce`](tmsimpleNormalForce.md) for the static vertical force law.",
+  "seeAlso": [
+    "estimateTMsimpleTire",
+    "tmsimpleNormalForce",
+    "stepTMeasyTire",
+    "evaluateTire"
+  ]
+}

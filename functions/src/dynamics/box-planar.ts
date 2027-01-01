@@ -331,8 +331,10 @@ export class OrderedGraph {
     this.previous = old?.step === world.steps ? old : undefined;
     this.state = { step: world.steps + 1, colors: new Map(), joints: new Map() };
     if (this.previous?.attachments?.size) this.state.attachments = this.previous.attachments;
-    for (const h of world.joints.byHandle.keys()) {
-      const { hertz, dampingRatio } = tuning?.get(h) ?? { hertz: 60, dampingRatio: 2 };
+    for (const [h, j] of world.joints.byHandle) {
+      const explicit = tuning?.get(h);
+      const hertz = explicit?.hertz ?? j.constraintHertz ?? 60;
+      const dampingRatio = explicit?.dampingRatio ?? j.constraintDampingRatio ?? 2;
       this.responses.set(h, { hertz, dampingRatio, [orderedJoint]: this });
     }
   }

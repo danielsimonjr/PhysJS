@@ -1,0 +1,45 @@
+{
+  "usage": "removeTorqueConverter(world, id)",
+  "definition": "`removeTorqueConverter(world, id)` removes the named torque converter from `world` and wakes its connected shafts.",
+  "details": [
+    "Deletes `id` from `world.joints.torqueConverters` (cleaning up the map when empty) and wakes connected bodies.",
+    "Throws `RangeError(\"unknown torque converter <id>\")` if `id` is not registered."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addTorqueConverter, createWorld, getTorqueConverterState, removeTorqueConverter } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add and remove a torque converter cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nremoveTorqueConverter(world, 'tc');\nassert.equal(world.joints.torqueConverters, undefined);\nlet errName = '';\ntry { getTorqueConverterState(world, 'tc'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(world.joints.torqueConverters, errName);",
+      "executed": true,
+      "output": "undefined RangeError"
+    },
+    {
+      "section": "Scope",
+      "description": "Keeps all connected rotary joints alive after removing the converter.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nremoveTorqueConverter(world, 'tc');\nassert.equal(world.joints.byHandle.size, 2);\nconsole.log(world.joints.byHandle.size);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Permits re-adding a torque converter with the same `id`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nremoveTorqueConverter(world, 'tc');\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nassert.equal(getTorqueConverterState(world, 'tc').enabled, true);\nconsole.log(getTorqueConverterState(world, 'tc').enabled);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing an unknown converter ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { removeTorqueConverter(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addTorqueConverter`](addTorqueConverter.md) and [`getTorqueConverterState`](getTorqueConverterState.md).",
+  "seeAlso": [
+    "addTorqueConverter",
+    "getTorqueConverterState",
+    "evaluateTorqueConverter"
+  ]
+}

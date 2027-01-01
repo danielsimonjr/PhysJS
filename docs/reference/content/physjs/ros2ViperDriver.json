@@ -1,0 +1,48 @@
+{
+  "usage": "ros2ViperDriver(time, input)",
+  "definition": "`ros2ViperDriver(time, input)` encodes a `Ros2ViperDriver` command (`{ steering, lifting }`, with up to 4 wheel steering angles in radians and a suspension lifting target in radians) into an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDriver` `Ros2Message`.",
+  "details": [
+    "`input.steering` is a bounded sequence of at most `4` `{ wheelId, angle }` entries, where `wheelId` is an integer in `0..4` (`0` = left front, `1` = right front, `2` = left back, `3` = right back, `4` = all wheels) and `angle` is a finite `float64` steering angle in radians.",
+    "`input.lifting` is a finite `float64` suspension lift angle in radians.",
+    "Throws `RangeError('rover id or sequence out of range')` if `steering.length > 4` or any `wheelId` is not an integer in `0..4`, and throws `RangeError('expected finite ROS sample')` if any angle or `lifting` is non-finite.",
+    "Note that `ros2ViperDriver` does not clamp `angle` to `[-pi/6, pi/6]`; only `ros2ViperState` clamps, and it decodes `ViperDCMotorControl` payloads (`ros2ViperControl`), not `ViperDriver` payloads."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ViperDriver, ros2ViperDriver } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a Viper steering and lifting command and round-trip it with `readRos2ViperDriver`.",
+      "input": "const msg = ros2ViperDriver(1.0, {\n  steering: [\n    { wheelId: 0, angle: 0.2 },\n    { wheelId: 1, angle: -0.2 },\n  ],\n  lifting: 0.15,\n});\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/ViperDriver');\nassert.equal(msg.stamp, 1000000000n);\nconst decoded = readRos2ViperDriver(msg.data);\nassert.equal(decoded.steering.length, 2);\nassert.deepEqual(decoded.steering[0], { angle: 0.2, wheelId: 0 });\nassert.equal(decoded.lifting, 0.15);\nconsole.log(decoded.steering.length, decoded.lifting);",
+      "executed": true,
+      "output": "2 0.15"
+    },
+    {
+      "section": "Scope",
+      "description": "Use broadcast `wheelId: 4` (all wheels) or an empty `steering` list to adjust lifting only.",
+      "input": "const allWheels = readRos2ViperDriver(ros2ViperDriver(0.5, { steering: [{ wheelId: 4, angle: 0.3 }], lifting: 0 }).data);\nconst liftOnly = readRos2ViperDriver(ros2ViperDriver(0.5, { steering: [], lifting: -0.1 }).data);\nassert.deepEqual(allWheels, { steering: [{ angle: 0.3, wheelId: 4 }], lifting: 0 });\nassert.deepEqual(liftOnly, { steering: [], lifting: -0.1 });\nconsole.log(allWheels.steering[0].wheelId, liftOnly.steering.length, liftOnly.lifting);",
+      "executed": true,
+      "output": "4 0 -0.1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`readRos2ViperDriver(ros2ViperDriver(t, input).data)` recovers every steering entry and `lifting` exactly.",
+      "input": "const input = {\n  steering: [\n    { wheelId: 0, angle: 0.1 },\n    { wheelId: 1, angle: 0.1 },\n    { wheelId: 2, angle: -0.1 },\n    { wheelId: 3, angle: -0.1 },\n  ],\n  lifting: 0.25,\n};\nconst decoded = readRos2ViperDriver(ros2ViperDriver(2.5, input).data);\nassert.equal(decoded.steering.length, 4);\nassert.equal(decoded.lifting, 0.25);\nassert.deepEqual(decoded.steering.map((s) => s.angle), [0.1, 0.1, -0.1, -0.1]);\nassert.deepEqual(decoded.steering.map((s) => s.wheelId), [0, 1, 2, 3]);\nconsole.log(decoded.steering.length, decoded.lifting);",
+      "executed": true,
+      "output": "4 0.25"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing more than 4 steering entries or a `wheelId > 4` throws a `RangeError`.",
+      "input": "let tooMany = false;\nlet badId = false;\ntry {\n  ros2ViperDriver(0, { steering: Array.from({ length: 5 }, () => ({ wheelId: 0, angle: 0 })), lifting: 0 });\n} catch (err) {\n  tooMany = err instanceof RangeError;\n}\ntry {\n  ros2ViperDriver(0, { steering: [{ wheelId: 5, angle: 0 }], lifting: 0 });\n} catch (err) {\n  badId = err instanceof RangeError;\n}\nassert.equal(tooMany, true);\nassert.equal(badId, true);\nconsole.log(tooMany, badId);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2ViperDriver`](readRos2ViperDriver.md), [`ros2ViperControl`](ros2ViperControl.md), [`ros2ViperState`](ros2ViperState.md), and [`ros2RoverState`](ros2RoverState.md).",
+  "seeAlso": [
+    "readRos2ViperDriver",
+    "ros2ViperControl",
+    "ros2ViperState",
+    "ros2RoverState"
+  ]
+}

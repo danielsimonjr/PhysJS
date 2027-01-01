@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-62 public exports in category **Core Types**.
+66 public exports in category **Core Types**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -42,9 +42,12 @@
 | [`JointAxisControl`](JointAxisControl.md) | interface | Control settings for a single joint axis. |
 | [`JointAxisControls`](JointAxisControls.md) | type | Per-axis control settings for a joint. |
 | [`JointAxisMotor`](JointAxisMotor.md) | interface | A bounded speed command or implicit spring-damper for one coordinate. |
+| [`JointConstraintTuning`](JointConstraintTuning.md) | interface | Soft constraint spring tuning stored on a joint. |
 | [`JointDescriptor`](JointDescriptor.md) | interface | What `addJoint` takes. |
+| [`JointEventThresholds`](JointEventThresholds.md) | interface | Non-destructive joint event thresholds stored on a joint. |
 | [`JointHandle`](JointHandle.md) | type | Opaque joint handle, unique within its world. |
 | [`JointRecord`](JointRecord.md) | interface | A stored joint. Local vectors are in each body's frame. |
+| [`JointThresholdEvent`](JointThresholdEvent.md) | interface | A joint reaction met or exceeded its configured force or torque threshold. |
 | [`MaterialRules`](MaterialRules.md) | type | Combination rules for contact materials. |
 | [`NumericInput`](NumericInput.md) | type | A vector or quaternion given as numbers: an array or a typed array. |
 | [`NumericOutput`](NumericOutput.md) | interface | A caller-supplied output buffer: an array or a typed array. |
@@ -61,7 +64,8 @@
 | [`RoundedRectangleShape`](RoundedRectangleShape.md) | interface | A rectangle swept by a disc. Half extents describe the inner rectangle. |
 | [`RoundedTriangleShape`](RoundedTriangleShape.md) | interface | A solid obtained by sweeping a sphere over a non-collinear triangular core. |
 | [`Segment2dShape`](Segment2dShape.md) | interface | A two-sided line segment without thickness (2-D). |
-| [`ShapeDescriptor`](ShapeDescriptor.md) | type | Any shape in the `SHAPES` catalog. |
+| [`SegmentShape`](SegmentShape.md) | interface | A zero-thickness 3-D segment with two endpoints in shape coordinates. |
+| [`ShapeDescriptor`](ShapeDescriptor.md) | type | A shape in the `SHAPES` catalog. The `type` field selects the geometry and its fields. |
 | [`SphereShape`](SphereShape.md) | interface | A ball. |
 | [`TriangleShape`](TriangleShape.md) | interface | One two-sided triangle without thickness (3-D). |
 | [`VoxelBlock`](VoxelBlock.md) | interface | A packed box. The integer upper bound is exclusive. Each hidden face patch is an axis, a sign and two bounding corners in box-local metres. |

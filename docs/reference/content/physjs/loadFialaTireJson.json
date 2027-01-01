@@ -1,0 +1,46 @@
+{
+  "usage": "loadFialaTireJson(source)",
+  "definition": "`loadFialaTireJson(source)` parses a Chrono Vehicle `FialaTire` JSON string (stripping C/C++ `//` and `/* */` comments) into SI `{ radius, tire, tireDamping, mass, inertia, ignored }`.",
+  "details": [
+    "Requires a JSON object with `Type === \"Tire\"`, `Template === \"FialaTire\"`, positive `Mass`, 3-component positive `Inertia`, and a `Fiala Parameters` object supplying `Unloaded Radius`, `Width`, `Vertical Stiffness`, `Vertical Damping`, `Rolling Resistance`, `CSLIP`, `CALPHA`, `UMIN`, `UMAX`, and optional `Vertical Curve Data`.",
+    "The top-level `Coefficient of Friction` defaults to `0.8` when omitted. Any unrecognized keys inside `Fiala Parameters` are listed in `ignored` without opening external paths or visualization meshes.",
+    "`source` is typed as a string; at runtime an already-parsed record is also accepted. Throws `TypeError` for other non-object input, wrong `Type`/`Template`, or missing/non-numeric fields, `SyntaxError` for malformed JSON or unterminated block comments, and `RangeError` for out-of-range numbers."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFialaNormalForce, loadFialaTireJson } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Import a commented Chrono `FialaTire` JSON string and evaluate its static vertical force.",
+      "input": "const json = `{\n  // Chrono Vehicle FialaTire sample\n  \"Type\": \"Tire\",\n  \"Template\": \"FialaTire\",\n  \"Mass\": 14.5,\n  \"Inertia\": [0.4, 0.7, 0.4],\n  \"Coefficient of Friction\": 0.85,\n  \"Fiala Parameters\": {\n    \"Unloaded Radius\": 0.35,\n    \"Width\": 0.22,\n    \"Vertical Stiffness\": 220000,\n    \"Vertical Damping\": 1800,\n    \"Rolling Resistance\": 0.005,\n    \"CSLIP\": 90000,\n    \"CALPHA\": 70000,\n    \"UMIN\": 0.6,\n    \"UMAX\": 0.9\n  }\n}`;\nconst loaded = loadFialaTireJson(json);\nconst fz = chronoFialaNormalForce(loaded.tire, loaded.radius, 0.02);\nassert.equal(loaded.radius, 0.35);\nassert.equal(loaded.tire.model, 'chronoFiala');\nassert.equal(loaded.mass, 14.5);\nassert.equal(fz, 4400);\nassert.deepEqual(loaded.ignored, []);\nconsole.log(loaded.radius, loaded.mass, fz, loaded.ignored.length);",
+      "executed": true,
+      "output": "0.35 14.5 4400 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Reports extra keys in `Fiala Parameters` via `ignored` and defaults `referenceFriction` to `0.8` when omitted.",
+      "input": "const json = JSON.stringify({\n  Type: 'Tire', Template: 'FialaTire', Mass: 12, Inertia: [0.3, 0.5, 0.3],\n  'Fiala Parameters': {\n    'Unloaded Radius': 0.32, Width: 0.2, 'Vertical Stiffness': 200000, 'Vertical Damping': 1000,\n    'Rolling Resistance': 0.01, CSLIP: 80000, CALPHA: 60000, UMIN: 0.5, UMAX: 0.8,\n    'Custom Note': 'kept in ignored'\n  }\n});\nconst loaded = loadFialaTireJson(json);\nassert.equal(loaded.tire.referenceFriction, 0.8);\nassert.deepEqual(loaded.ignored, ['Custom Note']);\nconsole.log(loaded.tire.referenceFriction, JSON.stringify(loaded.ignored));",
+      "executed": true,
+      "output": "0.8 [\"Custom Note\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports optional `Vertical Curve Data` lookup tables and freezes `inertia`.",
+      "input": "const json = JSON.stringify({\n  Type: 'Tire', Template: 'FialaTire', Mass: 12, Inertia: [0.3, 0.5, 0.3],\n  'Fiala Parameters': {\n    'Unloaded Radius': 0.32, Width: 0.2, 'Vertical Stiffness': 200000, 'Vertical Damping': 1000,\n    'Vertical Curve Data': [[0, 0], [0.02, 3000], [0.04, 7000]],\n    'Rolling Resistance': 0.01, CSLIP: 80000, CALPHA: 60000, UMIN: 0.5, UMAX: 0.8\n  }\n});\nconst loaded = loadFialaTireJson(json);\nassert.equal(Object.isFrozen(loaded.inertia), true);\nassert.equal(chronoFialaNormalForce(loaded.tire, loaded.radius, 0.03), 5000);\nconsole.log(Object.isFrozen(loaded.inertia), chronoFialaNormalForce(loaded.tire, loaded.radius, 0.03));",
+      "executed": true,
+      "output": "true 5000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong `Template`, a number instead of text, or an unterminated block comment throws immediately.",
+      "input": "const errs = [];\nfor (const fn of [\n  () => loadFialaTireJson('{\"Type\":\"Tire\",\"Template\":\"TMeasyTire\"}'),\n  () => loadFialaTireJson(123),\n  () => loadFialaTireJson('/* unterminated')\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'TypeError', 'SyntaxError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"TypeError\",\"SyntaxError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`chronoFialaNormalForce`](chronoFialaNormalForce.md) and [`evaluateTire`](evaluateTire.md) to evaluate the imported tire.",
+  "seeAlso": [
+    "chronoFialaNormalForce",
+    "evaluateTire",
+    "loadPac02Tir"
+  ]
+}

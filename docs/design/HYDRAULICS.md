@@ -91,7 +91,7 @@ All cylinder settings must have the same nominal `supply` and `tank` pressures. 
 | `stepHydraulicWorld(world, drives, dt, { rail, links })` | Coupled motion. As in the prescribed call, retain `out.rail.next` and every `out.results[i].next` for the next step. |
 | `stepScenarioHydraulics(scene, commands, dt, { railCommand })` | Set `hydraulicRail: { options, state }` in JSON or YAML. A signed `railCommand` is required exactly when this binding is present. The call updates `scene.hydraulicRail.state`. Use `snapshotScenario` to capture it with the cylinder and mechanical states. |
 
-The state is `{ pressure, spool }` in Pa and signed normalized travel. Set `options.volume` in m³ and optionally `bulk` in Pa, default 1.5e9, for effective line compliance C = volume / bulk. Inlet settings `frequency`, `deadZone`, `ratedFlow`, `ratedPressure` and `transition` use the cylinder valve defaults. The optional rail `relief` accepts a tank-relative `crackingPressure` in Pa and a `conductance` in m³/(s Pa). Return paths bypass that relief.
+The state is `{ pressure, spool }` in Pa and signed normalized travel. Set `options.volume` in m³ and optionally `bulk` in Pa, default 1.5e9, for effective line compliance C = volume / bulk. The optional `cavitation` and `thermal` records are described [below](#cavitation-turbulent-pipe-friction-and-circuit-heating). Inlet settings `frequency`, `deadZone`, `ratedFlow`, `ratedPressure` and `transition` use the cylinder valve defaults. The optional rail `relief` accepts a tank-relative `crackingPressure` in Pa and a `conductance` in m³/(s Pa). Return paths bypass that relief.
 
 The command is clamped to [−1, 1]. Positive spool connects pump to rail, negative spool connects rail to tank, and the dead zone closes both ports. A zero command lets the spool decay toward the center. Flow can reverse before or after a command change as the load changes. With a constant command c, the first-order solution at time t is `c + (u₀ − c) exp(−2πft)`. Choose the rail's `spoolIntegration` independently of the actuator spools.
 
@@ -101,7 +101,7 @@ The command is clamped to [−1, 1]. Positive spool connects pump to rail, negat
 
 ### Volume and energy
 
-The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Without a distributed hose check `C × (pEnd − pStart) / dt = flow + machineFlow − demand − reliefFlow`. Use zero for `machineFlow` when no rotary machines are attached. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
+The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Without a distributed hose check `C × (pEnd − pStart) / dt = flow + machineFlow − demand − reliefFlow`. Use zero for `machineFlow` when no rotary machines are attached. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative. With a hose or `cavitation`, `pressureRate` is the mean rate (pEnd − pStart) / dt. With `cavitation`, replace C × (pEnd − pStart) by volume × ∫ dp / K(p) in this check.
 
 Power uses tank pressure as the reference. `pumpPower` is signed input from the fixed supply. Add the hydraulic power of each machine to this input. `deliveryPower` is signed output to the cylinder valves and `valvePower` and `reliefPower` are losses in the inlet and rail relief. These losses exclude the actuator valves and cross-links. For tank-relative pressure P, storage is C P² / 2. Over one backward Euler step, input minus delivery and losses times dt equals the storage change plus C (ΔP)² / 2. This last term is numerical dissipation. The [tests](../../functions/tests/hydraulic-rail.test.ts) check this balance with reverse pump work and simultaneous charge and drain exposure.
 
@@ -125,7 +125,7 @@ At matching implicit steps, PhysJS differed from Chrono by less than 0.0002 Pa a
 | Exact endpoint | < 2e−14 | 38.57 kPa | 65.3 µL | 994 N |
 | Average opening | < 2e−14 | 18.11 kPa | 8.05 µL | 1022 N |
 
-The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. This example uses a single lumped volume with a fixed-pressure upstream source. The separate shaft ports below add pump torque. The optional [delivery hose](#pressure-waves-in-a-delivery-hose) adds pressure waves. The model omits vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
+The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. This example uses a single lumped volume with a fixed-pressure upstream source. The separate shaft ports below add pump torque. The optional [delivery hose](#pressure-waves-in-a-delivery-hose) adds pressure waves. The model omits flow saturation beyond the valve law. Without [`cavitation` and `thermal`](#cavitation-turbulent-pipe-friction-and-circuit-heating) it also omits vapor formation and thermal feedback. Pressures use a common gauge and can cross the return pressure. With `cavitation` they are absolute.
 
 ## Shaft-driven pumps and motors
 
@@ -208,7 +208,9 @@ Set `hydraulicRail.options.hose` to a `HydraulicHoseOptions` object. The inlet s
 | `length`, `diameter` | Positive length and internal diameter in m. |
 | `sections` | Integer from 1 to 65536. A single section is a fluid inertance with two compliant ends. |
 | `density`, `bulk` | Fluid density in kg/m³ (default 850), effective bulk modulus K in Pa (default 1.5e9). Include wall compliance in K. |
-| `viscosity` | Dynamic viscosity in Pa s for laminar resistance, default zero. |
+| `viscosity` | Dynamic viscosity in Pa s, default zero. |
+| `turbulent`, `roughness` | Turbulent Darcy–Weisbach drag, default false, and wall roughness in m, default zero. |
+| `cavitation` | Vapor and entrained-air model. Default: the rail's `cavitation`. |
 | `inletVolume` | Extra inlet volume in m³ at hose bulk modulus, default zero. The outlet uses rail volume and rail bulk modulus. |
 
 For N sections supply N values in each of `state.hose.pressures` and `state.hose.flows`. Pressure runs from the inlet through the last interior node in Pa. The outlet pressure remains `state.pressure`. Flow is signed toward the outlet in m³/s. Omit the whole hose state to start at uniform rail pressure and zero flow. Direct calls return the new state in `rail.next`. Loaded JSON and YAML scenarios materialize the two arrays and update them together with the world. A checkpoint requires all of them, even during an apparently steady interval.
@@ -221,7 +223,7 @@ Use the following balances with `line = rail.hose`. All flows are signed, includ
 
 - Inlet accumulation equals `rail.flow + line.inletMachineFlow − line.inletFlow` in m³/s.
 - Outlet accumulation equals `line.outletFlow + line.railMachineFlow − rail.demand − rail.reliefFlow` in m³/s.
-- `line.storedEnergy` in J sums kinetic energy M Q²/2 and compression energy Cᵢ Pᵢ²/2 relative to tank, including both terminal volumes. Over a step, pump input plus net hydraulic machine power minus cylinder delivery, inlet valve losses, relief losses and `line.lossPower`, all in W, times dt equals the increase in stored energy plus `line.numericalLoss`. Only `lossPower` counts viscous heat from the line. The numerical term in J uses M (ΔQ)²/2 and Cᵢ (ΔPᵢ)²/2.
+- `line.storedEnergy` in J sums kinetic energy M Q²/2 and compression energy Cᵢ Pᵢ²/2 relative to tank, including both terminal volumes. Over a step, pump input plus net hydraulic machine power minus cylinder delivery, inlet valve losses, relief losses and `line.lossPower`, all in W, times dt equals the increase in stored energy plus `line.numericalLoss`. Only `lossPower` counts viscous heat from the line. The numerical term in J uses M (ΔQ)²/2 and Cᵢ (ΔPᵢ)²/2. With `cavitation` the compression energy is volume × ∫ P / K dp from the tank pressure, and the numerical term changes to match. The balance also holds for turbulent drag.
 
 ### Independent controls and resolution
 
@@ -238,7 +240,7 @@ To check propagation independently, use the same geometry without viscosity or e
 | 64 | 197.119 kPa | −1.44% | 23.44 µs | 4.962 kPa |
 | 128 | 199.278 kPa | −0.36% | 5.86 µs | 1.260 kPa |
 
-A neutral machine with leakage G provides a resistive termination. The exact pressure reflection coefficient is (1 − G Z)/(1 + G Z). At 128 sections, measured midpoint reflections relative to incident amplitude were +0.99398, −0.00059 and −0.49744 for G Z = 0, 1 and 3, against +1, 0 and −0.5. Coarse cells disperse the wave and backward Euler attenuates high frequencies. Refine both space and time for pressure peaks. The model covers one straight uniform line, small compressibility changes and linear drag. It omits moving pipe walls, branches along the hose, turbulent and frequency-dependent drag, vapor cavities and wave propagation down the tank return.
+A neutral machine with leakage G provides a resistive termination. The exact pressure reflection coefficient is (1 − G Z)/(1 + G Z). At 128 sections, measured midpoint reflections relative to incident amplitude were +0.99398, −0.00059 and −0.49744 for G Z = 0, 1 and 3, against +1, 0 and −0.5. Coarse cells disperse the wave and backward Euler attenuates high frequencies. Refine both space and time for pressure peaks. The model covers one straight uniform line. Drag is linear and the modulus is constant unless `turbulent` or `cavitation` is set. The model omits moving pipe walls, branches along the hose, frequency-dependent drag and wave propagation down the tank return.
 
 ## Cross-linked suspension
 
@@ -262,9 +264,9 @@ console.log(heat); // about 1.205 J
 
 - In a version 1 scenario, `hydraulicLinks` lists `driveA` and `driveB` by hydraulic ID, with `chamberA` and `chamberB` each set to `piston` or `rod`. Each end must refer to a distinct chamber. The single-cylinder `applyScenarioHydraulic` call rejects connected cylinders because the other end must advance with them. JSON, YAML and scenario checkpoints include the topology. The only fluid states are the existing pressures and spools.
 - For a world, pass `{ links }` to `stepHydraulicWorld` using zero-based drive indices. For prescribed motion, call `stepHydraulicNetwork(cylinders, links, dt)` with one `{ options, state, motion }` per cylinder. Both return end values in `results` and one report per connection in `links`, in input order. Retain each cylinder's `next` state. Direct callers can change `opening` on each step.
-- `pressureDrop` in Pa is A minus B. Signed `flow` in m³/s is positive from A to B. `power` in W is pressure drop times flow. This is lost hydraulic power. The model omits temperature feedback. Each result's `linkInflows` counts net incoming oil on both sides, piston first. The existing `flows` still describe the directional valve and optional third hose. The reported `pressureRates` include the link inflows.
+- `pressureDrop` in Pa is A minus B. Signed `flow` in m³/s is positive from A to B. `power` in W is pressure drop times flow. This is lost hydraulic power. It heats the oil only when the rail has `thermal` options. Each result's `linkInflows` counts net incoming oil on both sides, piston first. The existing `flows` still describe the directional valve and optional third hose. The reported `pressureRates` include the link inflows.
 
-Each restriction uses the same law as the [Chrono 10 throttle](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/physics/ChHydraulicCircuit.cpp). For drop Δp, the volume rate is `Cd × opening × πd²/4 × √(2/ρ) × Δp / √max(|Δp|, transition)`. Full area `opening` defaults to 1, and 0 shuts the path in either direction. The defaults for `diameter`, `density`, `discharge` and `transition` are 0.006 m, 850 kg/m³, 0.8 and 200000 Pa. Keep all pressures in the same gauge. The connectors have no extra storage or inertance. Account for flexible lines in each actuator's `hoses`. This model omits fluid propagation delay, gas accumulators, cavitation and check valves.
+Each restriction uses the same law as the [Chrono 10 throttle](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/physics/ChHydraulicCircuit.cpp). For drop Δp, the volume rate is `Cd × opening × πd²/4 × √(2/ρ) × Δp / √max(|Δp|, transition)`. Full area `opening` defaults to 1, and 0 shuts the path in either direction. The defaults for `diameter`, `density`, `discharge` and `transition` are 0.006 m, 850 kg/m³, 0.8 and 200000 Pa. Keep all pressures in the same gauge. The connectors have no extra storage or inertance. Account for flexible lines in each actuator's `hoses`. This model omits fluid propagation delay, gas accumulators and check valves. Set `cavitation` on both cylinders of a link or on neither. Its values can differ.
 
 For each rigid trial the network solves all end pressures together. For a chamber with compliance C the storage rate `C × (pEnd − pStart) / dt` equals directional inflow plus link inflow minus swept volume rate and relief discharge. Every edge contributes one positive and one negative flow. The Newton matrix combines chamber storage, local valves and the differential conductance of each link. A closed network still has positive storage. The solver starts from the isolated cylinder pressures and limits overshoot on reversals. The third throttle hose is evaluated after both chamber pressures settle. This dense MathTS solve targets small networks. A failed solve rejects the complete step.
 
@@ -284,7 +286,7 @@ At 4 ms intervals, PhysJS and Chrono backward Euler at matching rates agreed wit
 
 ## Circuit and units
 
-Supply `supply` and `tank` in Pa with supply greater than return. Initialize `state` with a `spool` in [−1, 1] and `pressures` for the piston and rod sides, in that order. Adding `throttle` requires a third pressure for its hose. These are signed gauge values. The model does not simulate vapor formation or leakage.
+Supply `supply` and `tank` in Pa with supply greater than return. Initialize `state` with a `spool` in [−1, 1] and `pressures` for the piston and rod sides, in that order. Adding `throttle` requires a third pressure for its hose. These are signed gauge values. With `cavitation` all pressures are absolute, including `supply` and `tank`. Without it the model does not simulate vapor formation. It does not simulate leakage.
 
 | Options | Default |
 | --- | --- |
@@ -297,6 +299,7 @@ Supply `supply` and `tank` in Pa with supply greater than return. Initialize `st
 | `ratedFlow`, `ratedPressure`, `transition` | 0.0004 m³/s at 3.5 MPa with linear flow below 0.2 MPa |
 | `relief` | Omit for closed relief ports. Supply `piston`, `rod` or both with `crackingPressure` in Pa above tank and `conductance` in m³/(s Pa). |
 | `throttle` | Omit for two hoses. Supply `volume` in m³. Optional `diameter`, `density`, `discharge`, `transition` default to 0.006 m, 850 kg/m³, 0.8 and 0.2 MPa |
+| `cavitation` | Omit for a constant oil modulus. `{}` uses the defaults in [the table below](#cavitation-turbulent-pipe-friction-and-circuit-heating) |
 
 Piston area is π times the squared bore divided by four. Rod-side area excludes the rod. Chamber length increases by stroke on the piston side and decreases by stroke on the rod side. End cushions add a restoring spring and damper at either limit. Both lengths must stay positive. Add mechanical travel stops sized to leave oil in both chambers.
 
@@ -350,3 +353,44 @@ At 256 kHz the piston and rod valves discharged 0.55396 and 0.44977 mL respectiv
 | 4 kHz | 0.44654 mm | −0.069335 m/s | 4.93364 J |
 | 8 kHz | 0.44721 mm | −0.071176 m/s | 5.20084 J |
 | RK4 at 256 kHz | 0.44789 mm | −0.073113 m/s | 5.48485 J |
+
+## Cavitation, turbulent pipe friction and circuit heating
+
+These optional models extend cylinders, rails and delivery hoses. Without them the oil is isothermal, its modulus is constant and hose drag is laminar.
+
+| Option | Field | Default |
+| --- | --- | --- |
+| `cavitation` on a cylinder, rail or hose | `vaporPressure` | 0 Pa, absolute, below the tank pressure |
+| | `atmosphericPressure` | 101325 Pa. Reference for the free air and pressure outside the piston |
+| | `airFraction` | 0.005 free air by volume at atmospheric pressure, at most 0.25 |
+| | `polytropic` | 1.4, at least 1 |
+| | `minBulk` | 1e6 Pa, modulus at and below the vapor pressure |
+| `turbulent`, `roughness` on a hose | | false, 0 m |
+| `thermal` on a rail | `heatCapacity` | Required, J/K |
+| | `ambientTemperature` | Required, K or °C |
+| | `coolingConductance` | 0 W/K |
+| | `referenceTemperature` | `ambientTemperature` |
+| | `viscositySensitivity` | 0 per K |
+| | `minViscosity` | 1e−4 Pa s |
+
+### Cavitation and entrained air
+
+`effectiveBulkModulus(pressure, liquidBulk, cavitation)` gives the Cho–Merritt modulus of oil with entrained air above `vaporPressure` and `minBulk` below it. A C¹ ramp over the first 10 kPa above `vaporPressure` joins the two.
+
+- Give absolute pressures for the supply, the tank and the state. A negative `vaporPressure` throws. Atmospheric pressure acts on the rod side of the piston, so equal atmospheric chamber pressures give zero force.
+- Set `cavitation` on a rail and on all its cylinders, or on none of them. The same rule applies to the two cylinders of a link. A mix throws in both directions, because parts with `cavitation` use absolute pressures and parts without it use gauge pressures. A rail with cylinders also needs `cavitation` when its hose has it. Separate circuits can differ.
+- Each step stores volume × ∫ dp / K(p) between its start and end pressures. This amount depends only on the two pressures. A shut volume therefore returns to its pressure when the same oil comes back, also through a cavity and in different steps. Chambers, the throttle line, the rail and all hose sections use this law.
+- A chamber uses the logarithmic mean of its volumes at the start and end of the step. The recovery of a shut chamber is exact without `hoses`. Wall compliance of a separate hose adds a small path error.
+- A hose without its own `cavitation` uses the setting of the rail.
+
+### Turbulent hose friction
+
+`darcyFrictionFactor(reynolds, relativeRoughness)` is 64/Re up to Re = 2300 and the Haaland formula from Re = 4000. A C¹ blend joins them. A hose with `turbulent` or `cavitation` solves its interior pressures and flows at the end of the step by Newton iteration. Each iteration is linear in the number of sections.
+
+### Circuit heating
+
+`thermal` adds one oil temperature to the rail state. The heat input is the loss in all valves, reliefs, cross-links and the hose. Backward Euler gives C (T − T₀) = generated − rejected heat at each step. `viscositySensitivity` scales the hose viscosity by exp(−β (T − T_ref)), at the temperature from the start of the step. `effectiveViscosity` and `stepHydraulicThermal` give the same laws without a circuit.
+
+The heat input excludes leakage and drag in rotary machines and friction at the piston. The line behind a `throttle` adds no heat, because the valve loss already spans the full drop from supply to piston.
+
+The [tests](../../functions/tests/hydraulic-cavitation-thermal.test.ts) check the stored volume, the energy balance and the heat input against independent sums.

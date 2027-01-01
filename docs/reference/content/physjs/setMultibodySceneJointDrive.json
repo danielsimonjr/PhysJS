@@ -1,0 +1,45 @@
+{
+  "usage": "setMultibodySceneJointDrive(joint, drive?)",
+  "definition": "`setMultibodySceneJointDrive(joint, drive?)` sets or replaces the PD servo (`{ target, speed?, stiffness, damping, maxEffort }`) on a drivable `MultibodySceneJoint` (`revolute` or `prismatic`), or disconnects the actuator when `drive` is omitted.",
+  "details": [
+    "Validates `joint.type` and `drive` via `sceneDrive(joint.type, drive)` (non-drivable joint types such as `point` or `fixed` throw `TypeError`, even when `drive` is omitted).",
+    "A `revolute` `target` must lie in [-π, π] radians (`RangeError` otherwise), and `stiffness` and `damping` cannot both be zero."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodySceneJoint, createWorld, multibodySceneJointState, setMultibodySceneJointDrive, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a hinge drive on a cross-mechanism scene joint and step to drive the relative angle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map());\nconst sc2 = createMultibodyScene(world, m2, new Map());\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'h', type: 'revolute', linkA: 'a', linkB: 'b',\n  axis: [0, 0, 1]\n});\nsetMultibodySceneJointDrive(sj, { target: 0.5, stiffness: 40, damping: 10, maxEffort: 50 });\nstepMultibodyScenes([sc1, sc2], 0.05, { joints: [sj] });\nconst st = multibodySceneJointState(sj);\nassert.ok(st.coordinate > 0);\nconsole.log(st.coordinate > 0);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `drive` disconnects the actuator cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map());\nconst sc2 = createMultibodyScene(world, m2, new Map());\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'h', type: 'revolute', linkA: 'a', linkB: 'b',\n  axis: [0, 0, 1],\n  drive: { target: 0.5, stiffness: 40, damping: 10, maxEffort: 50 }\n});\nsetMultibodySceneJointDrive(sj);\nstepMultibodyScenes([sc1, sc2], 0.05, { joints: [sj] });\nconst st = multibodySceneJointState(sj);\nassert.equal(st.coordinate, 0);\nassert.equal(st.driveEffort, 0);\nconsole.log(st.driveEffort);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A prismatic cross-mechanism rail drive moves B toward a positive target in metres with a positive motor force.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'prismatic', axis: [1, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'prismatic', axis: [1, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map());\nconst sc2 = createMultibodyScene(world, m2, new Map());\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'rail', type: 'prismatic', linkA: 'a', linkB: 'b', axis: [1, 0, 0]\n});\nsetMultibodySceneJointDrive(sj, { target: 0.2, stiffness: 50, damping: 10, maxEffort: 50 });\nstepMultibodyScenes([sc1, sc2], 0.05, { joints: [sj] });\nconst st = multibodySceneJointState(sj);\nassert.ok(st.coordinate > 0 && st.driveEffort > 0);\nconsole.log(st.coordinate > 0 && st.driveEffort > 0);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Setting a drive on a `point` scene joint throws `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'p', type: 'point', linkA: 'a', linkB: 'b', anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0]\n});\nlet errName = '';\ntry { setMultibodySceneJointDrive(sj, { target: 0, stiffness: 10, damping: 1, maxEffort: 10 }); } catch (e) { errName = e.name; }\nassert.equal(errName, 'TypeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "TypeError"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodySceneJoint`](createMultibodySceneJoint.md), [`multibodySceneJointState`](multibodySceneJointState.md), and [`setMultibodyDrive`](setMultibodyDrive.md).",
+  "seeAlso": [
+    "createMultibodySceneJoint",
+    "multibodySceneJointState",
+    "setMultibodyDrive"
+  ]
+}

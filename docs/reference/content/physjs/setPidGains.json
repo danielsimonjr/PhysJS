@@ -1,0 +1,49 @@
+{
+  "usage": "setPidGains(controller, settings, selected?)",
+  "definition": "`setPidGains(controller, settings, selected?)` replaces the PID gains and optional caps on the `selected` axes of `controller` (or all axes when `selected` is omitted) while preserving accumulated integrals.",
+  "details": [
+    "`settings` must be a record with finite non-negative `kp`, `ki`, and `kd`, plus optional finite non-negative `integralLimit` and `maxCorrection`. Unknown keys throw a `TypeError`; invalid or negative numbers throw a `RangeError`.",
+    "When `selected` is omitted, every axis of `controller.dims` receives a copy of `settings`. When `selected` is provided, it must be an array of distinct axes valid for `controller.dims` (`['x', 'y', 'angZ']` in 2-D, `['x', 'y', 'z', 'angX', 'angY', 'angZ']` in 3-D); otherwise a `RangeError` is thrown.",
+    "Each updated axis receives a fresh shallow copy of `settings`, replacing any prior `integralLimit` or `maxCorrection` on that axis.",
+    "`controller.integral` is not cleared or clamped immediately; a newly installed `integralLimit` takes effect on the next `pidCorrection` or `applyPidCorrection` call."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createPidController, createWorld, pidCorrection, setPidGains } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Retune gains on all axes of a 2-D controller.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nsetPidGains(ctrl, { kp: 4, ki: 0.5, kd: 0.25 });\nconst out = pidCorrection(world, ctrl, { position: [2, 0] }, 0.5);\nassert.equal(ctrl.gains[0].kp, 4);\nassert.equal(ctrl.gains[2].kp, 4);\nassert.deepEqual(out.linear, [8.5, 0]);\nconsole.log(out.linear, ctrl.gains[2].kp);",
+      "executed": true,
+      "output": "[8.5,0] 4"
+    },
+    {
+      "section": "Scope",
+      "description": "Assign distinct gains to rotational axes (`angZ`, error in radians from `[w, x, y, z]` quaternions) without changing linear axes.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nsetPidGains(ctrl, { kp: 5, ki: 0, kd: 0 }, ['angZ']);\nassert.equal(ctrl.gains[0].kp, 1);\nassert.equal(ctrl.gains[5].kp, 5);\nconsole.log(ctrl.gains[0].kp, ctrl.gains[5].kp);",
+      "executed": true,
+      "output": "1 5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing gains preserves existing integral state rather than resetting it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 1, kd: 0 });\npidCorrection(world, ctrl, { position: [2, 0] }, 0.5);\nsetPidGains(ctrl, { kp: 0, ki: 3, kd: 0 }, ['x']);\nassert.equal(ctrl.integral[0], 1);\nconst out = pidCorrection(world, ctrl, { position: [0, 0] }, 0.5);\nassert.deepEqual(out.linear, [3, 0]);\nconsole.log(ctrl.integral[0], out.linear);",
+      "executed": true,
+      "output": "1 [3,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative gains throw a `RangeError` and unknown gain fields throw a `TypeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nlet e1 = '';\ntry {\n  setPidGains(ctrl, { kp: -1, ki: 0, kd: 0 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  setPidGains(ctrl, { kp: 1, ki: 0, kd: 0, extra: 1 });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: invalid PID kp');\nassert.ok(e2.startsWith('TypeError: PID gains has no field \"extra\"'));\nconsole.log(e1);\nconsole.log(e2.split(';')[0]);",
+      "executed": true,
+      "output": "RangeError: invalid PID kp\nTypeError: PID gains has no field \"extra\""
+    }
+  ],
+  "seeAlsoText": "See [`createPidController`](createPidController.md), [`setPidAxes`](setPidAxes.md), [`resetPidIntegrals`](resetPidIntegrals.md), and [`applyPidCorrection`](applyPidCorrection.md).",
+  "seeAlso": [
+    "createPidController",
+    "setPidAxes",
+    "resetPidIntegrals",
+    "pidCorrection",
+    "applyPidCorrection"
+  ]
+}

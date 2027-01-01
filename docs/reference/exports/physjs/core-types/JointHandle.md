@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/joint.ts#L8)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L8)
 
 **Usage**
 
@@ -32,13 +32,13 @@ type JointHandle = number & { readonly __physjsBrand: 'JointHandle' };
 
 ## See Also
 
-[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointRecord`](JointRecord.md)
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointConstraintTuning`](JointConstraintTuning.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointEventThresholds`](JointEventThresholds.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/joint.ts#L8)
+- Source [`core/src/types/joint.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L8)
 
 <!-- END GENERATED -->

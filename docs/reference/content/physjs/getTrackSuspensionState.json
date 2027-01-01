@@ -1,0 +1,46 @@
+{
+  "usage": "getTrackSuspensionState(world, wheel)",
+  "definition": "`getTrackSuspensionState(world, wheel)` reads the live suspension travel (m), travel speed (m/s), wheel `spinSpeed` (rad/s), `preload` (N), `springForce` (N), `stopForce` (N), and total world bearing `force` (N) for a spring-mounted `TrackWheel`.",
+  "details": [
+    "Requires a live spring-mounted `TrackWheel` (`wheel` joint with positive stiffness, created by `roadSuspension` or `idlerTensioner`); throws `RangeError` for rigid-hinge wheels.",
+    "Returns `{ travel, speed, spinSpeed, preload, springForce, stopForce, force }`, where `preload = joint.restLength * joint.stiffness` and `springForce`/`stopForce` are projected onto the suspension solve axis."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackSuspensionState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read initial and post-step suspension state on a spring-mounted road wheel.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadSuspension: { stiffness: 15000, damping: 800, preload: 500, limits: [-0.08, 0.08] }\n});\nconst s0 = getTrackSuspensionState(world, track.roadWheels[0]);\nstep(world, 0.01);\nconst s1 = getTrackSuspensionState(world, track.roadWheels[0]);\nassert.ok(Math.abs(s0.preload - 500) < 1e-9);\nassert.equal(s1.force.length, 3);\nassert.ok(Number.isFinite(s1.springForce) && Number.isFinite(s1.travel));\nconsole.log(Number(s0.preload.toFixed(1)), s1.force.length, Number.isFinite(s1.springForce));",
+      "executed": true,
+      "output": "500 3 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Works identically for an idler mounted with `idlerTensioner`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  idlerTensioner: { stiffness: 20000, damping: 1000, preload: 900, limits: [-0.05, 0.05] }\n});\nconst st = getTrackSuspensionState(world, track.idler);\nassert.ok(Math.abs(st.preload - 900) < 1e-9);\nassert.equal(st.spinSpeed, 0);\nconsole.log(Number(st.preload.toFixed(1)), st.spinSpeed);",
+      "executed": true,
+      "output": "900 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "At assembly before stepping, `travel` and `speed` start at `0`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 1,\n  roadSuspension: { stiffness: 12000, damping: 500, preload: 300, limits: [-0.06, 0.06] }\n});\nconst st = getTrackSuspensionState(world, track.roadWheels[0]);\nassert.ok(Math.abs(st.travel) < 1e-12 && Math.abs(st.speed) < 1e-12);\nconsole.log(Number(st.travel.toFixed(4)), Number(st.speed.toFixed(4)));",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a rigid-mounted wheel (like `track.sprocket`) throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nlet errName = '';\ntry { getTrackSuspensionState(world, track.sprocket); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setTrackPreload`](setTrackPreload.md) to adjust preload and [`createArticulatedTrack`](createArticulatedTrack.md) to configure `roadSuspension` or `idlerTensioner`.",
+  "seeAlso": [
+    "setTrackPreload",
+    "createArticulatedTrack",
+    "getTrackBogieState",
+    "getTrackArmState"
+  ]
+}

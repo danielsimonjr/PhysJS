@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L38)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L38)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface CharacterOptions
 <a id="member-platformdt"></a>
 - `readonly platformDt?: number` — Seconds of kinematic point velocity to transfer after a blocking hit. Default zero.
 <a id="member-carrystanding"></a>
-- `readonly carryStanding?: boolean` — Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`. Default false (preserves Rapier 0.21 blocking-hit-only behavior).
+- `readonly carryStanding?: boolean` — Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`, and suppress inward pull on descending platforms. Default false (preserves Rapier 0.21 blocking-hit-only behavior).
 <a id="member-groundprediction"></a>
 - `readonly groundPrediction?: number` — Extra distance beyond skin used for support, without snapping the character. Default zero.
 <a id="member-maxrecovery"></a>
@@ -56,12 +56,6 @@ interface CharacterOptions
 - `readonly snapToGround?: number` — Maximum downward search distance after moving.
 <a id="member-up"></a>
 - `readonly up?: NumericInput` — *Unverified: no doc comment*
-<a id="member-rotation"></a>
-- `readonly rotation?: NumericInput` — *Unverified: no doc comment*
-<a id="member-groups"></a>
-- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
-<a id="member-skipinitial"></a>
-- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-flags"></a>
 - `readonly flags?: number` — Bitwise OR of QueryFilterFlags, applied alongside the other restrictions.
 <a id="member-excludebody"></a>
@@ -70,10 +64,14 @@ interface CharacterOptions
 - `readonly excludeCollider?: ColliderHandle` — *Unverified: no doc comment*
 <a id="member-excludesensors"></a>
 - `readonly excludeSensors?: boolean` — *Unverified: no doc comment*
+<a id="member-groups"></a>
+- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
 <a id="member-types"></a>
-- `readonly types?: readonly ("static" | "dynamic" | "kinematic-position" | "kinematic-velocity")[]` — *Unverified: no doc comment*
+- `readonly types?: readonly ("dynamic" | "kinematic-position" | "kinematic-velocity" | "static")[]` — *Unverified: no doc comment*
 <a id="member-predicate"></a>
 - `readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean` — *Unverified: no doc comment*
+<a id="member-skipinitial"></a>
+- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-stopatpenetration"></a>
 - `readonly stopAtPenetration?: boolean` — Return an initial touch or penetration even when stationary or separating. Default true.
 <a id="member-trajectory"></a>
@@ -86,6 +84,8 @@ interface CharacterOptions
 - `readonly linearSlop?: number` — Box-style core clearance in metres, typically 0.005. Exclusive with skin.
 <a id="member-canencroach"></a>
 - `readonly canEncroach?: boolean` — Permit an extra slop of travel from initial contact in a translation with linearSlop.
+<a id="member-rotation"></a>
+- `readonly rotation?: NumericInput` — *Unverified: no doc comment*
 <a id="member-skin"></a>
 - `readonly skin?: number` — Stop this many metres before touching.
 
@@ -98,6 +98,6 @@ interface CharacterOptions
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L38)
+- Source [`functions/src/dynamics/controller.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L38)
 
 <!-- END GENERATED -->

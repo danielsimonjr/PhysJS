@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L290)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:290`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-step.ts#L290)
 
 **Usage**
 
@@ -36,14 +36,14 @@ interface ScenarioHydraulicSolveOptions
 - `readonly railCommand?: number` — Signed inlet spool command. Required only when the scenario has a rail.
 <a id="member-machinesettings"></a>
 - `readonly machineSettings?: Readonly<Record<string, number>>` — Per-step signed displacement overrides by machine ID, in [-1,1].
-<a id="member-advance"></a>
-- `readonly advance?: (world: World, dt: number, hooks?: StepHooks) => void` — Synchronous, repeatable rigid step on a trial world. Defaults to step.
-<a id="member-maxiterations"></a>
-- `readonly maxIterations?: number` — Newton updates allowed before the entire step is rejected. Default 16.
-<a id="member-forcetolerance"></a>
-- `readonly forceTolerance?: number` — Absolute tolerance on the largest axial force mismatch, N. Default 1e-7.
 <a id="member-torquetolerance"></a>
 - `readonly torqueTolerance?: number` — Absolute tolerance on the largest shaft torque mismatch, N m. Default 1e-9.
+<a id="member-forcetolerance"></a>
+- `readonly forceTolerance?: number` — Absolute tolerance on the largest axial force mismatch, N. Default 1e-7.
+<a id="member-maxiterations"></a>
+- `readonly maxIterations?: number` — Newton updates allowed before the entire step is rejected. Default 16.
+<a id="member-advance"></a>
+- `readonly advance?: (world: World, dt: number, hooks?: StepHooks) => void` — Synchronous, repeatable rigid step on a trial world. Defaults to step.
 
 ## See Also
 
@@ -54,6 +54,6 @@ interface ScenarioHydraulicSolveOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-step.ts#L290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L290)
+- Source [`functions/src/hydraulic-step.ts#L290`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-step.ts#L290)
 
 <!-- END GENERATED -->

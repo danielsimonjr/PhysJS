@@ -466,7 +466,7 @@ export function prepareRigidEvents(
       const pair = { colliderA: hA, colliderB: hB };
       const friction = material(base, pair, 'friction');
       const frictionModel = base.solver.options?.frictionModel ?? 'coulomb';
-      if (friction > 0 && frictionModel !== 'coulomb')
+      if (frictionModel === 'compression' || (friction > 0 && frictionModel !== 'coulomb'))
         throw new TypeError(`model exchange does not support frictionModel '${frictionModel}'`);
       const restitution = material(base, pair, 'restitution');
       const polyhedral = POLY_SHAPES.has(cA.shape.type) || POLY_SHAPES.has(cB.shape.type);

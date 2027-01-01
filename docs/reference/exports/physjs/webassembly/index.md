@@ -8,7 +8,7 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`createWasmStepper`](createWasmStepper.md) | function | Compiles the embedded AssemblyScript integrator once. Reuse the returned function like step(world, dt). Use step directly if the runtime blo |
+| [`createWasmStepper`](createWasmStepper.md) | function | `createWasmStepper(options?)` compiles the embedded WebAssembly rigid-body integration and constraint-pair projection kernel once and return |
 | [`WasmOptions`](WasmOptions.md) | interface | Settings for the WebAssembly integration kernel. |
 | [`WasmStepper`](WasmStepper.md) | type | Stepper backed by a WebAssembly instance. |
 

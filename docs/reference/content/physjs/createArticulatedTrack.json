@@ -1,0 +1,47 @@
+{
+  "usage": "createArticulatedTrack(world, chassis, options)",
+  "definition": "`createArticulatedTrack(world, chassis, options)` constructs a physical articulated chain of rigid shoe bodies, pin hinges (single-pin, double-pin, or compliant band), toothed rear sprocket, front idler, and optional road wheels, walking-beam bogies, torsion arms, or tensioned idlers directly inside `world`.",
+  "details": [
+    "Requires a 3-D world (`world.dims === 3`) and a chassis body handle. Accepts either standard `ArticulatedTrackOptions` (symmetric stadium loop defined by `center`, `pitch`, `teeth` even and at least 8, `straightShoes` at least 1, `width`, `thickness`, `shoeMass`, `wheelMass`, `friction`) or `RoutedTrackOptions` (custom roller route).",
+    "Optional assemblies: `roadWheels` (with `roadSuspension`, `bogie`, or `roadArm`), `idlerTensioner`, `idlerCarrier` (guided carrier with axial tensioner), `distanceIdler` (pivoted idler linked to the last road arm), `doublePin`, `band`, `pinBushing`, `pinBending`, `continuousDrive`, and `pinBreakForce`.",
+    "Builds all bodies, colliders, and joints atomically inside a world snapshot rollback block; if any validation or assembly check fails, the world is restored unchanged. Drive the sprocket via `setJointMotor(world, track.sprocket.axle, speed, torque)` or use `createTrackDrive` to build a coupled left/right pair."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, createArticulatedTrack, createWorld, getJoint, hasBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Assemble a closed single-pin articulated track on a static test stand chassis.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nassert.equal(track.chassis, chassis);\nassert.equal(track.pitch, 0.25);\nassert.equal(track.shoes.length, 16);\nassert.equal(track.pins.length, 16);\nassert.equal(track.wheelbase, 1);\nconsole.log(track.shoes.length, track.pins.length, Number(track.wheelbase.toFixed(2)));",
+      "executed": true,
+      "output": "16 16 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Add spring-mounted road wheels (`roadWheels` + `roadSuspension`) to the articulated track.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadSuspension: { stiffness: 15000, damping: 800, preload: 500, limits: [-0.08, 0.08] }\n});\nassert.equal(track.roadWheels.length, 2);\nassert.equal(track.shoes.length, 24);\nconsole.log(track.roadWheels.length, track.shoes.length);",
+      "executed": true,
+      "output": "2 24"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the sprocket and idler are live bodies and that the sprocket has a hinge joint.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nconst sprocketExists = hasBody(world, track.sprocket.body);\nconst sprocketJoint = getJoint(world, track.sprocket.axle);\nassert.equal(sprocketExists, true);\nassert.equal(hasBody(world, track.idler.body), true);\nassert.equal(sprocketJoint?.type, 'hinge');\nconsole.log(sprocketExists, sprocketJoint.type);",
+      "executed": true,
+      "output": "true hinge"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Creating an articulated track in a 2-D world or with an odd tooth count throws `RangeError` without leaving partial bodies behind.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst w2 = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst c2 = addBody(w2, { type: 'static' });\nconst w3 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst c3 = addBody(w3, { type: 'static', position: [0, 1, 0] });\nconst errs = [];\nfor (const fn of [\n  () => createArticulatedTrack(w2, c2, articOpts),\n  () => createArticulatedTrack(w3, c3, { ...articOpts, teeth: 9 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nassert.equal(bodyCount(w3), 1);\nconsole.log(JSON.stringify(errs), bodyCount(w3));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"] 1"
+    }
+  ],
+  "seeAlsoText": "See [`getArticulatedTrackState`](getArticulatedTrackState.md) to read belt speed and pin reactions, [`createTrackDrive`](createTrackDrive.md) to build a coupled left/right pair, and [`applyArticulatedTrackSoil`](applyArticulatedTrackSoil.md) for soil coupling.",
+  "seeAlso": [
+    "getArticulatedTrackState",
+    "createTrackDrive",
+    "applyArticulatedTrackSoil",
+    "getTrackSuspensionState"
+  ]
+}

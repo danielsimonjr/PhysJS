@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-constraint.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-constraint.ts#L43)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-constraint.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-constraint.ts#L43)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface SoftClusterJointReaction
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "spring" | "hinge" | "spherical" | "revolute" | "prismatic"` — *Unverified: no doc comment*
+- `readonly type: "distance" | "fixed" | "hinge" | "prismatic" | "revolute" | "rope" | "spherical" | "spring"` — *Unverified: no doc comment*
 <a id="member-a"></a>
 - `readonly a: SoftClusterJointSide` — *Unverified: no doc comment*
 <a id="member-b"></a>
@@ -56,6 +56,6 @@ interface SoftClusterJointReaction
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-constraint.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-constraint.ts#L43)
+- Source [`functions/src/continuum/soft-cluster-constraint.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-constraint.ts#L43)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L139)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L139)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface AncfShellOptions
 <a id="member-spherecontact"></a>
 - `readonly sphereContact?: AncfShellSphereContact` — Optional prescribed or inertial rigid spheres on the shell.
 <a id="member-loadassembly"></a>
-- `readonly loadAssembly?: "consistent" | "chrono-10"` — Only select native active-node packing to reproduce Chrono 10 results.
+- `readonly loadAssembly?: "chrono-10" | "consistent"` — Only select native active-node packing to reproduce Chrono 10 results.
 <a id="member-gravity"></a>
 - `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-damping"></a>
@@ -58,6 +58,6 @@ interface AncfShellOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L139)
+- Source [`functions/src/continuum/ancf-shell.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L139)
 
 <!-- END GENERATED -->

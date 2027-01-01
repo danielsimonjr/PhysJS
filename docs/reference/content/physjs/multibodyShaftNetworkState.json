@@ -1,0 +1,45 @@
+{
+  "usage": "multibodyShaftNetworkState(network)",
+  "definition": "`multibodyShaftNetworkState(network)` returns per-device state maps (`planetaries`, `clutches`, `torqueConverters`, `shaftEngines`, `shaftGearboxes`), summed port reaction maps (`torques`, `impulses`), planetary mesh `elasticEnergy`, and instantaneous losses (`meshDampingPower`, `bearingPower`) for a `MultibodyShaftNetwork`.",
+  "details": [
+    "Validates `network` via `shaftBinding` (`TypeError` for non-network objects).",
+    "Samples live rotary coordinates and velocities from all bound `MultibodyScene` models and aggregates signed reaction torques and impulses onto each named port."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodyShaftNetwork, createWorld, multibodyShaftNetworkState, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read clutch state and summed per-port torques from a cross-tree shaft network.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 10 }] }\n);\nstepMultibodyScenes([sc1, sc2], 0.1, { shaftNetwork: net });\nconst st = multibodyShaftNetworkState(net);\nassert.ok(Math.abs(st.torques.get('in') - (-10)) < 1e-6);\nassert.ok(Math.abs(st.torques.get('out') - 10) < 1e-6);\nconsole.log(Number(st.torques.get('in').toFixed(1)), Number(st.torques.get('out').toFixed(1)));",
+      "executed": true,
+      "output": "-10 10"
+    },
+    {
+      "section": "Scope",
+      "description": "Exposes all five device maps (`planetaries`, `clutches`, `torqueConverters`, `shaftEngines`, `shaftGearboxes`).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' } },\n  { clutches: [{ id: 'brk', ports: ['in', { fixed: true }], torqueLimit: 20 }] }\n);\nconst st = multibodyShaftNetworkState(net);\nassert.equal(st.clutches.size, 1);\nassert.equal(st.planetaries.size, 0);\nassert.equal(st.shaftEngines.size, 0);\nassert.equal(st.shaftGearboxes.size, 0);\nassert.equal(st.torqueConverters.size, 0);\nconsole.log(st.clutches.size, st.planetaries.size);",
+      "executed": true,
+      "output": "1 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Aggregated port `torques` equal the sum of all device reactions connected to each named port.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  {\n    clutches: [\n      { id: 'c1', ports: ['in', 'out'], torqueLimit: 10 },\n      { id: 'c2', ports: ['in', { fixed: true }], torqueLimit: 5 }\n    ]\n  }\n);\nstepMultibodyScenes([sc1, sc2], 0.1, { shaftNetwork: net });\nconst st = multibodyShaftNetworkState(net);\nassert.ok(Math.abs(st.torques.get('in') - (-15)) < 1e-6);\nconsole.log(Number(st.torques.get('in').toFixed(1)));",
+      "executed": true,
+      "output": "-15"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-network object throws `TypeError`.",
+      "input": "let errName = '';\ntry { multibodyShaftNetworkState({}); } catch (e) { errName = e.name; }\nassert.equal(errName, 'TypeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "TypeError"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md) and [`stepMultibodyScenes`](stepMultibodyScenes.md).",
+  "seeAlso": [
+    "createMultibodyShaftNetwork",
+    "stepMultibodyScenes",
+    "setMultibodyShaftClutch"
+  ]
+}

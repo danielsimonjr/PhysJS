@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/schedule.ts#L163)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L163)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface Fmi3Activation
 <a id="member-outputs"></a>
 - `readonly outputs: readonly string[]` — *Unverified: no doc comment*
 <a id="member-values"></a>
-- `readonly values: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly values: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface Fmi3Activation
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/schedule.ts#L163)
+- Source [`functions/src/fmi/schedule.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/schedule.ts#L163)
 
 <!-- END GENERATED -->

@@ -88,6 +88,7 @@ export function vertexCount(shape: ShapeDescriptor) {
       return 1;
     case 'capsule':
     case 'capsule2d':
+    case 'segment':
     case 'segment2d':
       return 2;
     case 'rectangle':

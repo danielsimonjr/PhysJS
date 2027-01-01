@@ -1,0 +1,48 @@
+{
+  "usage": "loadPac02Tir(source, options?)",
+  "definition": "`loadPac02Tir(source, options?)` parses a PAC2002 / MF_05 `.tir` property file string into SI `{ radius, tire, tireDamping, ignored }`, converting declared `LENGTH`, `FORCE` and `TIME` units to SI. `PRESSURE` units are only checked (inflation is used as a ratio) and `ANGLE` must be radians.",
+  "details": [
+    "Accepts `PROPERTY_FILE_FORMAT` `\"PAC2002\"` or `\"MF_05\"`, `FITTYP` in `{6, 21, 52}` (default `6`), `USE_MODE` in `0..4`, `FE_METHOD` (`\"YES\"` -> `\"ellipse\"`, default; `\"NO\"` -> `\"weighted\"`), and `TYRESIDE` (`\"LEFT\"`, `\"RIGHT\"`, `\"UNKNOWN\"`, `\"SYMMETRIC\"`).",
+    "`options` supports `interpretation` (`\"coefficients\"` default, or `\"chrono10\"` which suppresses Chrono-ignored coefficients and sets `camberLimit: 0`), `referenceFriction` (default `0.8`), and optional `relaxation`.",
+    "Fits vertical stiffness from `[DEFLECTION_LOAD_CURVE]` if present, otherwise `QFZ1`/`QFZ2` (under `\"coefficients\"`), or `VERTICAL_STIFFNESS`. Under `\"coefficients\"` only, the stiffness is scaled by `1 + QPFZ1 * (pressureRatio / LIP - 1)`. Unconsumed keys are returned in `ignored`.",
+    "Throws `RangeError` for unsupported format/FITTYP/units, missing required keys or unmatched inflation pressure pairs, and `TypeError` for unknown options, ambiguous pressure keys or malformed file text."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { loadPac02Tir, pac02NormalForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a PAC2002 `.tir` property string and check SI dimensions, damping, and vertical load.",
+      "input": "const tir = \"[MODEL]\\nPROPERTY_FILE_FORMAT = 'PAC2002'\\nUSE_MODE = 4\\nTYRESIDE = 'LEFT'\\n[UNITS]\\nLENGTH = 'METER'\\nFORCE = 'NEWTON'\\nANGLE = 'RADIANS'\\nMASS = 'KG'\\nTIME = 'SECOND'\\nPRESSURE = 'PASCAL'\\n[DIMENSION]\\nUNLOADED_RADIUS = 0.32\\nWIDTH = 0.22\\n[VERTICAL]\\nFNOMIN = 4000\\nVERTICAL_STIFFNESS = 200000\\nVERTICAL_DAMPING = 1500\\n[LONGITUDINAL_COEFFICIENTS]\\nPCX1 = 1.65\\nPDX1 = 1.1\\nPKX1 = 20\\n[LATERAL_COEFFICIENTS]\\nPCY1 = 1.3\\nPDY1 = 1.0\\nPKY1 = -15\\nPKY2 = 2.0\";\nconst loaded = loadPac02Tir(tir);\nconst fz = pac02NormalForce(loaded.tire, loaded.radius, 0.02);\nassert.equal(loaded.radius, 0.32);\nassert.equal(loaded.tireDamping, 1500);\nassert.equal(loaded.tire.model, 'pac02');\nassert.equal(fz, 4000);\nconsole.log(loaded.radius, loaded.tireDamping, fz);",
+      "executed": true,
+      "output": "0.32 1500 4000"
+    },
+    {
+      "section": "Scope",
+      "description": "Converts non-SI `.tir` units (`MM`, `KN`, `MS`) automatically into SI metres, newtons, and N s/m.",
+      "input": "const tir = [\n  \"[MODEL]\", \"PROPERTY_FILE_FORMAT = 'MF_05'\", \"USE_MODE = 4\",\n  \"[UNITS]\", \"LENGTH = 'MM'\", \"FORCE = 'KN'\", \"TIME = 'MS'\", \"PRESSURE = 'KPA'\", \"ANGLE = 'RAD'\",\n  \"[DIMENSION]\", \"UNLOADED_RADIUS = 320\", \"WIDTH = 220\",\n  \"[VERTICAL]\", \"FNOMIN = 4\", \"VERTICAL_STIFFNESS = 0.2\", \"VERTICAL_DAMPING = 1.5\",\n  \"[LONGITUDINAL_COEFFICIENTS]\", \"PCX1 = 1.65\", \"PDX1 = 1.1\", \"PKX1 = 20\",\n  \"[LATERAL_COEFFICIENTS]\", \"PCY1 = 1.3\", \"PDY1 = 1.0\", \"PKY1 = -15\", \"PKY2 = 2.0\"\n].join('\\n');\nconst loaded = loadPac02Tir(tir);\nassert.ok(Math.abs(loaded.radius - 0.32) < 1e-12);\nassert.equal(loaded.tire.nominalLoad, 4000);\nassert.ok(Math.abs(loaded.tire.radialStiffness - 200000) < 1e-9);\nassert.ok(Math.abs(loaded.tireDamping - 1500) < 1e-9);\nconsole.log(loaded.radius, loaded.tire.nominalLoad, loaded.tireDamping);",
+      "executed": true,
+      "output": "0.32 4000 1500"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Selecting `interpretation: \"chrono10\"` sets `camberLimit` to `0` and leaves unused keys in `ignored`.",
+      "input": "const tir = \"[MODEL]\\nPROPERTY_FILE_FORMAT = 'PAC2002'\\nUSE_MODE = 4\\nTYRESIDE = 'LEFT'\\n[UNITS]\\nLENGTH = 'METER'\\nFORCE = 'NEWTON'\\nANGLE = 'RADIANS'\\nMASS = 'KG'\\nTIME = 'SECOND'\\nPRESSURE = 'PASCAL'\\n[DIMENSION]\\nUNLOADED_RADIUS = 0.32\\nWIDTH = 0.22\\n[VERTICAL]\\nFNOMIN = 4000\\nVERTICAL_STIFFNESS = 200000\\nVERTICAL_DAMPING = 1500\\n[LONGITUDINAL_COEFFICIENTS]\\nPCX1 = 1.65\\nPDX1 = 1.1\\nPKX1 = 20\\n[LATERAL_COEFFICIENTS]\\nPCY1 = 1.3\\nPDY1 = 1.0\\nPKY1 = -15\\nPKY2 = 2.0\";\nconst def = loadPac02Tir(tir);\nconst c10 = loadPac02Tir(tir, { interpretation: 'chrono10', referenceFriction: 1.0 });\nassert.ok(Math.abs(def.tire.camberLimit - Math.PI / 60) < 1e-12);\nassert.equal(c10.tire.camberLimit, 0);\nassert.equal(c10.tire.referenceFriction, 1.0);\nassert.ok(c10.ignored.includes('UNITS.MASS'));\nconsole.log(c10.tire.camberLimit, c10.tire.referenceFriction);",
+      "executed": true,
+      "output": "0 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unsupported `PROPERTY_FILE_FORMAT`, unknown `interpretation`, or unknown option keys throw.",
+      "input": "const tir = \"[MODEL]\\nPROPERTY_FILE_FORMAT = 'PAC2002'\\nUSE_MODE = 4\\nTYRESIDE = 'LEFT'\\n[UNITS]\\nLENGTH = 'METER'\\nFORCE = 'NEWTON'\\nANGLE = 'RADIANS'\\nMASS = 'KG'\\nTIME = 'SECOND'\\nPRESSURE = 'PASCAL'\\n[DIMENSION]\\nUNLOADED_RADIUS = 0.32\\nWIDTH = 0.22\\n[VERTICAL]\\nFNOMIN = 4000\\nVERTICAL_STIFFNESS = 200000\\nVERTICAL_DAMPING = 1500\\n[LONGITUDINAL_COEFFICIENTS]\\nPCX1 = 1.65\\nPDX1 = 1.1\\nPKX1 = 20\\n[LATERAL_COEFFICIENTS]\\nPCY1 = 1.3\\nPDY1 = 1.0\\nPKY1 = -15\\nPKY2 = 2.0\";\nconst errs = [];\nfor (const fn of [\n  () => loadPac02Tir(tir.replace('PAC2002', 'PAC89')),\n  () => loadPac02Tir(tir, { interpretation: 'custom' }),\n  () => loadPac02Tir(tir, { extra: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepPac02Tire`](stepPac02Tire.md), [`pac02NormalForce`](pac02NormalForce.md), and [`pac02RelaxationLengths`](pac02RelaxationLengths.md) to evaluate the imported PAC02 tire.",
+  "seeAlso": [
+    "stepPac02Tire",
+    "pac02NormalForce",
+    "pac02RelaxationLengths",
+    "loadFialaTireJson"
+  ]
+}

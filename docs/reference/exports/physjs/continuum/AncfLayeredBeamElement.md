@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-beam-material.ts#L65)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-beam-material.ts#L65)
 
 **Usage**
 
@@ -44,10 +44,10 @@ interface AncfLayeredBeamElement
 - `readonly density?: never` — *Unverified: no doc comment*
 <a id="member-orthotropic"></a>
 - `readonly orthotropic?: never` — *Unverified: no doc comment*
-<a id="member-length"></a>
-- `readonly length?: number` — Nominal material length, defaulting to the initial chord.
 <a id="member-nodes"></a>
 - `readonly nodes: readonly number[]` — *Unverified: no doc comment*
+<a id="member-length"></a>
+- `readonly length?: number` — Nominal material length, defaulting to the initial chord.
 <a id="member-width"></a>
 - `readonly width: number` — Nominal full section dimensions along material Y and Z in m.
 <a id="member-materialframe"></a>
@@ -64,6 +64,6 @@ interface AncfLayeredBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam-material.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-beam-material.ts#L65)
+- Source [`functions/src/continuum/ancf-beam-material.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-beam-material.ts#L65)
 
 <!-- END GENERATED -->

@@ -40,7 +40,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Regenerate and check the architecture documents
-        run: bun run docs:check
+        run: bun run docs:check && node tools/api-docs/check-reference.mjs --root docs/reference && node --test tools/api-docs/check-reference.test.mjs
 
       - name: Save the generated architecture reports
         if: ${{ !cancelled() }}

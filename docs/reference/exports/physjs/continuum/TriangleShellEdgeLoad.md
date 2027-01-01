@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-boundary.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-boundary.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-boundary.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-boundary.ts#L10)
 
 **Usage**
 
@@ -39,9 +39,9 @@ interface TriangleShellEdgeLoad
 <a id="member-endtraction"></a>
 - `readonly endTraction?: Vec` — End traction defaults to the start traction.
 <a id="member-frame"></a>
-- `readonly frame?: "world" | "edge"` — World axes (default), or edge tangent, normal × tangent and face normal.
+- `readonly frame?: "edge" | "world"` — World axes (default), or edge tangent, normal × tangent and face normal.
 <a id="member-length"></a>
-- `readonly length?: "reference" | "current"` — Integrate per metre of reference (default) or current length.
+- `readonly length?: "current" | "reference"` — Integrate per metre of reference (default) or current length.
 <a id="member-scale"></a>
 - `readonly scale?: number` — Dimensionless load multiplier, initially 1 by default.
 
@@ -54,6 +54,6 @@ interface TriangleShellEdgeLoad
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-boundary.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-boundary.ts#L10)
+- Source [`functions/src/continuum/triangle-boundary.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-boundary.ts#L10)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/adaptive.ts#L132)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/adaptive.ts#L132)
 
 **Usage**
 
@@ -41,14 +41,6 @@ new AdaptiveStepError(report: AdaptiveStepReport, cause?: unknown): AdaptiveStep
 
 <a id="member-report"></a>
 - `readonly report: AdaptiveStepReport` — The `AdaptiveStepReport`: the method, the reason, the counts of accepted, rejected and failed steps, and the time and error values. Times are in seconds.
-<a id="member-name"></a>
-- `name: string` — `"AdaptiveStepError"`.
-<a id="member-message"></a>
-- `message: string` — *Unverified: no doc comment*
-<a id="member-stack"></a>
-- `stack?: string` — *Unverified: no doc comment*
-<a id="member-cause"></a>
-- `cause?: unknown` — The solver error of the last trial, or `undefined`.
 
 ## Examples
 
@@ -223,6 +215,6 @@ See [`stepAdaptive`](stepAdaptive.md), which throws this error, [`createSolid`](
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/adaptive.ts#L132)
+- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/adaptive.ts#L132)
 
 <!-- END GENERATED -->

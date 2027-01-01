@@ -88,9 +88,9 @@ export function colliderAabb(world: World, collider: ColliderRecord, margin = 0)
   const pose = colliderPose(world, collider);
   const shape = collider.shape;
   if (isHalfSpace(shape)) return halfSpaceBounds(shape, pose, margin);
-  if (shape.type === 'triangle') {
-    // A triangle's centroid rarely bisects its AABB. Project its three
-    // vertices directly to avoid enlarging a mesh by up to a third.
+  if (shape.type === 'triangle' || shape.type === 'segment') {
+    // A triangle or 3-D segment's centroid rarely bisects its AABB. Project its
+    // vertices directly to avoid enlarging a mesh or off-origin segment.
     const min: [number, number, number] = [0, 0, 0],
       max: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < 3; i++) {

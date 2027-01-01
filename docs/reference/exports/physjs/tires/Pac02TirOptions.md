@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L4)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/pac02-tir.ts#L4)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface Pac02TirOptions
 <a id="member-referencefriction"></a>
 - `readonly referenceFriction?: number` — Road coefficient of the calibration surface. Defaults to 0.8.
 <a id="member-relaxation"></a>
-- `readonly relaxation?: "backwardEuler" | "exponential"` — Apply the PTX and PTY fits as optional transient slip states.
+- `readonly relaxation?: "backwardEuler" | "exponential" | undefined` — Apply the PTX and PTY fits as optional transient slip states.
 
 ## See Also
 
@@ -48,6 +48,6 @@ interface Pac02TirOptions
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02-tir.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L4)
+- Source [`functions/src/pac02-tir.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/pac02-tir.ts#L4)
 
 <!-- END GENERATED -->

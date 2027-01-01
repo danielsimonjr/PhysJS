@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-beam.ts#L179)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L179)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface SpatialBeamOptions
 ## Public Members
 
 <a id="member-rotaryrule"></a>
-- `readonly rotaryRule?: "world" | "chrono-10"` — Angular balance for centered lumped nodes. Defaults to world angular momentum. 'chrono-10' uses body spin and implicit gyroscopic torque.
+- `readonly rotaryRule?: "chrono-10" | "world"` — Angular balance for centered lumped nodes. Defaults to world angular momentum. 'chrono-10' uses body spin and implicit gyroscopic torque.
 <a id="member-bushings"></a>
 - `readonly bushings?: readonly SpatialBeamBushing[]` — Optional six-axis springs and dampers connecting offset material frames.
 <a id="member-sliders"></a>
@@ -51,7 +51,7 @@ interface SpatialBeamOptions
 <a id="member-gravity"></a>
 - `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-masslumping"></a>
-- `readonly massLumping?: "linear" | "endpoint"` — Tapered mass and rotary inertia lumping. 'linear' integrates the linear shares of both nodes (default). 'endpoint' uses trapezoidal quadrature.
+- `readonly massLumping?: "endpoint" | "linear"` — Tapered mass and rotary inertia lumping. 'linear' integrates the linear shares of both nodes (default). 'endpoint' uses trapezoidal quadrature.
 <a id="member-damping"></a>
 - `readonly damping?: number` — Mass-proportional damping in 1/s.
 
@@ -64,6 +64,6 @@ interface SpatialBeamOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-beam.ts#L179)
+- Source [`functions/src/continuum/spatial-beam.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L179)
 
 <!-- END GENERATED -->

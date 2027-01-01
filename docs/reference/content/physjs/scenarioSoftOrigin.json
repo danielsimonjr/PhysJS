@@ -1,0 +1,47 @@
+{
+  "usage": "scenarioSoftOrigin(scene, id)",
+  "definition": "`scenarioSoftOrigin(scene, id)` returns the immediate parent soft-body name from which `id` was separated in `scene`, or `null` if `id` is an original soft body declared in `scene.scenario.softBodies`.",
+  "details": [
+    "Throws a `RangeError` (`'unknown soft body'`) if `id` is not currently present in `scene.softBodies`.",
+    "Searches the scenario's separation history for the entry whose `names` array contains `id` and returns that entry's `parent` string; returns `null` when no entry created `id`.",
+    "Returns only the direct parent: if `a` splits into `b`, and `b` later splits into `c`, then `scenarioSoftOrigin(scene, 'c')` returns `'b'` while `scenarioSoftOrigin(scene, 'b')` returns `'a'`.",
+    "Lineage is preserved across `snapshotScenario` and `restoreScenario` because the separation log is replayed on restore."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, scenarioSoftOrigin, separateScenarioSoftBody, tearSoftEdges } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Query the origin of an original soft body (`null`) and a piece split from it.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\nassert.equal(scenarioSoftOrigin(scene, 'rope'), null);\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nseparateScenarioSoftBody(scene, 'rope', ['rope#1']);\nconst origParent = scenarioSoftOrigin(scene, 'rope');\nconst childParent = scenarioSoftOrigin(scene, 'rope#1');\nassert.equal(origParent, null);\nassert.equal(childParent, 'rope');\nconsole.log(origParent, childParent);",
+      "executed": true,
+      "output": "null rope"
+    },
+    {
+      "section": "Scope",
+      "description": "When a child piece is itself torn and separated, `scenarioSoftOrigin` reports the immediate parent rather than the root body.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('rope'), [2]);\nseparateScenarioSoftBody(scene, 'rope', ['half']);\ntearSoftEdges(scene.softBodies.get('half'), [0]);\nseparateScenarioSoftBody(scene, 'half', ['tip']);\nassert.equal(scenarioSoftOrigin(scene, 'half'), 'rope');\nassert.equal(scenarioSoftOrigin(scene, 'tip'), 'half');\nconsole.log(scenarioSoftOrigin(scene, 'half'), scenarioSoftOrigin(scene, 'tip'));",
+      "executed": true,
+      "output": "rope half"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every child returned by `scenarioSoftPieces(scene, parent)` has `scenarioSoftOrigin(scene, child) === parent`.",
+      "input": "import { scenarioSoftPieces } from '@danielsimonjr/physjs';\nconst scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'wire',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('wire'), [1, 3]);\nseparateScenarioSoftBody(scene, 'wire', ['p1', 'p2']);\nconst kids = scenarioSoftPieces(scene, 'wire');\nassert.equal(kids.length, 2);\nfor (const k of kids) assert.equal(scenarioSoftOrigin(scene, k), 'wire');\nconsole.log(kids, kids.every((k) => scenarioSoftOrigin(scene, k) === 'wire'));",
+      "executed": true,
+      "output": "[\"p1\",\"p2\"] true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unregistered soft-body ID throws a `RangeError`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n});\nlet threw = false;\ntry {\n  scenarioSoftOrigin(scene, 'missing');\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`scenarioSoftPieces`](scenarioSoftPieces.md), [`separateScenarioSoftBody`](separateScenarioSoftBody.md), and [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md).",
+  "seeAlso": [
+    "scenarioSoftPieces",
+    "separateScenarioSoftBody",
+    "stepScenarioSoftBodies"
+  ]
+}

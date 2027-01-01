@@ -1,0 +1,45 @@
+{
+  "usage": "getClutchState(world, id)",
+  "definition": "`getClutchState(world, id)` reads the live slip angle/speed, engagement `status` (`\"locked\"`, `\"slipping\"`, `\"overrunning\"`, `\"released\"`, or `\"disabled\"`), port positions/speeds, signed impulses/torques, and optional `thermal` state of a clutch.",
+  "details": [
+    "Returns `{ limits, modulation, status, slipAngle, slipSpeed, positions, speeds, impulses, torques, sampledBrake?, thermal? }`, where `slipAngle = positions[0] - positions[1]` (rad) and `slipSpeed = speeds[0] - speeds[1]` (rad/s).",
+    "Throws `RangeError(\"unknown clutch <id>\")` if `id` is not registered on `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addClutch, addJoint, createWorld, getClutchState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read initial `slipSpeed` and post-step `torques` and `status` on a slipping clutch.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 10 });\nconst before = getClutchState(world, 'c1');\nstep(world, 0.1);\nconst after = getClutchState(world, 'c1');\nassert.equal(before.slipSpeed, 10);\nassert.equal(after.status, 'slipping');\nassert.ok(Math.abs(after.torques[0] - (-10)) < 1e-6);\nassert.ok(Math.abs(after.torques[1] - 10) < 1e-6);\nconsole.log(before.slipSpeed, after.status, Number(after.torques[0].toFixed(2)));",
+      "executed": true,
+      "output": "10 slipping -10"
+    },
+    {
+      "section": "Scope",
+      "description": "Reports `\"overrunning\"` on a one-way clutch when slip runs in the free-wheeling direction.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'owc', ports: [s1, s2], torqueLimit: [0, 50] });\nstep(world, 0.1);\nconst st = getClutchState(world, 'owc');\nassert.equal(st.status, 'overrunning');\nassert.equal(st.torques[0], 0);\nconsole.log(st.status, st.torques[0]);",
+      "executed": true,
+      "output": "overrunning 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Action and reaction port torques sum to zero within floating-point tolerance.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 15 });\nstep(world, 0.1);\nconst st = getClutchState(world, 'c1');\nassert.ok(Math.abs(st.torques[0] + st.torques[1]) < 1e-12);\nconsole.log(Number((st.torques[0] + st.torques[1]).toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown clutch ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getClutchState(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addClutch`](addClutch.md), [`setClutch`](setClutch.md), and [`removeClutch`](removeClutch.md).",
+  "seeAlso": [
+    "addClutch",
+    "setClutch",
+    "removeClutch"
+  ]
+}

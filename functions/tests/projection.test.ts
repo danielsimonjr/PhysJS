@@ -72,6 +72,14 @@ function geometry(type: ShapeType): ShapeDescriptor {
       return { type, vertices };
     case 'roundedPolygon':
       return { type, vertices, borderRadius };
+    case 'segment':
+      return {
+        type,
+        vertices: [
+          [-1, 0, 0],
+          [1, 0, 0],
+        ],
+      };
     case 'segment2d':
       return {
         type,
@@ -100,6 +108,39 @@ function distance(a: readonly number[], b: readonly number[]) {
 }
 
 for (const { type, dims } of SHAPES) {
+  const samples = rows.filter((t) => t[0] === type);
+  if (!samples.length && type === 'segment') {
+    it('projects 3D segment points and identifies vertex/edge features across scene and QueryIndex', () => {
+      // rapier-projections.csv predates 3D segment; verify analytic projection and feature IDs.
+      const world = createWorld({ dims: 3 });
+      const shape = geometry('segment');
+      const handle = addCollider(world, addBody(world, { type: 'static', position: [0, 0, 0] }), {
+        shape,
+        density: 1,
+      });
+      const index = createQueryIndex(world);
+      const initial = checksum(world);
+      const probes: [number[], number[], 'vertex' | 'edge', number][] = [
+        [[0.2, 1.5, -0.5], [0.2, 0, 0], 'edge', 0],
+        [[-2.5, 0.4, 0.3], [-1, 0, 0], 'vertex', 0],
+        [[3.0, -0.2, 0.8], [1, 0, 0], 'vertex', 1],
+        [[0, 0, 0], [0, 0, 0], 'edge', 0],
+      ];
+      for (const [point, expected, kind, id] of probes) {
+        const hit = projectPointAndGetFeature(world, point)!;
+        expect(hit.collider).toBe(handle);
+        expect(index.projectPointAndGetFeature(point)).toEqual(hit);
+        expect(projectPoint(world, point, { solid: false })).toEqual(hit);
+        expect(distance(hit.point, expected)).toBeLessThan(1e-12);
+        expect(hit.distance).toBeCloseTo(distance(point, expected), 12);
+        expect(hit.feature.type).toBe(kind);
+        expect(hit.feature.id).toBe(id);
+        expect(Math.hypot(...hit.normal)).toBeCloseTo(1, 11);
+      }
+      expect(checksum(world)).toBe(initial);
+    });
+    continue;
+  }
   it(
     'projects ' + type + ' interiors and identifies boundary features against Rapier 0.21.0',
     () => {
@@ -115,7 +156,6 @@ for (const { type, dims } of SHAPES) {
       });
       const index = createQueryIndex(world);
       const initial = checksum(world);
-      const samples = rows.filter((t) => t[0] === type);
       expect(samples.length).toBe(dims === 2 ? 11 : 17);
       const radius = 'borderRadius' in shape ? shape.borderRadius : 0;
       for (const t of samples) {

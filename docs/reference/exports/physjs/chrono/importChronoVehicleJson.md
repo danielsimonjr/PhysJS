@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:1153`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/chrono-vehicle.ts#L1153)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:1153`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/chrono-vehicle.ts#L1153)
 
 **Usage**
 
 ```ts
-importChronoVehicleJson(input, importOptions)
+importChronoVehicleJson(input, importOptions?)
 ```
 
 Import a Chrono::Vehicle 10 JSON vehicle bundle (or `WheeledVehicle` JSON with an in-memory `files` map / `resolveFile` callback) into a PhysJS chassis descriptor and `VehicleOptions` ready for `addBody` + `createVehicle`.
@@ -39,6 +39,6 @@ function importChronoVehicleJson(input: ChronoVehicleJsonInput, importOptions?: 
 - [Public API index](../../../API.md)
 - [chrono category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-vehicle.ts#L1153`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/chrono-vehicle.ts#L1153)
+- Source [`functions/src/chrono-vehicle.ts#L1153`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/chrono-vehicle.ts#L1153)
 
 <!-- END GENERATED -->

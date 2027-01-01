@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-queries.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-queries.ts#L59)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-queries.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-queries.ts#L59)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface BoxQuery
 ## Public Members
 
 <a id="member-kind"></a>
-- `kind: "overlapAabb" | "overlapShape" | "castRay" | "castShape" | "collideMover" | "castRayClosest" | "castMover"` — *Unverified: no doc comment*
+- `kind: "castMover" | "castRay" | "castRayClosest" | "castShape" | "collideMover" | "overlapAabb" | "overlapShape"` — *Unverified: no doc comment*
 <a id="member-afterframe"></a>
 - `afterFrame: number` — Number of completed native steps before this command, independent of history eviction.
 <a id="member-tag"></a>
@@ -64,6 +64,6 @@ interface BoxQuery
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-queries.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-queries.ts#L59)
+- Source [`functions/src/box-queries.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-queries.ts#L59)
 
 <!-- END GENERATED -->

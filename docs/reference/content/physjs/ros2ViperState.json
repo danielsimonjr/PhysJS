@@ -1,0 +1,48 @@
+{
+  "usage": "ros2ViperState(previous?, bytes?)",
+  "definition": "`ros2ViperState(previous?, bytes?)` creates or updates a persistent `Ros2ViperState` (`{ steering, lifting, stallTorque, noLoadSpeed }`) from an optional prior state and an optional `chrono_ros_interfaces/msg/ViperDCMotorControl` CDR payload `bytes`.",
+  "details": [
+    "When `previous` is omitted, initializes defaults: `steering = [0, 0, 0, 0]` (rad), `lifting = 0` (rad), `stallTorque = [300, 300, 300, 300]` (N m), and `noLoadSpeed = [Math.PI, Math.PI, Math.PI, Math.PI]` (rad/s). When `previous` is provided, copies its 4-element arrays without mutating `previous`.",
+    "When `bytes` is provided, decodes it with `readRos2ViperControl(bytes)`: each steering entry's `angle` (rad) is clamped to `[-Math.PI / 6, Math.PI / 6]` (`+-30` deg) and written to `steering[wheelId]` (or all four elements if `wheelId === 4`), `lifting` is replaced, and `stallTorque[stallTorque.wheelId]` and `noLoadSpeed[noLoadSpeed.wheelId]` are updated.",
+    "Omitting `bytes` validates and returns a fresh copy holding the previous command.",
+    "Throws `RangeError('expected four finite wheel values')` if any array in `previous` does not have 4 finite elements, and throws `RangeError('invalid Viper motor state')` if `lifting` is non-finite, any `|steering[i]| > Math.PI / 6`, any `stallTorque[i] < 0`, or any `noLoadSpeed[i] <= 0`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2ViperControl, ros2ViperState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Initialize default Viper motor state, then apply a `ViperDCMotorControl` CDR frame with broadcast steering (`wheelId: 4`).",
+      "input": "const init = ros2ViperState();\nassert.deepEqual(init.steering, [0, 0, 0, 0]);\nassert.equal(init.lifting, 0);\nassert.deepEqual(init.stallTorque, [300, 300, 300, 300]);\nassert.deepEqual(init.noLoadSpeed, [Math.PI, Math.PI, Math.PI, Math.PI]);\nconst cmd = ros2ViperControl(1, {\n  steering: [{ wheelId: 4, angle: 0.25 }],\n  lifting: 0.1,\n  stallTorque: { wheelId: 0, torque: 240 },\n  noLoadSpeed: { wheelId: 0, speed: 4 },\n}).data;\nconst next = ros2ViperState(init, cmd);\nassert.deepEqual(next.steering, [0.25, 0.25, 0.25, 0.25]);\nassert.equal(next.lifting, 0.1);\nassert.deepEqual(next.stallTorque, [240, 300, 300, 300]);\nassert.equal(next.noLoadSpeed[0], 4);\nconsole.log(next.steering, next.stallTorque);",
+      "executed": true,
+      "output": "[0.25,0.25,0.25,0.25] [240,300,300,300]"
+    },
+    {
+      "section": "Scope",
+      "description": "Incoming steering angles exceeding `+-Math.PI / 6` radians (`+-30` degrees) are clamped to `+-Math.PI / 6`.",
+      "input": "const cmd = ros2ViperControl(0, {\n  steering: [{ wheelId: 0, angle: 1.5 }, { wheelId: 1, angle: -1.5 }],\n  lifting: 0,\n  stallTorque: { wheelId: 0, torque: 300 },\n  noLoadSpeed: { wheelId: 0, speed: Math.PI },\n}).data;\nconst state = ros2ViperState(undefined, cmd);\nassert.ok(Math.abs(state.steering[0] - Math.PI / 6) < 1e-12);\nassert.ok(Math.abs(state.steering[1] + Math.PI / 6) < 1e-12);\nconsole.log(state.steering.map((x) => Number(x.toFixed(4))));",
+      "executed": true,
+      "output": "[0.5236,-0.5236,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`ros2ViperState` never mutates `previous`, and calling `ros2ViperState(prev)` without `bytes` returns a fresh copy.",
+      "input": "const s1 = ros2ViperState();\nconst cmd = ros2ViperControl(0, {\n  steering: [{ wheelId: 2, angle: 0.2 }],\n  lifting: 0.05,\n  stallTorque: { wheelId: 2, torque: 150 },\n  noLoadSpeed: { wheelId: 2, speed: 2 },\n}).data;\nconst s2 = ros2ViperState(s1, cmd);\nconst held = ros2ViperState(s2);\nassert.deepEqual(s1.steering, [0, 0, 0, 0]);\nassert.deepEqual(held, s2);\nassert.notEqual(held.steering, s2.steering);\nconsole.log(s1.steering[2], s2.steering[2], held.steering !== s2.steering);",
+      "executed": true,
+      "output": "0 0.2 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative `stallTorque`, non-positive `noLoadSpeed`, or an out-of-range `previous.steering` throws a `RangeError`.",
+      "input": "let negTorque = false;\nlet zeroSpeed = false;\ntry {\n  ros2ViperState(undefined, ros2ViperControl(0, {\n    steering: [],\n    lifting: 0,\n    stallTorque: { wheelId: 0, torque: -10 },\n    noLoadSpeed: { wheelId: 0, speed: 3 },\n  }).data);\n} catch (err) {\n  negTorque = err instanceof RangeError;\n}\ntry {\n  ros2ViperState(undefined, ros2ViperControl(0, {\n    steering: [],\n    lifting: 0,\n    stallTorque: { wheelId: 0, torque: 300 },\n    noLoadSpeed: { wheelId: 0, speed: 0 },\n  }).data);\n} catch (err) {\n  zeroSpeed = err instanceof RangeError;\n}\nassert.equal(negTorque, true);\nassert.equal(zeroSpeed, true);\nassert.throws(() => ros2ViperState({ ...ros2ViperState(), steering: [1, 0, 0, 0] }), RangeError);\nconsole.log(negTorque, zeroSpeed);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ViperTorques`](ros2ViperTorques.md), [`applyRos2ViperDriver`](applyRos2ViperDriver.md), [`ros2ViperControl`](ros2ViperControl.md), and [`readRos2ViperControl`](readRos2ViperControl.md).",
+  "seeAlso": [
+    "ros2ViperTorques",
+    "applyRos2ViperDriver",
+    "ros2ViperControl",
+    "readRos2ViperControl"
+  ]
+}

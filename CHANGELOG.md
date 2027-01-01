@@ -5,13 +5,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The API reference covers 3-D segment shapes, polyline construction, and raw inertia readback for infinite moments and Box replay. It has new verified examples for body user data, soft clusters, ANCF beams, bricks and cables.
+- `repo-tools api` builds the API reference, in the style of the MathTS reference. `bun run docs:api` writes the Markdown pages and the website. The settings and the categories are in `repo-tools.config.json`. The renderer in `tools/api-docs` is removed, and the link and signature check stays. The command needs TypeScript 7.1, and the bundler needs 7.0, so the new development dependency `typescript-api` holds 7.1.2.
+
 ### Fixed
 
-- FMI 3 Model Exchange: position corrections of stops, ropes and contacts keep joints together, zero-length ropes hold in all directions, impact friction opposes the slip for unequal inertia, and contacts of different `dominanceGroup` are refused. Contacts with friction are also refused when `frictionModel` is `'compression'` or `'cone'`.
+- FMI 3 Model Exchange: position corrections of stops, ropes and contacts keep joints together, zero-length ropes hold in all directions, impact friction opposes the slip for unequal inertia, and contacts of different `dominanceGroup` are refused. The export refuses `'compression'` for all contact pairs and `'cone'` for pairs with friction.
 - FMI 3.0 Model Exchange export measures joint angles like the solver, ignores joints and colliders of disabled bodies, holds zero-length distance joints and joints with equal limits, and refuses a bilateral joint whose anchors or axes start apart. Contacts follow a turning half-space or box face, a ball with spin rolls straight, and friction limits the moment of a box that turns on a surface.
 - FMI 3.0 Model Exchange export limits the friction impulse of a 3D impact to the Coulomb cone in every direction, and a velocity on a locked axis no longer moves the body.
 - FMI 3.0 Model Exchange export no longer fails on the first event update when a model has rigid contacts or joints and a port on a mechanism link. It refuses joint and collider options that its equations omit, and it combines contact materials by the same rule as the solver.
 - FMI 3.0 Model Exchange export: a force on a rigid-body port no longer stays in the exported model after an event of a scenario with reduced joint stops.
+- The multibody contact solver throws a `RangeError` when a bounded impulse search fails to converge.
+- The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.
+- Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.
+- `moveCharacter` applies `maxSlope` and `minSlideSlope` to motion along several touching planes. A character that is pushed into a steep face beside a wall still slides down, and a corner that turns the slide against the input no longer stops it. A wall that turns an uphill push no longer starts a downhill step. A character that `minSlideSlope` holds on a slope does not rise beside a wall.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 - The `ci-gate` status ignores GitHub dynamic agent runs, such as Copilot code review.
@@ -22,13 +31,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Live sensor overlaps and swept sensor crossings detect both sides of one-sided 2D chains and heightfields.
+- The documentation CI check detects broken API reference links and truncated type signatures.
 - URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
+- The multibody scene steppers solve fixed, hinge, spherical, distance and rope joints attached to mapped links. These joints report reactions and support break limits.
 - Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity. Checkpoints saved before this change still load, with zero angular loop reactions.
 - Tests cover `splitResponse: 'cluster'` and `'material'` with `substeps` above 1 in `box3DContactHooks`.
 - V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
 - `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
+- Ray queries use the 3D segment kernel's scaled hit tolerance in live scenes and snapshots.
 - The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.
 - The V-trough patch test compares the split velocities with their closed-form values, and a new test compares TypeScript and WASM checksums for `splitResponse: material`. It passes `bun run typecheck`.
 

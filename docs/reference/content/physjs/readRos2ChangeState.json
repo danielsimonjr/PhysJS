@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2ChangeState(data)",
+  "definition": "`readRos2ChangeState(data)` decodes an encapsulated XCDR1 `lifecycle_msgs/srv/ChangeState` response (`bool success`) into a JavaScript `boolean`, supporting optional 4-byte DDS alignment padding.",
+  "details": [
+    "Validates the 4-byte XCDR1 header via `cdr(data)` and requires `data[2] === 0` and `data[3] <= 3`. The length must be `5` bytes, or `8` bytes with `data[3] === 3` for 4-byte DDS alignment padding; otherwise it throws `TypeError('invalid lifecycle response length')`.",
+    "Requires `data[4]` to be strictly `0` (`false`) or `1` (`true`); any other byte value throws `TypeError('invalid change state response')`.",
+    "A `false` return value represents a valid service rejection of the requested lifecycle transition (not a transport or protocol error)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ChangeState, ros2ChangeStateResponse } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode both successful (`true`) and declined (`false`) `ChangeState` responses.",
+      "input": "const ok = readRos2ChangeState(ros2ChangeStateResponse(true));\nconst declined = readRos2ChangeState(ros2ChangeStateResponse(false));\nassert.equal(ok, true);\nassert.equal(declined, false);\nconsole.log(ok, declined);",
+      "executed": true,
+      "output": "true false"
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts an 8-byte 4-byte-aligned DDS response when `data[3] === 3` indicates 3 trailing padding bytes.",
+      "input": "const padded = Uint8Array.of(0, 1, 0, 3, 1, 0, 0, 0);\nconst result = readRos2ChangeState(padded);\nassert.equal(padded.byteLength, 8);\nassert.equal(result, true);\nconsole.log(padded.byteLength, result);",
+      "executed": true,
+      "output": "8 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`readRos2ChangeState(ros2ChangeStateResponse(flag))` is the exact inverse for both boolean values.",
+      "input": "for (const flag of [true, false]) {\n  assert.equal(readRos2ChangeState(ros2ChangeStateResponse(flag)), flag);\n}\nconsole.log(readRos2ChangeState(ros2ChangeStateResponse(true)), readRos2ChangeState(ros2ChangeStateResponse(false)));",
+      "executed": true,
+      "output": "true false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-boolean byte (`data[4] = 2`) or invalid length throws a `TypeError`.",
+      "input": "let badBool = false;\nlet badLen = false;\ntry {\n  readRos2ChangeState(Uint8Array.of(0, 1, 0, 0, 2));\n} catch (err) {\n  badBool = err instanceof TypeError;\n}\ntry {\n  readRos2ChangeState(Uint8Array.of(0, 1, 0, 0, 1, 0));\n} catch (err) {\n  badLen = err instanceof TypeError;\n}\nassert.equal(badBool, true);\nassert.equal(badLen, true);\nconsole.log(badBool, badLen);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ChangeState`](ros2ChangeState.md), [`ros2GetState`](ros2GetState.md), and [`readRos2State`](readRos2State.md).",
+  "seeAlso": [
+    "ros2ChangeState",
+    "ros2GetState",
+    "readRos2State"
+  ]
+}

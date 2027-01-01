@@ -495,6 +495,7 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
       edge([0, 0, 0], scale(n, 0.5));
       break;
     }
+    case 'segment':
     case 'segment2d':
     case 'triangle':
     case 'polygon': {

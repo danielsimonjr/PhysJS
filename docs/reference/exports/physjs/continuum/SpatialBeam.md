@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-beam.ts#L209)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:209`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L209)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface SpatialBeam
 <a id="member-type"></a>
 - `readonly type: "spatial-beam"` — *Unverified: no doc comment*
 <a id="member-rotaryrule"></a>
-- `readonly rotaryRule?: "world" | "chrono-10"` — *Unverified: no doc comment*
+- `readonly rotaryRule?: "chrono-10" | "world"` — *Unverified: no doc comment*
 <a id="member-bushings"></a>
 - `readonly bushings?: readonly BeamBushingData[]` — *Unverified: no doc comment*
 <a id="member-sliderstate"></a>
@@ -94,6 +94,6 @@ interface SpatialBeam
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-beam.ts#L209)
+- Source [`functions/src/continuum/spatial-beam.ts#L209`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L209)
 
 <!-- END GENERATED -->

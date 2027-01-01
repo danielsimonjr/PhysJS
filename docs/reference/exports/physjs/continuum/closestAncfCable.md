@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-contact.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-contact.ts#L205)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-contact.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-contact.ts#L205)
 
 **Usage**
 
 ```ts
-closestAncfCable(m, point, elements)
+closestAncfCable(m, point, elements?)
 ```
 
 Find the global nearest centerline point on the chosen cubic spans.
@@ -39,6 +39,6 @@ function closestAncfCable(m: Model, point: readonly number[], elements?: readonl
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-contact.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-contact.ts#L205)
+- Source [`functions/src/continuum/ancf-contact.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-contact.ts#L205)
 
 <!-- END GENERATED -->

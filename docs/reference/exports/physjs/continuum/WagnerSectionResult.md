@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/wagner-frame.ts#L306)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:563`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L563)
 
 **Usage**
 
@@ -33,9 +33,13 @@ interface WagnerSectionResult
 ## Public Members
 
 <a id="member-axialgreenstrain"></a>
-- `readonly axialGreenStrain: number` — Green axial strain on the member line.
+- `readonly axialGreenStrain: number` — Green axial strain on the elastic-center line.
 <a id="member-wagnertorque"></a>
-- `readonly wagnerTorque: number` — Axial-stretch and finite-twist contribution to the total torque in N m.
+- `readonly wagnerTorque: number` — Axial-stretch, bending-coupled and finite-twist contribution to total torque in N m.
+<a id="member-wagnerbendingmoment"></a>
+- `readonly wagnerBendingMoment: readonly number[]` — Nonlinear Wagner bending moment increments [dMy, dMz] about the elastic center, N m.
+<a id="member-wagnerbimoment"></a>
+- `readonly wagnerBimoment: number` — Nonlinear Wagner bimoment increment from sectorial-polar coupling, N m².
 <a id="member-twistrategradient"></a>
 - `readonly twistRateGradient: number` — Spatial derivative of the twist rate, θ″ (1/m²).
 <a id="member-sectorial"></a>
@@ -88,6 +92,6 @@ interface WagnerSectionResult
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/wagner-frame.ts#L306)
+- Source [`functions/src/continuum/wagner-frame.ts#L563`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/wagner-frame.ts#L563)
 
 <!-- END GENERATED -->

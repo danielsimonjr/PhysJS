@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-frame.ts#L89)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L89)
 
 **Usage**
 
@@ -42,16 +42,16 @@ interface FpmWarpingElement
 - `readonly endWarping?: WarpingEndSection` — Optional variation of the sectorial mode, rigidity and inertia.
 <a id="member-warpingmass"></a>
 - `readonly warpingMass: number` — Sectorial mass per length in kg m³. Zero omits axial warping inertia.
-<a id="member-nodes"></a>
-- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
-<a id="member-massmatrix"></a>
-- `readonly massMatrix: Matrix` — Symmetric 6x6 line inertia in [v, omega] order. Includes first moments and rotational inertia about the reference line, not the centroid.
-<a id="member-endsection"></a>
-- `readonly endSection?: Partial<FpmBeamSection>` — Linearly interpolate matrix entries. Omitted matrices remain constant.
-<a id="member-up"></a>
-- `readonly up: readonly number[]` — *Unverified: no doc comment*
 <a id="member-rigiditymatrix"></a>
 - `readonly rigidityMatrix: Matrix` — Symmetric positive definite 6x6, mapping axial strain, two engineering shears, twist rate and Y,Z curvatures to N,Vy,Vz,T,My,Mz.
+<a id="member-massmatrix"></a>
+- `readonly massMatrix: Matrix` — Symmetric 6x6 line inertia in [v, omega] order. Includes first moments and rotational inertia about the reference line, not the centroid.
+<a id="member-nodes"></a>
+- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
+<a id="member-up"></a>
+- `readonly up: readonly number[]` — *Unverified: no doc comment*
+<a id="member-endsection"></a>
+- `readonly endSection?: Partial<FpmBeamSection>` — Linearly interpolate matrix entries. Omitted matrices remain constant.
 <a id="member-forcedensity"></a>
 - `readonly forceDensity?: readonly (readonly number[])[]` — Local line forces in N/m at A and B as two [fx,fy,fz] triples.
 <a id="member-loadcenter"></a>
@@ -72,6 +72,6 @@ interface FpmWarpingElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-frame.ts#L89)
+- Source [`functions/src/continuum/warping-frame.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L89)
 
 <!-- END GENERATED -->

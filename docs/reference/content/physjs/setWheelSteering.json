@@ -1,0 +1,45 @@
+{
+  "usage": "setWheelSteering(world, handle, steeringAngle, drive?)",
+  "definition": "`setWheelSteering(world, handle, steeringAngle, drive?)` sets the target steering angle (rad) around the suspension axis of a 3-D `wheel` joint, optionally replacing its steering spring/torque drive (`steeringHertz`, `steeringDampingRatio`, `maxSteeringTorque`).",
+  "details": [
+    "Requires a live 3-D `wheel` joint (`joint.axle` present; throws `RangeError(\"steering requires a 3D wheel\")` for 2-D wheels or other joint types).",
+    "`steeringAngle` is in radians. When `drive` is provided, rejects unknown keys with `TypeError` and replaces `steeringSpring` and `maxSteeringTorque`; omitting `drive` keeps the existing steering drive settings."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, getWheelState, setWheelSteering, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command a 3-D wheel joint to steer to `0.3 rad` and step to observe wheel heading change.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0]\n});\nsetWheelSteering(world, j, 0.3, { steeringHertz: 8, steeringDampingRatio: 0.9, maxSteeringTorque: 200 });\nfor (let i = 0; i < 20; i++) step(world, 0.02);\nconst st = getWheelState(world, j);\nassert.ok(Math.abs(st.steeringAngle - 0.3) < 0.05);\nconsole.log(Math.abs(st.steeringAngle - 0.3) < 0.05);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `drive` updates only `steeringAngle` while preserving `steeringSpring` and `maxSteeringTorque`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0], steeringHertz: 6, steeringDampingRatio: 0.8, maxSteeringTorque: 150\n});\nsetWheelSteering(world, j, -0.25);\nconst axle = getJoint(world, j).axle;\nassert.equal(axle.steeringAngle, -0.25);\nassert.equal(axle.maxSteeringTorque, 150);\nassert.deepEqual(axle.steeringSpring, { hertz: 6, dampingRatio: 0.8 });\nconsole.log(axle.steeringAngle, axle.maxSteeringTorque);",
+      "executed": true,
+      "output": "-0.25 150"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Preserves `steeringLimits` when updating steering angle or drive.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0], steeringLimits: [-0.5, 0.5]\n});\nsetWheelSteering(world, j, 0.2);\nassert.deepEqual(getJoint(world, j).axle.steeringLimits, [-0.5, 0.5]);\nsetWheelSteering(world, j, 0.1, { steeringHertz: 4 });\nassert.deepEqual(getJoint(world, j).axle.steeringLimits, [-0.5, 0.5]);\nconsole.log(JSON.stringify(getJoint(world, j).axle.steeringLimits));",
+      "executed": true,
+      "output": "[-0.5,0.5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on a 2-D wheel joint throws `RangeError`, and unknown `drive` keys throw `TypeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst a2 = addBody(w2, { type: 'static' });\nconst b2 = addBody(w2, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j2 = addJoint(w2, { type: 'wheel', bodyA: a2, bodyB: b2, anchorA: [0, 0], axis: [0, 1] });\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a3 = addBody(w3, { type: 'static' });\nconst b3 = addBody(w3, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j3 = addJoint(w3, { type: 'wheel', bodyA: a3, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 1, 0], axle: [1, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setWheelSteering(w2, j2, 0.1),\n  () => setWheelSteering(w3, j3, 0.1, { stiffness: 100 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setWheelSteeringLimits`](setWheelSteeringLimits.md), [`getWheelState`](getWheelState.md), and [`setWheelSuspension`](setWheelSuspension.md).",
+  "seeAlso": [
+    "setWheelSteeringLimits",
+    "getWheelState",
+    "setWheelSuspension"
+  ]
+}

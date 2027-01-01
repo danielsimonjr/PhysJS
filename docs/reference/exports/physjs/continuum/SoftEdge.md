@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:107`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-body.ts#L107)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:107`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L107)
 
 **Usage**
 
@@ -43,9 +43,9 @@ interface SoftEdge
 <a id="member-restlength"></a>
 - `restLength: number` — *Unverified: no doc comment*
 <a id="member-hertz"></a>
-- `hertz: number` — Per-edge override. Null follows the material.
+- `hertz: number | null` — Per-edge override. Null follows the material.
 <a id="member-dampingratio"></a>
-- `dampingRatio: number` — *Unverified: no doc comment*
+- `dampingRatio: number | null` — *Unverified: no doc comment*
 <a id="member-tearresistance"></a>
 - `tearResistance: number` — Positive multiplier of both breaking thresholds.
 <a id="member-stress"></a>
@@ -66,6 +66,6 @@ interface SoftEdge
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L107`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-body.ts#L107)
+- Source [`functions/src/continuum/soft-body.ts#L107`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L107)
 
 <!-- END GENERATED -->

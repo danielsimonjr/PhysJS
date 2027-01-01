@@ -1,0 +1,46 @@
+{
+  "usage": "getWheelState(world, handle)",
+  "definition": "`getWheelState(world, handle)` returns the live `{ travel, steeringAngle, spinSpeed }` of a 2-D or 3-D `wheel` joint (`travel` in m along the suspension axis, `steeringAngle` in rad, and `spinSpeed` in rad/s about the wheel axle).",
+  "details": [
+    "Requires a live `wheel` joint (`RangeError(\"expected a wheel\")` otherwise).",
+    "`travel` is the signed anchor separation along body A's suspension axis; it does not subtract `restLength`.",
+    "In 2-D (`!joint.axle`), reports `steeringAngle: 0` and `spinSpeed = wz_B - wz_A`. In 3-D, computes `steeringAngle` and spin axle via `wheelCoordinates` and projects `wb - wa` onto the current world axle."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getWheelState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read suspension travel, steering angle, and spin speed on a 3-D spinning wheel joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1], angularVelocity: [5, 0, 0] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0]\n});\nconst st = getWheelState(world, j);\nassert.equal(st.travel, 0);\nassert.equal(st.steeringAngle, 0);\nassert.equal(st.spinSpeed, 5);\nconsole.log(st.travel, st.steeringAngle, st.spinSpeed);",
+      "executed": true,
+      "output": "0 0 5"
+    },
+    {
+      "section": "Scope",
+      "description": "In 2-D, `steeringAngle` is always `0` and `spinSpeed` is relative angular velocity about `+Z`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst wheel = addBody(world, { type: 'dynamic', mass: 5, inertia: [0.5], angularVelocity: [3] });\nconst j = addJoint(world, { type: 'wheel', bodyA: chassis, bodyB: wheel, anchorA: [0, 0], axis: [0, 1] });\nconst st = getWheelState(world, j);\nassert.equal(st.steeringAngle, 0);\nassert.equal(st.spinSpeed, 3);\nconsole.log(st.steeringAngle, st.spinSpeed);",
+      "executed": true,
+      "output": "0 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Anchors separated along the suspension axis appear directly in `travel`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1], position: [0, 0.25, 0] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0], anchorB: [0, 0.25, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0]\n});\nconst st = getWheelState(world, j);\nassert.ok(Math.abs(st.travel - 0.25) < 1e-12);\nconsole.log(Number(st.travel.toFixed(2)));",
+      "executed": true,
+      "output": "0.25"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `getWheelState` on a non-wheel joint throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nlet errName = '';\ntry { getWheelState(world, h); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setWheelSuspension`](setWheelSuspension.md), [`setWheelSteering`](setWheelSteering.md), and [`setWheelSteeringLimits`](setWheelSteeringLimits.md).",
+  "seeAlso": [
+    "setWheelSuspension",
+    "setWheelSteering",
+    "setWheelSteeringLimits"
+  ]
+}

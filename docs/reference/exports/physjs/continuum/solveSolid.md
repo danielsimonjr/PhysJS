@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:624`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L624)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:624`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L624)
 
 **Usage**
 
 ```ts
-solveSolid(s, options)
+solveSolid(s, options?)
 ```
 
 Solve finite-deformation equilibrium using Newton load stepping, then zero the velocities.
@@ -39,6 +39,6 @@ function solveSolid(s: Solid, options?: SolidSolverOptions): SolidSolveResult
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L624`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L624)
+- Source [`functions/src/continuum/solid.ts#L624`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L624)
 
 <!-- END GENERATED -->

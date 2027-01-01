@@ -1,0 +1,46 @@
+{
+  "usage": "addPlanetary(world, spec)",
+  "definition": "`addPlanetary(world, spec)` connects three continuous-angle rotary joints (at most one `{ fixed: true }`) with a balanced epicyclic/differential velocity constraint (`ratios . speeds = 0`), optional phase tracking, tooth compliance/backlash (`mesh`), and wheel `bearingDamping`.",
+  "details": [
+    "Accepts `spec = { id, ports: [carrier, wheel1, wheel2], ratios?, ordinaryRatio?, avoidPhaseDrift?, bearingDamping?, mesh? }`. Default `ratios` is `[-2, 1, 1]` (open differential: `2 * carrier = wheel1 + wheel2`). Alternatively `ordinaryRatio: r` sets `ratios = [1 - r, r, -1]`.",
+    "All three `ratios` must be finite, nonzero, and sum to zero (after division by the largest magnitude, `|sum| <= 1e-12`). `avoidPhaseDrift` defaults to `true` and is required when `mesh` (`stiffness`, `damping`, `backlash`, `pitchRadius`) is supplied.",
+    "Throws `RangeError` for duplicate `id`, specifying both `ratios` and `ordinaryRatio`, unbalanced ratios, or non-continuous joints."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addPlanetary, createWorld, getPlanetaryState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Connect three coaxial shafts with an open differential (`[-2, 1, 1]`) and verify `2 * carrier = wheel1 + wheel2`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nstep(world, 0.1);\nconst st = getPlanetaryState(world, 'diff');\nassert.deepEqual(st.ratios, [-2, 1, 1]);\nassert.ok(Math.abs(st.speed) < 1e-6);\nconsole.log(JSON.stringify(st.ratios), Number(st.speed.toFixed(6)));",
+      "executed": true,
+      "output": "[-2,1,1] 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Fix the carrier with `{ fixed: true }` and set `ordinaryRatio: -2` for a `-2:1` counter-rotating gearset.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'gear', ports: [{ fixed: true }, s1, s2], ordinaryRatio: -2 });\nstep(world, 0.1);\nconst st = getPlanetaryState(world, 'gear');\nassert.deepEqual(st.ratios, [3, -2, -1]);\nassert.ok(Math.abs(st.speeds[2] - (-2 * st.speeds[1])) < 1e-6);\nconsole.log(JSON.stringify(st.ratios), Number((st.speeds[2] / st.speeds[1]).toFixed(2)));",
+      "executed": true,
+      "output": "[3,-2,-1] -2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports compliant tooth `mesh` (`stiffness`, `damping`, `backlash`) and `bearingDamping`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, {\n  id: 'meshDiff', ports: [s1, s2, s3],\n  mesh: { stiffness: 500, damping: 5, backlash: 0.01 },\n  bearingDamping: [0.2, 0.2]\n});\nstep(world, 0.05);\nconst st = getPlanetaryState(world, 'meshDiff');\nassert.ok(st.mesh !== undefined && st.bearings !== undefined);\nconsole.log(st.mesh !== undefined, st.bearings !== undefined);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unbalanced ratios (not summing to zero), passing both `ratios` and `ordinaryRatio`, or duplicate IDs throw `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'p1', ports: [s1, s2, s3] });\nconst errs = [];\nfor (const fn of [\n  () => addPlanetary(world, { id: 'p2', ports: [s1, s2, s3], ratios: [-1, 1, 1] }),\n  () => addPlanetary(world, { id: 'p3', ports: [s1, s2, s3], ratios: [-2, 1, 1], ordinaryRatio: 1 }),\n  () => addPlanetary(world, { id: 'p1', ports: [s1, s2, s3] })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getPlanetaryState`](getPlanetaryState.md) and [`removePlanetary`](removePlanetary.md) for planetary gearsets.",
+  "seeAlso": [
+    "getPlanetaryState",
+    "removePlanetary",
+    "addClutch"
+  ]
+}

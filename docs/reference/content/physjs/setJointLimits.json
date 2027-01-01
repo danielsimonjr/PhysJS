@@ -1,0 +1,45 @@
+{
+  "usage": "setJointLimits(world, handle, limits?)",
+  "definition": "`setJointLimits(world, handle, limits?)` sets or replaces the `[lower, upper]` travel or angular stops on a driven single-axis joint (`hinge`, `revolute`, `prismatic`, `distance`, `wheel`, `cylindrical`, `screw`, `planar`, `pointOnLine`), or removes both stops when `limits` is omitted.",
+  "details": [
+    "Requires a live driven joint (`RangeError` for `fixed`, `spring`, `rope`, etc.). Bounds are ordered. Angular bounds are in radians, strictly between `-pi` and `pi` unless the joint tracks a continuous angle (`continuousAngle: true`, or `screw`); linear bounds are in metres, and a `distance` joint needs a non-negative lower bound.",
+    "Wakes both connected bodies and preserves any active motor, servo, or spring."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setJointLimits } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set and then remove angular limits on a 3-D hinge joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nsetJointLimits(world, j, [-1, 1]);\nconst set = getJoint(world, j).limits;\nsetJointLimits(world, j);\nconst cleared = getJoint(world, j).limits;\nassert.deepEqual(set, [-1, 1]);\nassert.equal(cleared, undefined);\nconsole.log(JSON.stringify(set), cleared);",
+      "executed": true,
+      "output": "[-1,1] undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Set linear travel limits in metres on a `prismatic` joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'prismatic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nsetJointLimits(world, j, [-0.5, 1.5]);\nassert.deepEqual(getJoint(world, j).limits, [-0.5, 1.5]);\nconsole.log(JSON.stringify(getJoint(world, j).limits));",
+      "executed": true,
+      "output": "[-0.5,1.5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `continuousAngle: true`, hinge limits can exceed `+-pi` radians.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nsetJointLimits(world, j, [-6, 6]);\nassert.deepEqual(getJoint(world, j).limits, [-6, 6]);\nconsole.log(JSON.stringify(getJoint(world, j).limits));",
+      "executed": true,
+      "output": "[-6,6]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Inverted bounds or calling on a non-driven `fixed` joint throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst f = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setJointLimits(world, h, [1, -1]),\n  () => setJointLimits(world, f, [-1, 1])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setJointAxisLimits`](setJointAxisLimits.md) for `generic`/`spherical` axes and [`setJointMotor`](setJointMotor.md) for drives.",
+  "seeAlso": [
+    "setJointAxisLimits",
+    "setJointMotor",
+    "getJointCoordinate"
+  ]
+}

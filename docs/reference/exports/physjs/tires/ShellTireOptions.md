@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/shell-tire.ts#L37)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/shell-tire.ts#L37)
 
 **Usage**
 
@@ -53,7 +53,7 @@ interface ShellTireOptions
 <a id="member-pressuredistribution"></a>
 - `readonly pressureDistribution?: "consistent" | "equal"` — Share panel pressure equally between corners or use consistent shape weights (default).
 <a id="member-contact"></a>
-- `readonly contact?: { readonly distribution?: "node" | "area"; readonly widthSamples?: number; readonly samples?: number; readonly radius?: number; readonly stiffness: number; readonly damping: number; readonly friction: number; readonly slipSpeed: number; }` — Optional discrete pads or area-integrated tread.
+- `readonly contact?: { readonly distribution?: 'node' | 'area'; readonly widthSamples?: number; readonly samples?: number; readonly radius?: number; readonly stiffness: number; readonly damping: number; readonly friction: number; readonly slipSpeed: number; }` — Optional discrete pads or area-integrated tread.
 
 ## See Also
 
@@ -64,6 +64,6 @@ interface ShellTireOptions
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/shell-tire.ts#L37)
+- Source [`functions/src/shell-tire.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/shell-tire.ts#L37)
 
 <!-- END GENERATED -->

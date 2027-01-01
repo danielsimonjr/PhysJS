@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L25)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/drucker-prager.ts#L25)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface DruckerPragerResponse
 <a id="member-yieldfunction"></a>
 - `readonly yieldFunction: number` — q + tan(frictionAngle) meanStress − calibrated intercept, in Pa.
 <a id="member-branch"></a>
-- `readonly branch: "cone" | "elastic" | "cap" | "tension" | "apex" | "capCorner" | "tensionCorner"` — Active return branch for the current trial.
+- `readonly branch: "apex" | "cap" | "capCorner" | "cone" | "elastic" | "tension" | "tensionCorner"` — Active return branch for the current trial.
 <a id="member-capyieldfunction"></a>
 - `readonly capYieldFunction?: number` — Cap yield function value at the returned stress in Pa (present when capPressure is set).
 <a id="member-cappressure"></a>
@@ -54,6 +54,6 @@ interface DruckerPragerResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/drucker-prager.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L25)
+- Source [`functions/src/continuum/drucker-prager.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/drucker-prager.ts#L25)
 
 <!-- END GENERATED -->

@@ -1,0 +1,48 @@
+{
+  "usage": "urdfCollisionBounds(robot, name?)",
+  "definition": "`urdfCollisionBounds(robot, name?)` computes the world-space axis-aligned bounding box (`Aabb`) spanning all colliders on the entire robot (when `name` is omitted) or on the physical body owning link `name`. Returns `undefined` if no colliders are present.",
+  "details": [
+    "When `name` is omitted, unions `colliderAabb(robot.world, collider)` over every collider attached to any body in `robot.bodies`.",
+    "The result is a union of per-collider boxes, so it can be larger than the geometry. For example, a `convexHull` mesh collider uses a box that is symmetric about the hull centroid.",
+    "When `name` is provided, maps it through `robot.linkOwners.get(name)` so passing a welded massless child link selects its owning physical body (including all colliders merged into that body).",
+    "Returns `{ min: [minX, minY, minZ], max: [maxX, maxY, maxZ] }` in world metres, or `undefined` when the selected body or robot has zero collision shapes.",
+    "Throws `RangeError` (`unknown URDF link <name>`) when `name` is supplied and not present in `robot.linkOwners`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { importUrdf, urdfCollisionBounds } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute the world-space AABB of a robot containing a single `2 x 1 x 0.5` m box collider.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'boxbot' },\n    el('link', { name: 'base' },\n      el('collision', {}, el('geometry', {}, el('box', { size: '2 1 0.5' })))\n    )\n  )\n};\nconst robot = importUrdf(doc);\nconst bounds = urdfCollisionBounds(robot);\nassert.deepEqual(bounds.min, [-1, -0.5, -0.25]);\nassert.deepEqual(bounds.max, [1, 0.5, 0.25]);\nconsole.log(JSON.stringify(bounds.min), JSON.stringify(bounds.max));",
+      "executed": true,
+      "output": "[-1,-0.5,-0.25] [1,0.5,0.25]"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass a specific link name to query one physical body, or a welded child link name to query its owning physical body.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'two-part' },\n    el('link', { name: 'base' },\n      el('collision', {}, el('geometry', {}, el('sphere', { radius: '0.5' })))\n    ),\n    el('link', { name: 'sensor' },\n      el('collision', {}, el('geometry', {}, el('sphere', { radius: '0.25' })))\n    ),\n    el('joint', { name: 'weld', type: 'fixed' },\n      el('origin', { xyz: '2 0 0' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'sensor' })\n    )\n  )\n};\nconst robot = importUrdf(doc);\nconst byBase = urdfCollisionBounds(robot, 'base');\nconst bySensor = urdfCollisionBounds(robot, 'sensor');\nassert.deepEqual(byBase, bySensor);\nassert.deepEqual(bySensor.min, [-0.5, -0.5, -0.5]);\nassert.deepEqual(bySensor.max, [2.25, 0.5, 0.5]);\nconsole.log(JSON.stringify(bySensor.min), JSON.stringify(bySensor.max));",
+      "executed": true,
+      "output": "[-0.5,-0.5,-0.5] [2.25,0.5,0.5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A robot or link without `<collision>` elements has no bounds and returns `undefined`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst robot = importUrdf({\n  documentElement: el('robot', { name: 'empty' }, el('link', { name: 'base' }))\n});\nconst all = urdfCollisionBounds(robot);\nconst one = urdfCollisionBounds(robot, 'base');\nassert.equal(all, undefined);\nassert.equal(one, undefined);\nconsole.log(all, one);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown link name throws `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst robot = importUrdf({\n  documentElement: el('robot', { name: 'r' }, el('link', { name: 'base' }))\n});\nlet errName = '';\ntry {\n  urdfCollisionBounds(robot, 'ghost');\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`importUrdf`](importUrdf.md) to build the robot and [`urdfLinkPose`](urdfLinkPose.md) for link transforms.",
+  "seeAlso": [
+    "importUrdf",
+    "urdfLinkPose",
+    "colliderAabb"
+  ]
+}

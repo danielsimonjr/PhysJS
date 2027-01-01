@@ -1,0 +1,45 @@
+{
+  "usage": "stepContinuous(world, dt, options)",
+  "definition": "Advance a rigid world with continuous collision detection and return the number of accepted substeps.",
+  "details": [
+    "The return value counts accepted substeps. Each accepted substep increments `world.steps` with the default stepper.",
+    "With the default mode, the stepper can shorten a trial interval when its sweep finds an earlier impact.",
+    "Set `onlyEnabled` to limit sweep candidates to pairs that involve a CCD-enabled body."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepContinuous, addBody, createWorld, getPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance an empty world for one interval.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst accepted = stepContinuous(world, 0.25);\nassert.equal(accepted, 1);\nassert.equal(world.time, 0.25);\nconsole.log(accepted, world.time);",
+      "output": "1 0.25",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Request four substeps for an interval with no impacts.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst accepted = stepContinuous(world, 0.25, { substeps: 4 });\nassert.equal(accepted, 4);\nassert.equal(world.steps, 4);\nassert.equal(world.time, 0.25);\nconsole.log(accepted, world.steps, world.time);",
+      "output": "4 4 0.25",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With no impact, compare constant-velocity motion with a discrete step on a copy.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', linearVelocity: [2, 0] });\nconst comparison = structuredClone(world);\nstepContinuous(world, 0.25);\nstep(comparison, 0.25);\nconst position = getPosition(world, body);\nassert.deepEqual(position, [0.5, 0]);\nassert.deepEqual(position, getPosition(comparison, body));\nconsole.log(JSON.stringify(position));",
+      "output": "[0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a negative interval before advancing the clock.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nassert.throws(() => stepContinuous(world, -0.25), RangeError);\nassert.equal(world.time, 0);\nconsole.log(world.time);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "step",
+    "setBodySolverOptions",
+    "createWorld"
+  ]
+}

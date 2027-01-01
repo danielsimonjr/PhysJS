@@ -1,0 +1,47 @@
+{
+  "usage": "setJointAxisMotor(world, handle, axis, motor?)",
+  "definition": "`setJointAxisMotor(world, handle, axis, motor?)` sets or replaces the per-axis motor/servo on a `generic` or `spherical` joint along `axis` (`LinX`, `LinY`, `LinZ`, `AngX`, `AngY`, `AngZ`), or disengages it when `motor` is omitted.",
+  "details": [
+    "Validates that `axis` is valid for `joint.type` and `world.dims` (angular axes only on spherical, only `AngZ` angular in 2-D, unlocked axes on generic) and that `axis` is not locked by `lockedAxes`.",
+    "Accepts a `JointAxisMotor` velocity drive (`{ speed, maxEffort }`) or position servo (`{ target, stiffness, maxEffort }` with optional `damping`; an angular `target` lies strictly between `-pi` and `pi` except on a continuous axis), preserving any existing `limits` on the same axis.",
+    "Omitting `motor` clears only the motor on `axis` (keeping its limits if present) and wakes both connected bodies."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { JointAxesMask, addBody, addJoint, createWorld, getJoint, getJointAxisCoordinate, setJointAxisMotor, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drive the `LinX` axis of a 3-D generic joint at `2 m/s` and verify its velocity after stepping.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0],\n  lockedAxes: JointAxesMask.LinY | JointAxesMask.LinZ | JointAxesMask.AngX | JointAxesMask.AngY | JointAxesMask.AngZ\n});\nsetJointAxisMotor(world, j, 'LinX', { speed: 2, maxEffort: 50 });\nstep(world, 0.1);\nconst c = getJointAxisCoordinate(world, j, 'LinX');\nassert.ok(Math.abs(c.speed - 2) < 1e-6);\nassert.ok(Math.abs(c.position - 0.2) < 1e-4);\nconsole.log(Number(c.speed.toFixed(4)), Number(c.position.toFixed(4)));",
+      "executed": true,
+      "output": "2 0.2"
+    },
+    {
+      "section": "Scope",
+      "description": "Disengage the axis motor by omitting the fourth argument.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], lockedAxes: 0 });\nsetJointAxisMotor(world, j, 'AngZ', { speed: 1, maxEffort: 10 });\nsetJointAxisMotor(world, j, 'AngZ');\nassert.equal(getJoint(world, j).axisControls, undefined);\nconst c = getJointAxisCoordinate(world, j, 'AngZ');\nassert.ok(Math.abs(c.speed) < 1e-12);\nconsole.log(Math.abs(c.speed));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports per-axis position servo (`target`, `stiffness`, `damping`, `maxEffort`) on an angular axis (`AngZ`, radians).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0],\n  lockedAxes: JointAxesMask.LinX | JointAxesMask.LinY | JointAxesMask.LinZ | JointAxesMask.AngX | JointAxesMask.AngY\n});\nsetJointAxisMotor(world, j, 'AngZ', { target: 0.5, stiffness: 50, damping: 10, maxEffort: 50 });\nstep(world, 0.1);\nconst c = getJointAxisCoordinate(world, j, 'AngZ');\nassert.ok(c.position > 0 && c.speed > 0);\nconsole.log(c.position > 0, c.speed > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Attaching a motor to a locked axis or on an unsupported joint type throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst gen = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], lockedAxes: JointAxesMask.LinX });\nconst dist = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setJointAxisMotor(world, gen, 'LinX', { speed: 1, maxEffort: 10 }),\n  () => setJointAxisMotor(world, dist, 'LinX', { speed: 1, maxEffort: 10 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setJointAxisLimits`](setJointAxisLimits.md), [`getJointAxisCoordinate`](getJointAxisCoordinate.md), and [`setJointLockedAxes`](setJointLockedAxes.md).",
+  "seeAlso": [
+    "setJointAxisLimits",
+    "getJointAxisCoordinate",
+    "setJointLockedAxes",
+    "setJointMotor"
+  ]
+}

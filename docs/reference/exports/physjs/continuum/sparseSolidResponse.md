@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:578`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L578)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:578`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L578)
 
 **Usage**
 
 ```ts
-sparseSolidResponse(s, u, options)
+sparseSolidResponse(s, u?, options?)
 ```
 
 Evaluate the same energy and stress law with a sparse full tangent.
@@ -39,6 +39,6 @@ function sparseSolidResponse(s: SparseSolid, u?: Float64Array, options?: SolidTa
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L578`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L578)
+- Source [`functions/src/continuum/solid.ts#L578`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L578)
 
 <!-- END GENERATED -->

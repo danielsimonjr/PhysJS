@@ -1,0 +1,48 @@
+{
+  "usage": "stepHydraulicWorld(world, drives, dt, options?)",
+  "definition": "`stepHydraulicWorld(world, drives, dt, options?)` advances hydraulic cylinders, optional passive links, optional common supply rail, optional reversible rotary machines, and the rigid `world` together in one coupled implicit Newton step, publishing only the converged trial.",
+  "details": [
+    "Freezes each cylinder's start-of-step pin points and bore axis (`getHydraulicMotion`) and each rotary machine's hinge axis (`bindMachine`). Each trial clones `world`, queues equal-and-opposite pin forces (`±axis * f`) and shaft torques (`±axis * tau`) on `'dynamic'` bodies only, advances the trial once by `dt` via `options.advance` (default `step`), samples end kinematics, and evaluates `stepHydraulicNetwork`.",
+    "Damped finite-difference Newton iterates up to `maxIterations` (default `16`) until axial force mismatch is `<= forceTolerance` (default `1e-7` N) and shaft torque mismatch is `<= torqueTolerance` (default `1e-9` N.m), backtracking line search down to `2^-20`. Failed or rejected solves never mutate `world` or consume pending loads, targets, or fluid states.",
+    "Rejects non-synchronous custom steppers (`RangeError('expected one synchronous rigid step')`), overtravelled chambers including swept closest-approach through full compression (`RangeError('hydraulic chamber travel exceeded')`), rotary shaft travel `>= pi` rad in one step (`RangeError('hydraulic shaft travel must stay below half a turn per step')`), disabled bodies, and machines without a rail.",
+    "Returns `{ iterations, evaluations, residual, results, links, rail?, machines?, torqueResidual? }`. Each `results[i]` extends the network report with `stroke`, `speed` (pin travel / `dt`), `terminalSpeed`, and `forceOnB`; input `drive.state` objects are never mutated, so retain `results[i].next` (and `rail.next`) for subsequent steps."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, applyForce, checksum, createWorld, getAngularVelocity, getLinearVelocity, setKinematicTarget, stepHydraulicWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Couple two stiff cylinders pushing a shared 10 kg carriage with a 500 N external load and verify impulse balance and convergence within `1e-7` N.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(w, { type: 'static' });\nconst carriage = addBody(w, { type: 'dynamic', mass: 10, inertia: [1], position: [0.5, 0], linearVelocity: [0.1, 0] });\napplyForce(w, carriage, [500, 0]);\nconst pins = { bodyA: base, bodyB: carriage, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 0.5 };\nconst drives = [6e6, 7e6].map((p) => ({\n  attachment: pins,\n  options: { supply: 12e6, tank: 1e5, rod: 0, damping: 1e5, relief: { piston: { crackingPressure: 4.9e6, conductance: 1e-10 } } },\n  state: { spool: 0, pressures: [p, 3e6] },\n  command: 0,\n}));\nconst out = stepHydraulicWorld(w, drives, 0.01);\nconst v = getLinearVelocity(w, carriage)[0];\nconst impulseErr = Math.abs(10 * (v - 0.1) - 0.01 * (500 + out.results[0].force + out.results[1].force));\nassert.ok(out.residual <= 1e-7);\nassert.ok(impulseErr < 1e-6);\nassert.equal(w.steps, 1);\nconsole.log(out.iterations, out.residual < 1e-7, w.steps);",
+      "executed": true,
+      "output": "4 true 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Couple a reversible 3-D rotary machine on a continuous hinge sharing a pressure rail (no cylinders) and verify angular momentum conservation.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst housing = addBody(w, { type: 'dynamic', mass: 1, inertia: [0.4, 0.4, 0.4], angularVelocity: [0, 10, 0] });\nconst rotor = addBody(w, { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1], angularVelocity: [0, 100, 0] });\nconst shaft = addJoint(w, { bodyA: housing, bodyB: rotor, type: 'hinge', anchorA: [0, 0, 0], axis: [0, 1, 0], continuousAngle: true });\nconst rail = { options: { supply: 12e6, tank: 1e5, volume: 4e-4, bulk: 2.5e8 }, state: { spool: 0, pressure: 5.1e6 }, command: 0 };\nconst out = stepHydraulicWorld(w, [], 0.001, { rail, machines: [{ shaft, options: { displacement: 4e-6, leakage: 5e-12, damping: 0.02 } }] });\nconst L = 0.4 * getAngularVelocity(w, housing)[1] + 0.1 * getAngularVelocity(w, rotor)[1];\nassert.ok(Math.abs(L - 14) < 1e-6);\nassert.ok(out.torqueResidual <= 1e-9);\nassert.ok(out.rail.next.pressure > 5.1e6);\nconsole.log(L.toFixed(6), out.rail.next.pressure.toFixed(0));",
+      "executed": true,
+      "output": "14.000000 5308018"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A prescribed kinematic target drives swept pin volume using actual travel (`stroke / dt`) even when `terminalSpeed` is zero, and input `drive.state` stays immutable.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(w, { type: 'static' });\nconst ram = addBody(w, { type: 'kinematic-position', position: [0.5, 0] });\nconst drive = { attachment: { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 0.5 }, options: { supply: 12e6, tank: 1e5 }, state: { spool: 0, pressures: [3.3e6, 4.4e6] }, command: 0 };\nsetKinematicTarget(w, ram, [0.5001, 0]);\nconst out = stepHydraulicWorld(w, [drive], 0.01);\nconst r = out.results[0];\nassert.ok(Math.abs(r.speed - 0.01) < 1e-9);\nassert.equal(r.terminalSpeed, 0);\nassert.equal(drive.state.pressures[0], 3.3e6);\nconsole.log(r.speed.toFixed(4), r.terminalSpeed, drive.state.pressures[0]);",
+      "executed": true,
+      "output": "0.0100 0 3300000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Overtravelled chamber motion rejects the step atomically, preserving `checksum(world)`.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(w, { type: 'static' });\nconst ram = addBody(w, { type: 'kinematic-position', position: [0.5, 0] });\nconst drive = { attachment: { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 0.5 }, options: { supply: 12e6, tank: 1e5 }, state: { spool: 0, pressures: [3.3e6, 4.4e6] }, command: 0 };\nsetKinematicTarget(w, ram, [0.8, 0]);\nconst before = checksum(w);\nlet msg = '';\ntry { stepHydraulicWorld(w, [drive], 0.01); } catch (e) { msg = e.name + ': ' + e.message; }\nassert.equal(msg, 'RangeError: hydraulic chamber travel exceeded');\nassert.equal(checksum(w), before);\nconsole.log(msg, '|', checksum(w) === before);",
+      "executed": true,
+      "output": "RangeError: hydraulic chamber travel exceeded | true"
+    }
+  ],
+  "seeAlsoText": "See [`stepScenarioHydraulics`](stepScenarioHydraulics.md) for scenario-level named hydraulics, [`stepHydraulicNetwork`](stepHydraulicNetwork.md) for the fluid network solve, [`applyHydraulicActuator`](applyHydraulicActuator.md) for explicit start-of-step load queuing, and [`getHydraulicMotion`](getHydraulicMotion.md) for pin kinematics.",
+  "seeAlso": [
+    "stepScenarioHydraulics",
+    "stepHydraulicNetwork",
+    "applyHydraulicActuator",
+    "getHydraulicMotion"
+  ]
+}

@@ -44,6 +44,7 @@ import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../co
 import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt, projectLockedVelocity, type AxisLocks } from '../world/mobility';
+import type { JointThresholdSample } from '../world/events';
 import { partition, takesImpulse } from './partition';
 import { idlerBlock, pinBlock } from './joint-block';
 import { webBlock, type WebGeometry } from './web-block';
@@ -710,7 +711,12 @@ export type JointRowBuilder = (
   dt: number,
   response?: StepHooks['jointResponse'],
   deferCorrection?: boolean
-) => { rows: Row[]; finish: () => void; relax?: () => void };
+) => {
+  rows: Row[];
+  finish: () => void;
+  relax?: () => void;
+  readonly thresholdSamples?: readonly JointThresholdSample[];
+};
 
 /**
  * Assemble and warm start rows. After solveRows, finish() records velocities,
@@ -1229,7 +1235,15 @@ export function prepareConstraints(
     points,
   };
   const needsRelaxation = !!schedule || !!joints.relax || (!!relaxation && !!points.length);
-  return { batch, bodies, bodyOf, finish, writeVelocities, needsRelaxation };
+  return {
+    batch,
+    bodies,
+    bodyOf,
+    finish,
+    writeVelocities,
+    needsRelaxation,
+    jointThresholdSamples: joints.thresholdSamples,
+  };
 
   function writeVelocities() {
     const { linearVelocity, angularVelocity } = world.bodies.fields;

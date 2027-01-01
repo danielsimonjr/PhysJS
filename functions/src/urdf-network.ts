@@ -279,9 +279,16 @@ export function composeTransmissionNetworks(
     // Composed Jacobian: R_comp = R_next * R_prevAligned (cNext.m x cPrev.n).
     const rComp = Array.from({ length: cNext.m }, (_, i) =>
       Array.from({ length: cPrev.n }, (_, j) => {
-        let sum = 0;
-        for (let k = 0; k < cNext.n; k++) sum += cNext.r[i]![k]! * rPrevAligned[k]![j]!;
-        return checkedFinite('composed matrix entry', sum);
+        let sum = 0,
+          gross = 0;
+        for (let k = 0; k < cNext.n; k++) {
+          const term = cNext.r[i]![k]! * rPrevAligned[k]![j]!;
+          sum += term;
+          gross += Math.abs(term);
+        }
+        // Terms that cancel leave rounding noise, which would couple independent ports.
+        const noise = (cNext.n + 2) * Number.EPSILON * gross;
+        return Math.abs(sum) <= noise ? 0 : checkedFinite('composed matrix entry', sum);
       })
     );
     // Effective joint offset: q_eff = q_prev + R_prevAligned^+ * q_next.
@@ -292,11 +299,9 @@ export function composeTransmissionNetworks(
     // A square stage of full rank absorbs every offset.
     const reconstructed =
       cPrev.m > cPrev.n ? mulMatVec(cPrev.q, mulMatTVec(cPrev.q, alignedOffsetsInPrevOrder)) : [];
-    for (let k = 0; k < reconstructed.length; k++) {
-      const diff = Math.abs(reconstructed[k]! - alignedOffsetsInPrevOrder[k]!);
-      if (diff > 1e-9 * Math.max(1, Math.abs(alignedOffsetsInPrevOrder[k]!)))
-        throw new RangeError('inconsistent intermediate stage offset');
-    }
+    const error = reconstructed.map((x, k) => x - alignedOffsetsInPrevOrder[k]!);
+    if (Math.hypot(...error) > 1e-9 * Math.hypot(...alignedOffsetsInPrevOrder))
+      throw new RangeError('inconsistent intermediate stage offset');
     const offsets = cPrev.offsets.map((q, i) => checkedFinite('composed offset', q + deltaQ[i]!));
     current = createTransmissionNetwork({
       name: s === stages.length - 1 ? name : `${name}_stage_${s}`,
@@ -309,7 +314,11 @@ export function composeTransmissionNetworks(
   return current.name === name ? current : createTransmissionNetwork({ ...current, name });
 }
 
-/** Transform actuator states (length M) to joint states (length N) via q = R^+ a + offsets, tau_j = R^T tau_a. */
+/**
+ * Transform actuator states (length M) to joint states (length N) via q = R^+ a + offsets, tau_j = R^T tau_a.
+ * Positions and speeds that no joint motion can produce (possible when M > N) are projected to the
+ * least-squares motion. Power is conserved only for consistent speeds.
+ */
 export function transmissionNetworkToJoints(
   network: TransmissionNetwork,
   actuatorStates: readonly TransmissionState[]
@@ -431,6 +440,8 @@ export function getUrdfTransmissionNetworkState(
  * position targets that do not agree use the least-squares joint motion.
  *
  * Returns the actuator efforts in effort mode, and the actuator speeds in speed and position mode.
+ * The efforts are the accepted command, including a part that cancels between actuators (pre-tension).
+ * That part applies no joint load.
  * Omit `command` to release all joints in the network. A rejected command changes nothing.
  */
 export function commandUrdfTransmissionNetwork(
@@ -508,9 +519,9 @@ export function commandUrdfTransmissionNetwork(
         jointCaps?.[i] ?? Infinity,
         robot.ratings.get(network.joints[i]!)?.effort ?? Infinity
       );
-      // Opposing actuators or a composed matrix can leave rounding noise in place of zero.
-      // It must not saturate a cap.
-      const gross = Math.hypot(...c.r.map((row) => row[i]!)) * Math.hypot(...requested);
+      // Opposing actuators can leave rounding noise in place of zero. It must not saturate a
+      // cap. Only the terms of this joint set the scale: another channel can be far larger.
+      const gross = c.r.reduce((sum, row, k) => sum + Math.abs(row[i]! * requested[k]!), 0);
       if (Math.abs(eff) > 1e-12 * gross)
         effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
     }

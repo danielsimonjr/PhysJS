@@ -259,7 +259,7 @@ The [motion samples](../../functions/tests/fixtures/chrono-urdf-paired.csv) use 
 
 Use `createTransmissionNetwork` when a drive has more than two joints, or more actuators than joints. Each row of `matrix` gives one actuator: `a = R (q − offsets)`. The matrix needs at least as many rows as columns and full column rank. The rank test scales each column first, so joints in metres and radians can be mixed.
 
-- `transmissionNetworkToJoints` and `transmissionNetworkToActuators` convert states. Joint effort is `Rᵀ` times actuator effort, which conserves power.
+- `transmissionNetworkToJoints` and `transmissionNetworkToActuators` convert states. Joint effort is `Rᵀ` times actuator effort. This conserves power when a joint motion can produce the actuator speeds. With more actuators than joints, other positions and speeds are projected to the least-squares joint motion, and the power then differs.
 - With more actuators than joints, the joint-to-actuator effort map has the smallest norm. Add `nullspaceEffort` for tendon pre-tension. Only the part that applies no joint load is used.
 - `composeTransmissionNetworks` joins stages by port name.
 - `commandUrdfTransmissionNetwork` commands all joints of the network together. It returns actuator efforts in effort mode and actuator speeds in the other modes. One common factor limits all efforts. Speed and position limits apply to each joint separately.

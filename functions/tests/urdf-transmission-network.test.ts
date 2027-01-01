@@ -437,7 +437,7 @@ describe('General N x M URDF transmission networks', () => {
       })
     ).toEqual([3, 1]);
 
-    // Composition leaves 5.6e-17 in place of a zero matrix entry.
+    // The terms 3 x 0.1 and -0.3 of this composition cancel. Rounding must not couple the ports.
     const composed = composeTransmissionNetworks('composed', [
       net,
       createTransmissionNetwork({
@@ -450,6 +450,7 @@ describe('General N x M URDF transmission networks', () => {
         ],
       }),
     ]);
+    expect(composed.matrix[0]![1]).toBe(0);
     expect(
       commandUrdfTransmissionNetwork(load(), composed, {
         mode: 'effort',
@@ -457,6 +458,50 @@ describe('General N x M URDF transmission networks', () => {
         maxJointEffort: [10, 0],
       })
     ).toEqual([3, 0]);
+  });
+
+  it('scales by a saturated joint when another channel is many orders larger', () => {
+    const net = createTransmissionNetwork({
+      name: 'mixed',
+      joints: ['j1', 'j2'],
+      actuators: ['a1', 'a2'],
+      matrix: [
+        [1e6, 0],
+        [0, 1e-6],
+      ],
+    });
+    const efforts = commandUrdfTransmissionNetwork(load(), net, {
+      mode: 'effort',
+      target: [1e-6, 1e6],
+      maxJointEffort: [0.5, 100],
+    })!;
+    expect(efforts[0]! / 5e-7).toBeCloseTo(1, 12);
+    expect(efforts[1]! / 5e5).toBeCloseTo(1, 12);
+  });
+
+  it('rejects a small intermediate offset that the previous stage cannot absorb', () => {
+    const next = (offsets: number[]) =>
+      createTransmissionNetwork({
+        name: 'next',
+        joints: ['a1', 'a2'],
+        actuators: ['b1', 'b2'],
+        matrix: [
+          [1e12, 0],
+          [0, 1e12],
+        ],
+        offsets,
+      });
+    const stage = createTransmissionNetwork({
+      name: 'pair',
+      joints: ['j1'],
+      actuators: ['a1', 'a2'],
+      matrix: [[1], [1]],
+    });
+    expect(() => composeTransmissionNetworks('bad', [stage, next([0, 1e-10])])).toThrow(
+      /inconsistent/
+    );
+    const good = composeTransmissionNetworks('good', [stage, next([1e-10, 1e-10])]);
+    expect(good.offsets![0]! / 1e-10).toBeCloseTo(1, 12);
   });
 
   it('uses the least-squares motion for speed targets that do not agree', () => {

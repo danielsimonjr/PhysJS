@@ -14,7 +14,12 @@ import { resolveSolverOptions } from './create-world';
 import { emit } from './events';
 import { getBodyType, refreshDerived, setRawInertia, writeMassProperties } from './bodies';
 import { clearBodyImpulses, recomputeMass, reframeBodyForMass } from './colliders';
-import { readManualMass, resolveInertia, type SingularInertiaPolicy } from './inertia';
+import {
+  rawTensorInBody,
+  readManualMass,
+  resolveInertia,
+  type SingularInertiaPolicy,
+} from './inertia';
 import { packHandle, requireSlot } from './handles';
 import { readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -31,13 +36,21 @@ export interface AxisLocks {
 
 /** Options for {@link setAxisLocks}. */
 export interface SetAxisLocksOptions {
-  /** Allow storing locks on static or kinematic bodies (applied when retyped to dynamic). Default false. */
+  /**
+   * Allow storing locks on static or kinematic bodies. They stop a
+   * `kinematic-velocity` body on the locked axes at once. A `kinematic-position`
+   * body still reaches its target. Keep them through a later type change with
+   * {@link SetBodyTypeOptions.preserveLocks}. Default false.
+   */
   readonly allowPrescribed?: boolean;
 }
 
 /** Options for {@link setBodyType}. */
 export interface SetBodyTypeOptions {
-  /** Preserve existing motion locks across body type transitions instead of clearing them. Default false. */
+  /**
+   * Preserve existing motion locks across body type transitions instead of
+   * clearing them. They also act on a `kinematic-velocity` body. Default false.
+   */
   readonly preserveLocks?: boolean;
 }
 
@@ -286,7 +299,9 @@ export function setMassProperties(
 
   commitFrame?.();
   writeMassProperties(world, slot, storedMass, resolved.inertia);
-  setRawInertia(world, body, resolved.rawTensor);
+  // Three moments are along the principal axes of the mass frame. A matrix is in body axes.
+  const frame = resolved.isMatrix ? undefined : world.bodies.massFrames?.get(body)?.rotation;
+  setRawInertia(world, body, rawTensorInBody(resolved.rawTensor, frame));
   refreshDerived(world, slot);
   clearBodyImpulses(world, body);
   wakeSlot(world, slot);

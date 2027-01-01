@@ -19,7 +19,10 @@ export interface BodyMassProperties {
   readonly effectiveWorldInverseInertia: number[][];
   /** Pseudoinverse on the mobile angular subspace, in kg m². */
   readonly effectiveAngularInertia: number[][];
-  /** Authored symmetrized 3x3 inertia tensor (in body coordinates) when supplied via 3x3 or singular input. */
+  /**
+   * Authored symmetrized 3x3 inertia tensor in body coordinates, when supplied via
+   * 3x3 or singular input. Absent for an infinite moment about a turned principal axis.
+   */
   readonly rawInertiaTensor?: number[][];
 }
 

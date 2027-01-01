@@ -410,4 +410,64 @@ describe('spin-only, translate-only and immobile dynamic bodies', () => {
     removeBody(w, b3);
     expect(w.bodies.rawInertia).toBeUndefined();
   });
+
+  it('returns singular principal moments in body coordinates when the mass frame is turned', () => {
+    const readback = (singular: 'pseudoinverse' | 'zero') => {
+      const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const b = addBody(w, {
+        type: 'dynamic',
+        mass: 2,
+        rotation: quaternionFromAxisAngle([0, 0, 1], 0.4),
+        inertiaTensor: rotatedTensor(quaternionFromAxisAngle([0, 1, 0], 0.5), [2, 4, 6]),
+      });
+      setMassProperties(w, b, 2, [0, 3, 5], { singular });
+      return { w, b, p: getBodyMassProperties(w, b) };
+    };
+    const { w, b, p } = readback('pseudoinverse');
+    const raw = p.rawInertiaTensor!;
+    // The authored tensor turned to world axes is the pseudoinverse of the measured response.
+    const R = quaternionToRotationMatrix([...getBodyOriginPose(w, b).rotation]);
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        let world = 0;
+        for (let k = 0; k < 3; k++)
+          for (let l = 0; l < 3; l++) world += R[i]![k]! * raw[k]![l]! * R[j]![l]!;
+        expect(world).toBeCloseTo(p.effectiveAngularInertia[i]![j]!, 12);
+        expect(raw[i]![j]).toBe(raw[j]![i]!);
+      }
+    expect(Math.abs(raw[0]![2]!)).toBeGreaterThan(0.1);
+    // The zero policy drops the response and keeps the same authored tensor.
+    expect(readback('zero').p.rawInertiaTensor).toEqual(raw);
+    // The body-frame tensor is valid input for the same function.
+    setMassProperties(w, b, 2, raw.flat());
+    const again = getBodyMassProperties(w, b);
+    for (let i = 0; i < 9; i++) {
+      expect(again.rawInertiaTensor!.flat()[i]!).toBeCloseTo(raw.flat()[i]!, 12);
+      expect(again.effectiveWorldInverseInertia.flat()[i]!).toBeCloseTo(
+        p.effectiveWorldInverseInertia.flat()[i]!,
+        12
+      );
+    }
+  });
+
+  it('omits the raw tensor for an infinite moment about a turned principal axis', () => {
+    const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const plain = addBody(w, { type: 'dynamic', mass: 2, inertia: [1, 1, 1] });
+    setMassProperties(w, plain, 2, [Infinity, 3, 5]);
+    expect(getBodyMassProperties(w, plain).rawInertiaTensor).toEqual([
+      [Infinity, 0, 0],
+      [0, 3, 0],
+      [0, 0, 5],
+    ]);
+    const turned = addBody(w, {
+      type: 'dynamic',
+      mass: 2,
+      inertiaTensor: rotatedTensor(quaternionFromAxisAngle([0, 1, 0], 0.5), [2, 4, 6]),
+    });
+    expect(getBodyMassProperties(w, turned).rawInertiaTensor).toBeDefined();
+    setMassProperties(w, turned, 2, [Infinity, 3, 5]);
+    const p = getBodyMassProperties(w, turned);
+    expect('rawInertiaTensor' in p).toBe(false);
+    expect(p.principalInertia).toEqual([Infinity, 3, 5]);
+  });
 });

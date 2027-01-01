@@ -276,6 +276,9 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
     const data = new Float64Array(variables.length);
     data[0] = time;
     data.set(x, offset);
+    // A velocity that the host sets on a locked axis acts on nothing: no marker, joint or contact.
+    x = x.slice();
+    rigidEvents.projectLockedVelocities(x);
     inputRefs.forEach((ref, i) => (data[ref] = inputs[i]!));
     for (const { body, offset: i } of entries) {
       setPosition(world, body, x.subarray(i, i + dims));
@@ -401,7 +404,9 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
           return { enterEventMode: false, terminateSimulation: false };
         const world = structuredClone(base);
         world.time = time;
-        const hit = rigidEvents.needsSecondaryEvent(world, x, rigidModes);
+        const trial = x.slice();
+        rigidEvents.projectLockedVelocities(trial);
+        const hit = rigidEvents.needsSecondaryEvent(world, trial, rigidModes);
         return { enterEventMode: hit, terminateSimulation: false };
       },
       setTime(t) {

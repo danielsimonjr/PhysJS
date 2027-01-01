@@ -1391,6 +1391,36 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     }
   });
 
+  it('ignores a velocity on a locked axis in joint loads, markers and indicators', () => {
+    const { model, unit, rates } = launch(
+      [frame, { ...free, axisLocks: { translation: [true, false, false] } }],
+      [
+        { id: 'base', asset: 'frame' },
+        { id: 'b', asset: 'solid', position: [1, 1, 0] },
+      ],
+      [
+        {
+          id: 'damper',
+          type: 'spring',
+          bodyA: 'base',
+          bodyB: 'b',
+          anchorA: [0, 0, 0],
+          anchorB: [1, 1, 0],
+          restLength: Math.SQRT2,
+          stiffness: 1,
+          damping: 4,
+        },
+      ],
+      [0, 0, 0]
+    );
+    const state = unit.getContinuousStates();
+    state[7] = 3;
+    unit.setContinuousStates(state);
+    expect(rates()[8]).toBeCloseTo(0, 12);
+    const speed = model.description.variables.find((v) => v.name === 'b.pos_dt.x')!;
+    expect(unit.getFloat64(Uint32Array.of(speed.reference))[0]).toBe(0);
+  });
+
   it('removes only the contact of the pair for a filter joint', () => {
     const { model, host } = launch(
       [ground(), solid({ type: 'sphere', radius: 0.5 })],

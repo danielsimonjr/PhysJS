@@ -242,6 +242,7 @@ export function wrenchRow(
     },
   };
 }
+/** The signed impulse response for a constraint that involves a multibody link. */
 export type LinkRow = ReturnType<typeof wrenchRow>;
 
 /**

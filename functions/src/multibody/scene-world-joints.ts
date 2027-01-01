@@ -32,6 +32,7 @@ const SUPPORTED_BRIDGE_TYPES = new Set(['fixed', 'hinge', 'spherical', 'distance
 
 type Component = 'motor' | 'spring';
 
+/** A mapped-link joint constraint with a target, compliance, and impulse bounds. */
 export interface BridgeJointRow {
   readonly row: LinkRow;
   readonly target: number;

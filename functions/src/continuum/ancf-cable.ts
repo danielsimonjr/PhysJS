@@ -563,8 +563,7 @@ export function ancfCableSection(s: Model, index: number, t: number) {
     const change = s.displacement[tb]! - s.displacement[ta]!;
     const wA = s.velocity[ta]!;
     const wB = s.velocity[tb]!;
-    twist =
-      (1 - t) * (s.rest[ta]! + s.displacement[ta]!) + t * (s.rest[tb]! + s.displacement[tb]!);
+    twist = (1 - t) * (s.rest[ta]! + s.displacement[ta]!) + t * (s.rest[tb]! + s.displacement[tb]!);
     twistRate = (1 - t) * wA + t * wB;
     torsionStrain = (restChange + change) / e.length;
     torsionStrainRate = (wB - wA) / e.length;

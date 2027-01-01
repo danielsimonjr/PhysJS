@@ -628,7 +628,7 @@ export interface StepHooks extends PairHooks {
 /** Resolve the material rule and any validated per-contact override. */
 export function material(
   world: World,
-  m: ContactManifold,
+  m: Pick<ContactManifold, 'colliderA' | 'colliderB'>,
   name: MaterialFieldName,
   overrides?: ContactMaterial
 ): number {

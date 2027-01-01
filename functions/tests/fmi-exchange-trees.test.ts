@@ -253,7 +253,6 @@ it('uses world and parent angular velocities for floating and spherical quaterni
 it('rejects unsupported impulse laws before emitting XML', () => {
   const spec = { modelIdentifier: 'Stop', ports: [marker] };
   for (const links of [
-    [{ ...rotor, limits: [-1, 1] }],
     [{ ...rotor, type: 'spherical' as const, coneAngle: 0 }],
     [rotor, { ...rotor, id: 'b', mimic: { joint: 'a', backlash: 0.05 } }],
   ])

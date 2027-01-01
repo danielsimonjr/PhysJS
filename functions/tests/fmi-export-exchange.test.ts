@@ -163,23 +163,43 @@ it('includes damping, persistent loads, separate bodies and authored marker load
     1, 2, 2, 0.8, -0.4, 0.5, 2, 0, 0, 0, 0, 0,
   ]);
 });
-it('refuses interacting collision shapes and discontinuous constraints in the continuous export', () => {
+it('refuses unsupported contact models, breakable joints and inconsistent initial distance constraints in model exchange', () => {
   const s = scene(2);
   const asset = s.assets[0]!;
   expect(() =>
     exportFmi3ModelExchange(
-      { ...s, assets: [{ ...asset, axisLocks: { translation: [false, true] } }] },
+      { ...s, world: { ...s.world, solver: { contactForceModel: 'hertz' } } },
       options(2)
     )
-  ).toThrow('locks');
+  ).toThrow('SMC');
   expect(() =>
     exportFmi3ModelExchange(
       {
         ...s,
-        assets: [{ ...asset, colliders: [{ shape: { type: 'circle', radius: 1 }, density: 1 }] }],
-        instances: [...s.instances, { id: 'second', asset: 'rotor' }],
+        assets: [{ ...asset, body: { type: 'kinematic-position' } }],
+      },
+      { modelIdentifier: 'Kin2', ports: [{ name: 'rim', body: 'wheel' }] }
+    )
+  ).toThrow('dynamic or velocity-driven');
+  expect(() =>
+    exportFmi3ModelExchange(
+      {
+        ...s,
+        assets: [asset, { id: 'anchor', body: { type: 'static' } }],
+        instances: [...s.instances, { id: 'post', asset: 'anchor', position: [1, 0] }],
+        joints: [
+          {
+            id: 'rod',
+            type: 'distance',
+            bodyA: 'post',
+            bodyB: 'wheel',
+            anchorA: [1, 0],
+            anchorB: [0, 0],
+            restLength: 2,
+          },
+        ],
       },
       options(2)
     )
-  ).toThrow('collision');
+  ).toThrow('restLength');
 });

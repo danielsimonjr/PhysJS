@@ -134,7 +134,7 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       hoses: [0, 0],
       bulk: [1.5e9, 1.5e8, 3.15e10],
       // The narrow throttle cannot refill the line while the valve drains it to the tank.
-      throttle: { volume: 1e-4, diameter: 1e-4 },
+      throttle: { volume: 4e-5, diameter: 1e-4 },
     };
     const state = { spool: -1, pressures: [5e6, 5e6, 1e5] };
     const motion = { stroke: 0, speed: 0, command: -1 };

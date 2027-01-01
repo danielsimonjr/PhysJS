@@ -51,7 +51,7 @@ interface BoxSweepState
 <a id="member-launchbounds"></a>
 - `readonly launchBounds?: ReadonlyMap<ColliderHandle, Aabb>` — Recorded shape launch boxes, including unpadded endpoints after a free sweep. Keyed by each native dynamic shape's first collider. Older checkpoints reconstruct speculative launch boxes from the current body poses.
 <a id="member-discovery"></a>
-- `readonly discovery: { readonly trees: { root: number; readonly free: number[]; readonly nodes: Map<number, { parent: number; bounds: Aabb; enlarged?: boolean; children?: [number, number]; collider?: ColliderHandle; }>...` — Target proxy traversal for callbacks and the bounded sensor hit buffer.
+- `readonly discovery: { readonly trees: { root: number; readonly free: number[]; readonly nodes: Map<number, { parent: number; bounds: Aabb; enlarged?: boolean; children?: [number, number]; collider?: ColliderHandle; }>; }[]; readonly moves: ColliderHandle[]; }` — Target proxy traversal for callbacks and the bounded sensor hit buffer.
 
 ## See Also
 

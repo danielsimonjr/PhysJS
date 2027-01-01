@@ -48,7 +48,44 @@ type ScenarioSoftMesh =
       readonly vertices: readonly NumericInput[];
       readonly triangles: readonly NumericInput[];
     }
-  | ...
+  | {
+      readonly type: 'rope';
+      readonly start: NumericInput;
+      readonly end: NumericInput;
+      readonly particles: number;
+    }
+  | {
+      readonly type: 'grid';
+      readonly center: NumericInput;
+      readonly halfExtents: NumericInput;
+      readonly counts: NumericInput;
+    }
+  | {
+      readonly type: 'clothAnisotropic';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+      readonly warp: SoftSpring;
+      readonly weft: SoftSpring;
+      readonly shear: SoftSpring;
+    }
+  | {
+      readonly type: 'cloth';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+    }
+  | {
+      readonly type: 'disk';
+      readonly center: NumericInput;
+      readonly radius: number;
+      readonly particles: number;
+    }
+  | ({ readonly type: 'mesh'; readonly shapeMatching?: SoftSpring | false } & SoftMesh);
 ```
 
 ## See Also

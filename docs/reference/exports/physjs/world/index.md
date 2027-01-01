@@ -161,7 +161,7 @@
 | [`stepWithReports`](stepWithReports.md) | function | Run a rigid step and copy the frame's notifications. Pass a WASM or worker stepper as the third argument to collect the same information on  |
 | [`VoxelData`](VoxelData.md) | type | Rows and packed integers are grid indices. Packed floats are sample points relative to the grid origin, converted by flooring each coordinat |
 | [`VoxelEdit`](VoxelEdit.md) | interface | Change to one cell of a voxel grid. |
-| [`VoxelOptions`](VoxelOptions.md) | interface | Settings for a grid of voxel colliders. |
+| [`VoxelOptions`](VoxelOptions.md) | interface | `interface VoxelOptions` holds the optional settings for the colliders that `voxels` and `addVoxelGrid` make: the grid origin, the material  |
 | [`voxels`](voxels.md) | function | `voxels(data, voxelSize, options?)` packs filled cells into boxes and returns one collider descriptor for each box. It does not use a world. |
 | [`wakeTouching`](wakeTouching.md) | function | Wakes sleeping dynamic bodies touching `body` through non-sensor contacts (and, unless `propagate: false`, any sleeping dynamic bodies trans |
 | [`WakeTouchingOptions`](WakeTouchingOptions.md) | interface | Options for {@link wakeTouching}. |

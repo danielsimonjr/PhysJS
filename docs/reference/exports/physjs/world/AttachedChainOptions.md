@@ -69,7 +69,7 @@ interface AttachedChainOptions
 <a id="member-surfacevelocity"></a>
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>

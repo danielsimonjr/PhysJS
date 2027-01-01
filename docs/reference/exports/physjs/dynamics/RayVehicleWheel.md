@@ -33,7 +33,7 @@ interface RayVehicleWheel
 ## Public Members
 
 <a id="member-options"></a>
-- `options: { maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; frictionSlip: number; sideStiffness: number; steering: number; engineForce: number; brake: number;...` — *Unverified: no doc comment*
+- `options: { maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; frictionSlip: number; sideStiffness: number; steering: number; engineForce: number; brake: number; anchor: number[]; direction: number[]; axle: number[]; restLength: number; radius: number; }` — *Unverified: no doc comment*
 <a id="member-rotation"></a>
 - `rotation: number` — Accumulated rolling angle, radians.
 <a id="member-deltarotation"></a>

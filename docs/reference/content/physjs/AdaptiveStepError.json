@@ -18,14 +18,14 @@
     {
       "section": "Basic Examples",
       "description": "Make the error from a report and read its message.",
-      "input": "const report = {\n  method: 'sdirk2',\n  reason: 'minimum-step',\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 90,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n};\nconst error = new AdaptiveStepError(report);\nconst { name, message } = error;\nassert.equal(name, 'AdaptiveStepError');\nassert.equal(message, 'Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps');\nconsole.log(name, '|', message);",
+      "input": "const report = {\n  method: 'sdirk2' as const,\n  reason: 'minimum-step' as const,\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 90,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n};\nconst error = new AdaptiveStepError(report);\nconst { name, message } = error;\nassert.equal(name, 'AdaptiveStepError');\nassert.equal(message, 'Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps');\nconsole.log(name, '|', message);",
       "executed": true,
       "output": "AdaptiveStepError | Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps"
     },
     {
       "section": "Scope",
       "description": "Catch the error of `stepAdaptive`. One attempt is allowed, so the reason is `attempt-limit` with 1 rejected step.",
-      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nsolid.displacement[3] = 0.1;\nlet report;\ntry {\n  stepAdaptive(solid, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });\n} catch (error) {\n  if (!(error instanceof AdaptiveStepError)) throw error;\n  report = error.report;\n}\nassert.equal(report.reason, 'attempt-limit');\nassert.deepEqual([report.accepted, report.rejected], [0, 1]);\nconsole.log(report.reason, report.accepted, report.rejected);",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nsolid.displacement[3] = 0.1;\nlet report;\ntry {\n  stepAdaptive(solid, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });\n} catch (error) {\n  if (!(error instanceof AdaptiveStepError)) throw error;\n  report = error.report;\n}\nassert.ok(report);\nassert.equal(report.reason, 'attempt-limit');\nassert.deepEqual([report.accepted, report.rejected], [0, 1]);\nconsole.log(report.reason, report.accepted, report.rejected);",
       "executed": true,
       "output": "attempt-limit 0 1"
     },
@@ -39,14 +39,14 @@
     {
       "section": "Properties and Relations",
       "description": "The class is a `RangeError`, so a general handler also catches it.",
-      "input": "const report = {\n  method: 'sdirk2',\n  reason: 'minimum-step',\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 90,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n};\nconst error = new AdaptiveStepError(report);\nconst checks = [error instanceof RangeError, error instanceof AdaptiveStepError];\nassert.deepEqual(checks, [true, true]);\nconsole.log(checks);",
+      "input": "const report = {\n  method: 'sdirk2' as const,\n  reason: 'minimum-step' as const,\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 90,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n};\nconst error = new AdaptiveStepError(report);\nconst checks = [error instanceof RangeError, error instanceof AdaptiveStepError];\nassert.deepEqual(checks, [true, true]);\nconsole.log(checks);",
       "executed": true,
       "output": "[true,true]"
     },
     {
       "section": "Possible Issues",
       "description": "A tolerance that is too strict is not a solver failure. The `cause` is then `undefined`, and the report explains the error: 0 solver failures.",
-      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nsolid.displacement[3] = 0.1;\nlet caught;\ntry {\n  stepAdaptive(solid, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (error) {\n  caught = error;\n}\nconst { reason, solverFailures, lastError } = caught.report;\nassert.equal(caught.cause, undefined);\nassert.equal(reason, 'minimum-step');\nassert.equal(solverFailures, 0);\nassert.ok(lastError > 1);\nconsole.log(reason, solverFailures, caught.cause === undefined);",
+      "input": "const solid = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\nsolid.displacement[3] = 0.1;\nlet caught;\ntry {\n  stepAdaptive(solid, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (error) {\n  caught = error;\n}\nassert.ok(caught instanceof AdaptiveStepError);\nconst { reason, solverFailures, lastError } = caught.report;\nassert.equal(caught.cause, undefined);\nassert.equal(reason, 'minimum-step');\nassert.equal(solverFailures, 0);\nassert.ok(lastError > 1);\nconsole.log(reason, solverFailures, caught.cause === undefined);",
       "executed": true,
       "output": "minimum-step 0 true"
     }

@@ -35,7 +35,7 @@ interface BoxJointState
 <a id="member-settings"></a>
 - `readonly settings?: BoxJointSettings` — *Unverified: no doc comment*
 <a id="member-nativereaction"></a>
-- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?...` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
+- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?: number; readonly springForce?: number; }` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
 <a id="member-bearingframes"></a>
 - `readonly bearingFrames?: readonly number[]` — Ordered Box3D diagnostic state. Prepared world joint frames for the two bearings.
 <a id="member-weldimpulses"></a>

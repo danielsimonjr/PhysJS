@@ -43,7 +43,7 @@ interface TrackDistanceIdlerState
 <a id="member-bearing"></a>
 - `readonly bearing: { readonly force: number[]; readonly torque: number[]; }` — *Unverified: no doc comment*
 <a id="member-tensioner"></a>
-- `readonly tensioner: { readonly length: number; readonly speed: number; readonly prescribed: number; readonly distance: number; readonly remaining: number; readonly reaction: readonly number[]; readonly force: number; ...` — *Unverified: no doc comment*
+- `readonly tensioner: { readonly length: number; readonly speed: number; readonly prescribed: number; readonly distance: number; readonly remaining: number; readonly reaction: readonly number[]; readonly force: number; readonly carrierTorque: number; readonly armTorque: number; }` — *Unverified: no doc comment*
 
 ## See Also
 

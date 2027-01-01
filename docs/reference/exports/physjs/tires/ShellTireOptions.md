@@ -53,7 +53,7 @@ interface ShellTireOptions
 <a id="member-pressuredistribution"></a>
 - `readonly pressureDistribution?: "consistent" | "equal"` — Share panel pressure equally between corners or use consistent shape weights (default).
 <a id="member-contact"></a>
-- `readonly contact?: { readonly distribution?: "node" | "area"; readonly widthSamples?: number; readonly samples?: number; readonly radius?: number; readonly stiffness: number; readonly damping: number; readonly fricti...` — Optional discrete pads or area-integrated tread.
+- `readonly contact?: { readonly distribution?: "node" | "area"; readonly widthSamples?: number; readonly samples?: number; readonly radius?: number; readonly stiffness: number; readonly damping: number; readonly friction: number; readonly slipSpeed: number; }` — Optional discrete pads or area-integrated tread.
 
 ## See Also
 

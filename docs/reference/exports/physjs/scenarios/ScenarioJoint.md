@@ -159,7 +159,7 @@ interface ScenarioJoint
 <a id="member-twistlimits"></a>
 - `readonly twistLimits?: NumericInput` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | ... 7 more ... | "p...` — Joint type: one of `JOINT_TYPES`.
+- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type: one of `JOINT_TYPES`.
 <a id="member-userdata"></a>
 - `readonly userData?: unknown` — Optional application metadata associated with this joint.
 <a id="member-enabled"></a>

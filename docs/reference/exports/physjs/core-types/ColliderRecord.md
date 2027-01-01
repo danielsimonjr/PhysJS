@@ -79,7 +79,7 @@ interface ColliderRecord
 <a id="member-restitution"></a>
 - `readonly restitution: number` — Restitution.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-onesided"></a>
 - `readonly oneSided?: boolean` — For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)).
 <a id="member-cornerpolicy"></a>

@@ -43,7 +43,12 @@ type Ros2Type =
   | 'geometry_msgs/msg/Twist'
   | 'tf2_msgs/msg/TFMessage'
   | 'nav_msgs/msg/Odometry'
- ...
+  | 'sensor_msgs/msg/Imu'
+  | 'sensor_msgs/msg/MagneticField'
+  | 'sensor_msgs/msg/NavSatFix'
+  | 'sensor_msgs/msg/Image'
+  | 'sensor_msgs/msg/PointCloud2'
+  | 'sensor_msgs/msg/JointState';
 ```
 
 ## See Also

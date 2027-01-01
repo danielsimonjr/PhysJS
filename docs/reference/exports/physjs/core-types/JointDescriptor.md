@@ -33,7 +33,7 @@ interface JointDescriptor
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | ... 7 more ... | "p...` — Joint type: one of `JOINT_TYPES`.
+- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type: one of `JOINT_TYPES`.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>

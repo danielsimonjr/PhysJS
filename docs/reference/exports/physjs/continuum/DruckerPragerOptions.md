@@ -37,7 +37,7 @@ interface DruckerPragerOptions
 <a id="member-dilationangle"></a>
 - `readonly dilationAngle?: number` — Plastic potential angle in radians, from zero to frictionAngle. Defaults to associated flow.
 <a id="member-calibration"></a>
-- `readonly calibration?: "shear" | "tension" | "compression"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
+- `readonly calibration?: "compression" | "shear" | "tension"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
 <a id="member-cappressure"></a>
 - `readonly capPressure?: number` — Initial hydrostatic compressive cap yield pressure in Pa (> 0). Bounds meanStress >= −p_c.
 <a id="member-caphardening"></a>

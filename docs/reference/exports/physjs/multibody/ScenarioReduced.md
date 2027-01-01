@@ -33,7 +33,7 @@ interface ScenarioReduced
 ## Public Members
 
 <a id="member-mechanisms"></a>
-- `readonly mechanisms: readonly { readonly id: string; readonly model: MultibodyDescriptor; readonly proxies?: readonly { readonly link: string; readonly colliders: readonly ColliderDescriptor[]; }[]; readonly selfCollis...` — *Unverified: no doc comment*
+- `readonly mechanisms: readonly { readonly id: string; readonly model: MultibodyDescriptor; readonly proxies?: readonly { readonly link: string; readonly colliders: readonly ColliderDescriptor[]; }[]; readonly selfCollision?: MultibodySceneEntry["selfCollision"]; }[]` — *Unverified: no doc comment*
 <a id="member-shaftnetwork"></a>
 - `readonly shaftNetwork?: MultibodyShaftDevices & { readonly ports: readonly { readonly id: string; readonly scene: string; readonly link: string; }[]; }` — *Unverified: no doc comment*
 <a id="member-joints"></a>

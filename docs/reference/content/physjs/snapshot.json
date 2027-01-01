@@ -62,7 +62,7 @@
     {
       "section": "Possible Issues",
       "description": "A snapshot of a 2-D world does not fit a 3-D world. `restore` throws a `RangeError`.",
-      "input": "const saved = snapshot(createWorld({ dims: 2 }));\nconst target = createWorld({ dims: 3 });\nlet message = '';\ntry {\n  restore(target, saved);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: snapshot dims is 2; this world needs 3');\nconsole.log(message);",
+      "input": "const saved = snapshot(createWorld({ dims: 2 }));\nconst target = createWorld({ dims: 3 });\nlet message = '';\ntry {\n  restore(target, saved);\n} catch (error) {\n  assert.ok(error instanceof RangeError);\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: snapshot dims is 2; this world needs 3');\nconsole.log(message);",
       "executed": true,
       "output": "RangeError: snapshot dims is 2; this world needs 3"
     },
@@ -76,7 +76,7 @@
     {
       "section": "Possible Issues",
       "description": "A change inside a `userData` object stays after a restore into the same world, because `restore` puts the same object back. A restore from a copy of the buffer gives the saved value. The values of `hp` are 3 and 10.",
-      "input": "const world = createWorld({ dims: 2 });\nconst data = { hp: 10 };\nconst body = addBody(world, { type: 'dynamic', mass: 1, userData: data });\nconst saved = snapshot(world);\ndata.hp = 3;\nrestore(world, saved);\nconst fromBuffer = getBodyUserData(world, body).hp;\nrestore(world, saved.slice(0));\nconst fromCopy = getBodyUserData(world, body).hp;\nassert.deepEqual([fromBuffer, fromCopy], [3, 10]);\nconsole.log(fromBuffer, fromCopy);",
+      "input": "const world = createWorld({ dims: 2 });\nconst data = { hp: 10 };\nconst body = addBody(world, { type: 'dynamic', mass: 1, userData: data });\nconst saved = snapshot(world);\ndata.hp = 3;\nrestore(world, saved);\nconst fromBuffer = (getBodyUserData(world, body) as { hp: number }).hp;\nrestore(world, saved.slice(0));\nconst fromCopy = (getBodyUserData(world, body) as { hp: number }).hp;\nassert.deepEqual([fromBuffer, fromCopy], [3, 10]);\nconsole.log(fromBuffer, fromCopy);",
       "executed": true,
       "output": "3 10"
     },

@@ -14,7 +14,7 @@
 interface VoxelOptions
 ```
 
-Settings for a grid of voxel colliders.
+`interface VoxelOptions` holds the optional settings for the colliders that `voxels` and `addVoxelGrid` make: the grid origin, the material and the contact filters.
 
 ## Import
 
@@ -23,6 +23,11 @@ import type { VoxelOptions } from '@danielsimonjr/physjs';
 ```
 
 ## Details
+
+- All fields are optional. `origin` is the lower corner of cell zero in metres, and its default is zero on each axis. The default `density` is 1.
+- The settings apply to each box of the grid. One grid cannot have a different material for each cell.
+- The type accepts `userMaterialId`, but the functions do not. `voxels` and `addVoxelGrid` throw a `TypeError` when the object has this key, also with the value `undefined`.
+- To set a material ID, call `voxels` without it and add `userMaterialId` to each descriptor. Then call `addColliders`. These colliders are not an editable voxel grid.
 
 ### TypeScript signatures
 
@@ -57,9 +62,9 @@ interface VoxelOptions
 <a id="member-surfacevelocity"></a>
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-usermaterialid"></a>
-- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
+- `readonly userMaterialId?: number` — Not supported here at run time. The type gets this field from `ColliderDescriptor`, but `voxels` and `addVoxelGrid` throw a `TypeError` when it is present.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -81,9 +86,106 @@ interface VoxelOptions
 <a id="member-hitspeedthreshold"></a>
 - `readonly hitSpeedThreshold?: number` — Report impacts faster than this approach speed (m/s). Omit to opt out.
 
+## Examples
+
+Additional imports for these examples
+
+```ts
+import assert from 'node:assert/strict';
+import { addBody, addColliders, addVoxelGrid, createWorld, getCollider, getVoxelGrid, voxels } from '@danielsimonjr/physjs';
+```
+
+### Basic Examples
+
+Set the density and the friction of 2 adjacent cells. They become 1 box with both settings.
+
+**In[1]:=**
+```ts
+const boxes = voxels([[0, 0], [1, 0]], [1, 1], { density: 2, friction: 0.8 });
+const values = [boxes.length, boxes[0]?.density, boxes[0]?.friction];
+assert.deepEqual(values, [1, 2, 0.8]);
+console.log(values);
+```
+**Out[1]=**
+```text
+[1,2,0.8]
+```
+
+### Scope
+
+`origin` moves the grid. The cell `[0, 0]` of 1 m has its centre at (10.5, 0.5) m.
+
+**In[2]:=**
+```ts
+const boxes = voxels([[0, 0]], [1, 1], { origin: [10, 0] });
+const offset = boxes[0]?.offset;
+assert.deepEqual(offset, [10.5, 0.5]);
+console.log(offset);
+```
+**Out[2]=**
+```text
+[10.5,0.5]
+```
+
+### Properties and Relations
+
+`addVoxelGrid` keeps the settings in the grid record. The record has the density 2 and the restitution 0.5.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'static' });
+const id = addVoxelGrid(world, body, [[0, 0]], [1, 1], { density: 2, restitution: 0.5 });
+const settings = getVoxelGrid(world, id)?.settings;
+const values = [settings?.density, settings?.restitution];
+assert.deepEqual(values, [2, 0.5]);
+console.log(values);
+```
+**Out[3]=**
+```text
+[2,0.5]
+```
+
+### Possible Issues
+
+`userMaterialId` passes the type check, but both functions throw a `TypeError`.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'static' });
+const options = { userMaterialId: 7 };
+const expected = { name: 'TypeError', message: /^voxel options has no field "userMaterialId"/ };
+assert.throws(() => voxels([[0, 0]], [1, 1], options), expected);
+assert.throws(() => addVoxelGrid(world, body, [[0, 0]], [1, 1], options), expected);
+console.log('both calls throw a TypeError');
+```
+**Out[4]=**
+```text
+both calls throw a TypeError
+```
+
+Add the material ID to the descriptors of `voxels` instead. The collider then has the ID 7.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'static' });
+const boxes = voxels([[0, 0]], [1, 1]).map((box) => ({ ...box, userMaterialId: 7 }));
+const ids = addColliders(world, body, boxes).map((c) => getCollider(world, c)?.userMaterialId);
+assert.deepEqual(ids, [7]);
+console.log(ids);
+```
+**Out[5]=**
+```text
+[7]
+```
+
 ## See Also
 
-[`addVoxelGrid`](addVoxelGrid.md) · [`combineVoxelStates`](combineVoxelStates.md) · [`detachVoxelNeighbors`](detachVoxelNeighbors.md) · [`getBodyVoxelGrids`](getBodyVoxelGrids.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md) · [`getVoxel`](getVoxel.md)
+See [`voxels`](voxels.md) for descriptors, [`addVoxelGrid`](addVoxelGrid.md) for an editable grid, [`setVoxelGridSettings`](setVoxelGridSettings.md) to change the settings, and [`addColliders`](addColliders.md).
+
+[`voxels`](voxels.md) · [`addVoxelGrid`](addVoxelGrid.md) · [`setVoxelGridSettings`](setVoxelGridSettings.md) · [`addColliders`](addColliders.md)
 
 ## Reference
 

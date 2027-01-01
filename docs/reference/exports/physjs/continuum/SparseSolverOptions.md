@@ -33,7 +33,7 @@ interface SparseSolverOptions
 ## Public Members
 
 <a id="member-preconditioner"></a>
-- `readonly preconditioner?: "jacobi" | "none"` — Diagonal scaling is enabled by default.
+- `readonly preconditioner?: "none" | "jacobi"` — Diagonal scaling is enabled by default.
 <a id="member-relativetolerance"></a>
 - `readonly relativeTolerance?: number` — Defaults to 1e-9, relative to the norm of the free right hand side.
 <a id="member-absolutetolerance"></a>

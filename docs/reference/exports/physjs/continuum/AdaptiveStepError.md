@@ -66,8 +66,8 @@ Make the error from a report and read its message.
 **In[1]:=**
 ```ts
 const report = {
-  method: 'sdirk2',
-  reason: 'minimum-step',
+  method: 'sdirk2' as const,
+  reason: 'minimum-step' as const,
   accepted: 3,
   rejected: 12,
   solverFailures: 0,
@@ -111,6 +111,7 @@ try {
   if (!(error instanceof AdaptiveStepError)) throw error;
   report = error.report;
 }
+assert.ok(report);
 assert.equal(report.reason, 'attempt-limit');
 assert.deepEqual([report.accepted, report.rejected], [0, 1]);
 console.log(report.reason, report.accepted, report.rejected);
@@ -155,8 +156,8 @@ The class is a `RangeError`, so a general handler also catches it.
 **In[4]:=**
 ```ts
 const report = {
-  method: 'sdirk2',
-  reason: 'minimum-step',
+  method: 'sdirk2' as const,
+  reason: 'minimum-step' as const,
   accepted: 3,
   rejected: 12,
   solverFailures: 0,
@@ -198,6 +199,7 @@ try {
 } catch (error) {
   caught = error;
 }
+assert.ok(caught instanceof AdaptiveStepError);
 const { reason, solverFailures, lastError } = caught.report;
 assert.equal(caught.cause, undefined);
 assert.equal(reason, 'minimum-step');

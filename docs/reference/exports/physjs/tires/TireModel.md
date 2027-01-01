@@ -42,7 +42,13 @@ type TireModel =
             readonly model: 'pacejka';
             /** Magic Formula C and E factors for the two pure-slip curves. */
             readonly longitudinalShape?: number;
-            readonly longitudin...
+            readonly longitudinalCurvature?: number;
+            readonly lateralShape?: number;
+            readonly lateralCurvature?: number;
+            /** Small-slip pneumatic trail in metres, default zero. */
+            readonly trail?: number;
+          }
+      ));
 ```
 
 ## See Also

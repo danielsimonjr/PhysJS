@@ -41,7 +41,7 @@ interface SparseModeOptions
 <a id="member-absolutetolerance"></a>
 - `readonly absoluteTolerance?: number` — Residual scaled by the inverse square root of the mass diagonal, in 1/s². Defaults to 128 times machine epsilon times the matrix infinity norm.
 <a id="member-preconditioner"></a>
-- `readonly preconditioner?: "ic0" | "jacobi" | "none"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
+- `readonly preconditioner?: "none" | "ic0" | "jacobi"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
 
 ## See Also
 

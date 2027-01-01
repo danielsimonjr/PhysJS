@@ -39,7 +39,7 @@ interface WorldOptions
 <a id="member-integrator"></a>
 - `integrator?: "semi-implicit-euler" | "angular-momentum" | "gyroscopic-euler"` — Integrator name. Defaults to `WORLD_DEFAULTS.integrator`.
 <a id="member-solver"></a>
-- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; ... 12 more ...; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
+- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; readonly cacheContactSimplices?: boolean; readonly contactRecycleDistance?: number; readonly broadphase?: "sweep" | "tree"; readonly frictionModel?: "coulomb" | "compression" | "cone"; readonly contactForceModel?: "hertz" | "hooke" | "flores"; readonly tangentialDisplacementModel?: "none" | "oneStep" | "multiStep"; readonly adhesionModel?: "constant" | "dmt"; readonly characteristicImpactVelocity?: number; readonly characteristicRadius?: number; readonly maxLinearSpeed?: number; readonly hitSpeedThreshold?: number; readonly warmStart: boolean; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
 <a id="member-initialbodycapacity"></a>
 - `initialBodyCapacity?: number` — Bodies the store holds before it first grows. A positive integer.
 

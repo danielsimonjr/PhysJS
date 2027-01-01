@@ -57,7 +57,7 @@ interface SoftMaterial
 <a id="member-plasticmax"></a>
 - `readonly plasticMax?: number` — *Unverified: no doc comment*
 <a id="member-plasticflow"></a>
-- `readonly plasticFlow?: "both" | "tension" | "compression"` — Restrict permanent changes to tensile or compressive strain.
+- `readonly plasticFlow?: "compression" | "both" | "tension"` — Restrict permanent changes to tensile or compressive strain.
 <a id="member-plasticmodel"></a>
 - `readonly plasticModel?: "exponential" | "rapier"` — Exponential relaxation of final strain or Rapier's rate-limited initial return.
 

@@ -39,7 +39,7 @@ interface TrackPinState
 <a id="member-tension"></a>
 - `readonly tension?: number` — Signed pull on the preceding link along its local −Z, in N (double-pin and band).
 <a id="member-bushing"></a>
-- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly numbe...` — Current deformation and loss of a connected compliant bearing.
+- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly number[]; readonly tilt: number; readonly tiltSpeed: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Current deformation and loss of a connected compliant bearing.
 <a id="member-bending"></a>
 - `readonly bending?: { readonly integration: "implicit" | "sampled"; readonly deflection: number; readonly speed: number; readonly torque: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Live bending state for a connected torsion pin.
 <a id="member-force"></a>

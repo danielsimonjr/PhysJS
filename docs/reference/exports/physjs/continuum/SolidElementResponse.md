@@ -38,7 +38,11 @@ type SolidElementResponse =
       piola: number[][];
       /** Cauchy stress in Pa. The Chrono 10 nominal stress push-forward can be nonsymmetric. */
       stress: number[][];
-      /** Local frame and stress for the ...
+      /** Local frame and stress for the corotational material. */
+      corotational?: CorotationalStress;
+      enhancement?: HexaStrainResult;
+      mooneyRivlin?: MooneyRivlinResponse;
+    });
 ```
 
 ## See Also

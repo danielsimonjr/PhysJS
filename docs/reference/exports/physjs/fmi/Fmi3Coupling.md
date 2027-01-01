@@ -33,7 +33,7 @@ interface Fmi3Coupling
 ## Public Members
 
 <a id="member-session"></a>
-- `readonly session: { canRestore: boolean; read: (name: string) => Fmi3Value; real: (name: string) => number; ... 14 more ...; ended: boolean; }` — *Unverified: no doc comment*
+- `readonly session: { canRestore: boolean; read: (name: string) => Fmi3Value; real: (name: string) => number; advance: (dt: number, inputs?: Readonly<Record<string, Fmi3Value | Fmi3Array>>) => { time: number; steps: number; terminateSimulation: boolean; }; snapshot: () => Fmi3Checkpoint; restore: (key: Fmi3Checkpoint) => void; terminate(): void; outputDerivatives(requests: readonly (readonly [name: string, order: number])[]): Float64Array<ArrayBuffer>; directionalDerivative(unknowns: readonly string[], knowns: readonly string[], seed: readonly number[] | Float64Array<ArrayBufferLike>): Float64Array<ArrayBufferLike>; adjointDerivative(unknowns: readonly string[], knowns: readonly string[], seed: readonly number[] | Float64Array<ArrayBufferLike>): Float64Array<ArrayBufferLike>; jacobian(unknowns: readonly string[], knowns: readonly string[]): { rows: number; columns: number; data: Float64Array<ArrayBuffer>; }; description: Fmi3Description; checkScalar: (name: string, kind: "input" | "output") => void; dimensions(name: string): readonly number[]; readArray(name: string): Fmi3Value[]; time: number; steps: number; ended: boolean; }` — *Unverified: no doc comment*
 <a id="member-bodies"></a>
 - `readonly bodies: readonly Fmi3BodyPort[]` — *Unverified: no doc comment*
 <a id="member-inputs"></a>

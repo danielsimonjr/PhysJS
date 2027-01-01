@@ -41,7 +41,7 @@ interface ShaftEngineDescriptor<Port = string>
 <a id="member-losscurve"></a>
 - `readonly lossCurve?: readonly NumericInput[]` — Parasitic [relative rad/s, nonpositive N m], starting at [0,0].
 <a id="member-governor"></a>
-- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTim...` — Optional starter, firing latch, idle regulator and manifold response.
+- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTime: number; readonly cutoffSpeed?: number; }` — Optional starter, firing latch, idle regulator and manifold response.
 <a id="member-throttle"></a>
 - `readonly throttle?: number` — *Unverified: no doc comment*
 <a id="member-ignition"></a>

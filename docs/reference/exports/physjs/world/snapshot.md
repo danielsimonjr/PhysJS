@@ -187,6 +187,7 @@ let message = '';
 try {
   restore(target, saved);
 } catch (error) {
+  assert.ok(error instanceof RangeError);
   message = error.name + ': ' + error.message;
 }
 assert.equal(message, 'RangeError: snapshot dims is 2; this world needs 3');
@@ -225,9 +226,9 @@ const body = addBody(world, { type: 'dynamic', mass: 1, userData: data });
 const saved = snapshot(world);
 data.hp = 3;
 restore(world, saved);
-const fromBuffer = getBodyUserData(world, body).hp;
+const fromBuffer = (getBodyUserData(world, body) as { hp: number }).hp;
 restore(world, saved.slice(0));
-const fromCopy = getBodyUserData(world, body).hp;
+const fromCopy = (getBodyUserData(world, body) as { hp: number }).hp;
 assert.deepEqual([fromBuffer, fromCopy], [3, 10]);
 console.log(fromBuffer, fromCopy);
 ```

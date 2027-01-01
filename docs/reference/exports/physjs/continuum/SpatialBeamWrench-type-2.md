@@ -38,7 +38,12 @@ type SpatialBeamWrench = {
   readonly offset?: readonly number[];
   /** The default enforces exact virtual work. The native rule selects
    * midpoint line integration, nodal body-axis moments and Chrono 10
-...
+   * active block indexing. Fully fixed controls can shift the applied load. */
+  readonly convention?: 'variational' | 'chrono-10';
+} & (
+  | { readonly at: number; readonly interval?: never }
+  | { readonly interval: readonly number[]; readonly at?: never }
+);
 ```
 
 ## See Also

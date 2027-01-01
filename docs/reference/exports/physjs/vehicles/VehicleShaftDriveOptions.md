@@ -47,7 +47,7 @@ interface VehicleShaftDriveOptions
 <a id="member-losscurve"></a>
 - `readonly lossCurve?: readonly NumericInput[]` — Engine braking map [rad/s, nonpositive N m].
 <a id="member-governor"></a>
-- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTim...` — *Unverified: no doc comment*
+- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTime: number; readonly cutoffSpeed?: number; }` — *Unverified: no doc comment*
 <a id="member-converter"></a>
 - `readonly converter: TorqueConverterMap` — *Unverified: no doc comment*
 <a id="member-oilcirculation"></a>

@@ -47,7 +47,7 @@ interface TrackIdlerState
 <a id="member-bearing"></a>
 - `readonly bearing: { readonly force: readonly number[]; readonly torque: readonly number[]; }` — Last bearing reaction on the wheel, including any axle motor.
 <a id="member-tensioner"></a>
-- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly da...` — *Unverified: no doc comment*
+- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly dampingPower: number; readonly reaction: readonly number[]; }` — *Unverified: no doc comment*
 
 ## See Also
 

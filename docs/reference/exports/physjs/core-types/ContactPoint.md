@@ -37,7 +37,7 @@ interface ContactPoint
 <a id="member-depth"></a>
 - `readonly depth: number` — Penetration including both contact skins, metres. A negative value denotes separation. A Box2D chain patch may clip beyond the pair margin.
 <a id="member-roller"></a>
-- `readonly roller?: { readonly normal: readonly [number, number, number]; readonly pointA: readonly [number, number, number]; readonly pointB: readonly [number, number, number]; readonly localA: readonly [number, numb...` — Optional rolling support. Each point keeps its own A-to-B world normal and lever arms on the effective surfaces. Local anchors include the contact envelope and are in the collider frames.
+- `readonly roller?: { readonly normal: readonly [number, number, number]; readonly pointA: readonly [number, number, number]; readonly pointB: readonly [number, number, number]; readonly localA: readonly [number, number, number]; readonly localB: readonly [number, number, number]; readonly age: number; }` — Optional rolling support. Each point keeps its own A-to-B world normal and lever arms on the effective surfaces. Local anchors include the contact envelope and are in the collider frames.
 
 ## See Also
 

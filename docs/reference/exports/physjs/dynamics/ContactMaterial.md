@@ -42,7 +42,16 @@ type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly graphKey?: string;
         readonly sources: readonly ContactManifold[];
         readonly recycled?: readonly CachedImpulse[];
-        readonly features?: readonly (string | undef...
+        readonly features?: readonly (string | undefined)[];
+        readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
+        readonly restOffset: number;
+        readonly interleave: boolean;
+        readonly moving?: true;
+      };
+  /** Additional world surface velocity of A relative to B, in m/s. Only the
+   * tangent component contributes, alongside collider-local conveyor speeds. */
+  readonly relativeSurfaceVelocity?: readonly number[];
+};
 ```
 
 ## See Also

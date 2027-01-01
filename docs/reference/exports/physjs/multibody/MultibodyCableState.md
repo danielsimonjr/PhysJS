@@ -41,7 +41,7 @@ interface MultibodyCableState
 <a id="member-tension"></a>
 - `readonly tension: number` — *Unverified: no doc comment*
 <a id="member-points"></a>
-- `readonly points: { readonly position: number[]; readonly velocity: number[]; readonly impulse: number[]; readonly force: number[]; readonly angularImpulse: number[]; readonly torque: number[]; readonly pulley?: Pul...` — Endpoint A, guides in order, endpoint B. Motion is current, loads refer to the last successful step. Vectors use world axes.
+- `readonly points: { readonly position: number[]; readonly velocity: number[]; readonly impulse: number[]; readonly force: number[]; readonly angularImpulse: number[]; readonly torque: number[]; readonly pulley?: PulleyArc & { readonly entryImpulse: number[]; readonly exitImpulse: number[]; readonly entryForce: number[]; readonly exitForce: number[]; }; }[]` — Endpoint A, guides in order, endpoint B. Motion is current, loads refer to the last successful step. Vectors use world axes.
 
 ## See Also
 

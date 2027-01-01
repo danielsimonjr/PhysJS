@@ -1697,7 +1697,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`ScenarioSoftSkin`](exports/physjs/scenarios/ScenarioSoftSkin.md) (interface) — Surface binding saved with a soft body.
 - [`ScenarioSoil`](exports/physjs/scenarios/ScenarioSoil.md) (interface) — Serialized soil configuration.
 - [`ScenarioSoilLoad`](exports/physjs/scenarios/ScenarioSoilLoad.md) (type) — Select instance-local pads or a body's complete evolving collider set.
-- [`ScenarioVoxelGrid`](exports/physjs/scenarios/ScenarioVoxelGrid.md) (interface) — A sparse editable grid in asset-local coordinates.
+- [`ScenarioVoxelGrid`](exports/physjs/scenarios/ScenarioVoxelGrid.md) (interface) — `interface ScenarioVoxelGrid` describes one voxel grid of a scenario asset. Each instance of the asset gets its own grid.
 - [`ScenarioVoxelLink`](exports/physjs/scenarios/ScenarioVoxelLink.md) (interface) — Join grids after their instance poses have been resolved.
 - [`serializeScenario`](exports/physjs/scenarios/serializeScenario.md) (function) — Encode validated initial conditions, including unused assets.
 - [`snapshotScenario`](exports/physjs/scenarios/snapshotScenario.md) (function) — Record the initial document, world and every named controller in one binary envelope. The initial document and named body and chain bindings must remain intact.
@@ -2201,7 +2201,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`stepWithReports`](exports/physjs/world/stepWithReports.md) (function) — Run a rigid step and copy the frame's notifications. Pass a WASM or worker stepper as the third argument to collect the same information on other backends.
 - [`VoxelData`](exports/physjs/world/VoxelData.md) (type) — Rows and packed integers are grid indices. Packed floats are sample points relative to the grid origin, converted by flooring each coordinate / size.
 - [`VoxelEdit`](exports/physjs/world/VoxelEdit.md) (interface) — Change to one cell of a voxel grid.
-- [`VoxelOptions`](exports/physjs/world/VoxelOptions.md) (interface) — Settings for a grid of voxel colliders.
+- [`VoxelOptions`](exports/physjs/world/VoxelOptions.md) (interface) — `interface VoxelOptions` holds the optional settings for the colliders that `voxels` and `addVoxelGrid` make: the grid origin, the material and the contact filters.
 - [`voxels`](exports/physjs/world/voxels.md) (function) — `voxels(data, voxelSize, options?)` packs filled cells into boxes and returns one collider descriptor for each box. It does not use a world.
 - [`wakeTouching`](exports/physjs/world/wakeTouching.md) (function) — Wakes sleeping dynamic bodies touching `body` through non-sensor contacts (and, unless `propagate: false`, any sleeping dynamic bodies transitively connected to them through contacts or non-filter joints). Returns the handles of sleeping dynamic bodies woken by this call, in slot order.
 - [`WakeTouchingOptions`](exports/physjs/world/WakeTouchingOptions.md) (interface) — Options for {@link wakeTouching}.

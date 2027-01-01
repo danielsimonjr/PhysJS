@@ -16,7 +16,8 @@ failing jobs in the status description. A typical evaluation costs 1 API call
 to list runs, plus 1 call per failed run it describes, plus 1 call to post the
 status.
 
-The gate's own runs are excluded. Allowed-failure checks: none.
+The gate's own runs are excluded. GitHub dynamic agent runs, such as Copilot
+review, are ignored.
 
 Environment: GH_TOKEN, REPO (owner/name), SHA, EVENT_NAME, GRACE_SECONDS, RUN_URL.
 Uses only the Python standard library.
@@ -82,7 +83,10 @@ def newest_runs():
             break
     best = {}
     for run in runs:
-        if run.get("path", "").split("@")[0] == GATE_PATH:
+        path = run.get("path", "")
+        if path.split("@")[0] == GATE_PATH:
+            continue
+        if path.startswith("dynamic/") or run.get("event") == "dynamic":
             continue
         key = run["workflow_id"]
         rank = (run.get("run_number", 0), run.get("run_attempt", 0))

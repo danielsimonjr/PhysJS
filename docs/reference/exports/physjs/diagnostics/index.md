@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-13 public exports in category **Diagnostics**.
+14 public exports in category **Diagnostics**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -20,6 +20,7 @@
 | [`seekFrame`](seekFrame.md) | function | Restore a retained frame by its original index. Only use trusted state. |
 | [`seekTime`](seekTime.md) | function | Restore the most recent sample at or before a retained time in seconds. |
 | [`worldCounters`](worldCounters.md) | function | Current storage and previous step counters. Does not run collision detection. |
+| [`WorldCounters`](WorldCounters-interface-2.md) | interface | Read-only storage, topology and previous-step counters returned by `worldCounters`. |
 | [`WorldRecording`](WorldRecording.md) | interface | Sequence of captured world states. |
 
 <!-- END GENERATED -->

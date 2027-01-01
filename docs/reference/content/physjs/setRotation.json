@@ -1,0 +1,65 @@
+{
+  "usage": "setRotation(world, handle, value)",
+  "definition": "`setRotation(world, handle, value)` sets the orientation of a body and wakes it. The value is a quaternion `[w, x, y, z]` in 3-D and `[angle]` about +z, in radians, in 2-D.",
+  "details": [
+    "A 3-D quaternion is normalized. A turn by `angle` about the unit axis `u` is `[cos(angle/2), u sin(angle/2)]`.",
+    "A positive angle follows the right-hand rule. In 2-D it turns +x toward +y.",
+    "The body turns about its position. The position and the velocities do not change.",
+    "The rotation is a jump. It gives no velocity to contacts.",
+    "For a body with `massFrame: \"automatic\"`, the value is the orientation of the solver frame, which can differ from the authored axes. Use `setBodyOriginPose` for the authored frame.",
+    "A zero quaternion throws a `RangeError`. A value of the wrong length or type throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getRotation, setRotation, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Turn a planar body by pi/2. Its x axis then points along world y.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [Math.PI / 2]);\nconst tip = worldPoint(world, body, [1, 0]);\nassert.ok(Math.abs(tip[0]) < 1e-12 && Math.abs(tip[1] - 1) < 1e-12);\nconsole.log(tip.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"1.000000\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, `[cos(pi/4), sin(pi/4), 0, 0]` is a turn of pi/2 about x. It moves y to z.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst half = Math.PI / 4;\nsetRotation(world, body, [Math.cos(half), Math.sin(half), 0, 0]);\nconst tip = worldPoint(world, body, [0, 1, 0]);\nassert.ok(Math.abs(tip[0]) < 1e-12 && Math.abs(tip[1]) < 1e-12 && Math.abs(tip[2] - 1) < 1e-12);\nconsole.log(tip.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.000000\",\"1.000000\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The quaternion is normalized. `[3, 0, 0, 4]` becomes `[0.6, 0, 0, 0.8]`.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [3, 0, 0, 4]);\nconst q = getRotation(world, body);\nassert.ok([0.6, 0, 0, 0.8].every((x, i) => Math.abs(q[i] - x) < 1e-12));\nconsole.log(q.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.600000\",\"0.000000\",\"0.000000\",\"0.800000\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "In 2-D the angle that you read is in the range from -pi to pi. A turn of 3 pi / 2 reads as -pi / 2 = -1.570796, and a turn of pi reads as -pi = -3.141593.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [1.5 * Math.PI]);\nconst [angle] = getRotation(world, body);\nsetRotation(world, body, [Math.PI]);\nconst [half] = getRotation(world, body);\nassert.ok(Math.abs(angle + Math.PI / 2) < 1e-12 && Math.abs(half + Math.PI) < 1e-12);\nconsole.log(angle.toFixed(6), half.toFixed(6));",
+      "executed": true,
+      "output": "-1.570796 -3.141593"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A quaternion in the order `[x, y, z, w]` gives a wrong turn without an error. The identity `[0, 0, 0, 1]` of that order is a turn of pi about z here, so x becomes -x.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [0, 0, 0, 1]);\nconst tip = worldPoint(world, body, [1, 0, 0]).map((x) => x + 0);\nassert.ok(Math.abs(tip[0] + 1) < 1e-12 && Math.abs(tip[1]) < 1e-12 && Math.abs(tip[2]) < 1e-12);\nconsole.log(tip);",
+      "executed": true,
+      "output": "[-1,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` turns the unrelated first body of world `b` by 1 rad.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\nconst other = addBody(b, { type: 'static' });\nsetRotation(b, fromA, [1]);\nconst angles = [getRotation(a, fromA)[0], getRotation(b, other)[0]].map((x) => Math.round(x * 1e9) / 1e9 + 0);\nassert.deepEqual(angles, [0, 1]);\nconsole.log(angles);",
+      "executed": true,
+      "output": "[0,1]"
+    }
+  ],
+  "seeAlsoText": "See [`getRotation`](getRotation.md), [`setPosition`](setPosition.md), [`setAngularVelocity`](setAngularVelocity.md) for a continuous turn, and [`setBodyOriginPose`](setBodyOriginPose.md).",
+  "seeAlso": [
+    "getRotation",
+    "setPosition",
+    "setAngularVelocity",
+    "setBodyOriginPose"
+  ]
+}

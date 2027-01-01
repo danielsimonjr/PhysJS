@@ -1,33 +1,49 @@
 {
-  "definition": "Deep-frozen catalog of all four PhysJS body types ('static', 'dynamic', 'kinematic-position', 'kinematic-velocity') and their integration and dynamics flags.",
+  "usage": "BODY_TYPES",
+  "definition": "`BODY_TYPES` is the frozen list of the four body types. Each record has a `name` and two flags, `integrates` and `dynamic`, that tell `step` how to treat the body.",
   "details": [
-    "addBody and step read the integrates and dynamic flags directly from this catalog rather than switching on type strings.",
-    "Type names match fourJS BodyType values so the fourJS adapter passes them through unchanged.",
-    "Only 'dynamic' bodies respond to gravity, forces, torques, and damping; the other types have infinite mass properties."
+    "`integrates`: the step moves the body by its own velocities.",
+    "`dynamic`: gravity, forces, torques and damping act on the body, and it uses mass and inertia. The mass of the other types is infinite.",
+    "`static` has neither flag. `dynamic` has both. `kinematic-position` has neither: it moves by targets and by the functions that set a pose, not by a velocity. `kinematic-velocity` has `integrates` only.",
+    "The order of the list is the order of the type index in the body store.",
+    "The list and its records are frozen. A write in strict mode throws a `TypeError`.",
+    "The names are the values that `addBody`, `setBodyType` and `getBodyType` use."
   ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, BODY_TYPES, createWorld, getMass } from '@danielsimonjr/physjs';",
   "examples": [
     {
-      "title": "List Body Type Flags",
-      "description": "Inspect which body types integrate velocities and which respond to forces.",
-      "input": "import { BODY_TYPES } from '@danielsimonjr/physjs';\n\nBODY_TYPES.map((b) => ({ name: b.name, integrates: b.integrates, dynamic: b.dynamic }));",
-      "output": "[{\"name\":\"static\",\"integrates\":false,\"dynamic\":false},{\"name\":\"dynamic\",\"integrates\":true,\"dynamic\":true},{\"name\":\"kinematic-position\",\"integrates\":false,\"dynamic\":false},{\"name\":\"kinematic-velocity\",\"integrates\":true,\"dynamic\":false}]",
-      "executed": true
+      "section": "Basic Examples",
+      "description": "List the 4 names.",
+      "input": "const names = BODY_TYPES.map((t) => t.name);\nassert.deepEqual(names, ['static', 'dynamic', 'kinematic-position', 'kinematic-velocity']);\nassert.equal(names.length, 4);\nconsole.log(names);",
+      "executed": true,
+      "output": "[\"static\",\"dynamic\",\"kinematic-position\",\"kinematic-velocity\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Find the types that move by their velocity.",
+      "input": "const moving = BODY_TYPES.filter((t) => t.integrates).map((t) => t.name);\nassert.deepEqual(moving, ['dynamic', 'kinematic-velocity']);\nconsole.log(moving);",
+      "executed": true,
+      "output": "[\"dynamic\",\"kinematic-velocity\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Only a type with `dynamic` keeps the mass of the descriptor. The masses are Infinity, 2, Infinity and Infinity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst masses = BODY_TYPES.map((t) => getMass(world, addBody(world, { type: t.name, mass: 2 })));\nassert.deepEqual(masses, [Infinity, 2, Infinity, Infinity]);\nconsole.log(masses.map(String));",
+      "executed": true,
+      "output": "[\"Infinity\",\"2\",\"Infinity\",\"Infinity\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The records are frozen. A write throws.",
+      "input": "'use strict';\nlet name = '';\ntry {\n  BODY_TYPES[0].dynamic = true;\n} catch (error) {\n  name = error.name;\n}\nconst { dynamic } = BODY_TYPES[0];\nassert.equal(name, 'TypeError');\nassert.equal(dynamic, false);\nconsole.log(name, dynamic);",
+      "executed": true,
+      "output": "TypeError false"
     }
   ],
+  "seeAlsoText": "See [`addBody`](addBody.md) to make a body of a type, [`getBodyType`](getBodyType.md) and [`setBodyType`](setBodyType.md).",
   "seeAlso": [
-    {
-      "name": "BodyTypeRecord",
-      "member": "integrates"
-    },
-    {
-      "name": "BodyTypeRecord",
-      "member": "dynamic"
-    },
-    {
-      "name": "BodyTypeName"
-    },
-    {
-      "name": "addBody"
-    }
+    "addBody",
+    "getBodyType",
+    "setBodyType"
   ]
 }

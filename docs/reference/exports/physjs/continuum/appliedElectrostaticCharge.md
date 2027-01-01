@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:267`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/electrostatic.ts#L267)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:267`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/electrostatic.ts#L267)
 
 **Usage**
 
@@ -22,7 +22,9 @@ External nodal charges in C before adding electrode reactions.
 import { appliedElectrostaticCharge } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function appliedElectrostaticCharge(s: System): Float64Array
@@ -37,6 +39,6 @@ function appliedElectrostaticCharge(s: System): Float64Array
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/electrostatic.ts#L267`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/electrostatic.ts#L267)
+- Source [`functions/src/continuum/electrostatic.ts#L267`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/electrostatic.ts#L267)
 
 <!-- END GENERATED -->

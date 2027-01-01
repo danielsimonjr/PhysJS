@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:81`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-machine.ts#L81)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:81`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-machine.ts#L81)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Signed flow into the rail and reaction on the rotor at a prescribed relative spe
 import { hydraulicMachineResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hydraulicMachineResponse(options: HydraulicMachineOptions, speed: number, pressureDrop: number): HydraulicMachineReport
@@ -37,6 +39,6 @@ function hydraulicMachineResponse(options: HydraulicMachineOptions, speed: numbe
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-machine.ts#L81`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-machine.ts#L81)
+- Source [`functions/src/hydraulic-machine.ts#L81`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-machine.ts#L81)
 
 <!-- END GENERATED -->

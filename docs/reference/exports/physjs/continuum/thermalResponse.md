@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:250`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L250)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:379`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermal.ts#L379)
 
 **Usage**
 
 ```ts
-thermalResponse(s, index)
+thermalResponse(s, index, coordinates)
 ```
 
-Constant temperature gradient and Fourier heat flux in the element, in world axes.
+Temperature, gradient and Fourier heat flux in the element at parametric coordinates (centroid by default).
 
 ## Import
 
@@ -22,10 +22,12 @@ Constant temperature gradient and Fourier heat flux in the element, in world axe
 import { thermalResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function thermalResponse(s: System, index: number): { temperature: number; gradient: number[]; flux: number[]; }
+function thermalResponse(s: System, index: number, coordinates?: number | readonly number[]): { temperature: number; gradient: number[]; flux: number[]; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function thermalResponse(s: System, index: number): { temperature: number; gradi
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L250`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L250)
+- Source [`functions/src/continuum/thermal.ts#L379`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermal.ts#L379)
 
 <!-- END GENERATED -->

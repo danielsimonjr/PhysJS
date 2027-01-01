@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:269`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L269)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:269`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/dynamics.ts#L269)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Six by DOF matrix, world linear rows followed by angular rows, default point at 
 import { multibodyJacobian } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function multibodyJacobian(m: Multibody, id: string, point?: NumericInput): number[][]
@@ -37,6 +39,6 @@ function multibodyJacobian(m: Multibody, id: string, point?: NumericInput): numb
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/dynamics.ts#L269`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L269)
+- Source [`functions/src/multibody/dynamics.ts#L269`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/dynamics.ts#L269)
 
 <!-- END GENERATED -->

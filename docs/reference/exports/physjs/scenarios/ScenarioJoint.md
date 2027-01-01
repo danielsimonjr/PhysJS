@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:204`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L204)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L209)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Connection between scenario bodies.
 import type { ScenarioJoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioJoint
@@ -52,6 +54,8 @@ interface ScenarioJoint
 - `readonly axis?: NumericInput` — World axis for generic (X), hinge, slider, wheel, pogo (default +y), spherical (default +z) or the first universal joint journal on A.
 <a id="member-secondaryaxis"></a>
 - `readonly secondaryAxis?: NumericInput` — World Y of a spatial generic frame, or the required journal direction on B of a universal joint. Perpendicular to axis.
+<a id="member-pitch"></a>
+- `readonly pitch?: number` — Helical lead in metres per full revolution (signed nonzero) for `screw`.
 <a id="member-maxvelocityforce"></a>
 - `readonly maxVelocityForce?: NumericInput` — World x and y force caps (N) for a planar mover.
 <a id="member-normal"></a>
@@ -86,6 +90,10 @@ interface ScenarioJoint
 - `readonly radiusB?: number` — *Unverified: no doc comment*
 <a id="member-ratio"></a>
 - `readonly ratio?: number` — External gear pitch radius A divided by pitch radius B.
+<a id="member-rackaxis"></a>
+- `readonly rackAxis?: NumericInput` — Rack travel direction in world space for `rackPinion`, perpendicular to the pinion `axis`.
+<a id="member-pitchradius"></a>
+- `readonly pitchRadius?: number` — Pinion pitch radius in metres (> 0) for `rackPinion`.
 <a id="member-targetangle"></a>
 - `readonly targetAngle?: number` — *Unverified: no doc comment*
 <a id="member-dampingratio"></a>
@@ -106,6 +114,16 @@ interface ScenarioJoint
 - `readonly targetTranslation?: number` — Spring target (m or rad) independent of the scalar motor.
 <a id="member-maxmotorforce"></a>
 - `readonly maxMotorForce?: number` — Required with motorSpeed on prismatic, cylindrical and distance joints, N.
+<a id="member-angularlimits"></a>
+- `readonly angularLimits?: NumericInput` — Rotary limits (rad) for the angular axis of a `cylindrical` joint.
+<a id="member-angularmotorspeed"></a>
+- `readonly angularMotorSpeed?: number` — Rotary motor speed (rad/s) for the angular axis of a `cylindrical` joint.
+<a id="member-angularmotortarget"></a>
+- `readonly angularMotorTarget?: number` — Rotary servo target (rad), stiffness and damping for a `cylindrical` joint.
+<a id="member-angularmotorstiffness"></a>
+- `readonly angularMotorStiffness?: number` — *Unverified: no doc comment*
+<a id="member-angularmotordamping"></a>
+- `readonly angularMotorDamping?: number` — *Unverified: no doc comment*
 <a id="member-maxtorque"></a>
 - `readonly maxTorque?: number` — Maximum alignment torque in N m for a parallel joint.
 <a id="member-maxspringforce"></a>
@@ -141,7 +159,13 @@ interface ScenarioJoint
 <a id="member-twistlimits"></a>
 - `readonly twistLimits?: NumericInput` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "filter" | "wheel" | "revolute" | "prismatic" | "cylind...` — Joint type: one of `JOINT_TYPES`.
+- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type: one of `JOINT_TYPES`.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this joint.
+<a id="member-enabled"></a>
+- `readonly enabled?: boolean` — Whether the joint participates in stepping and body-pair exclusion. Defaults to true.
+<a id="member-springmodel"></a>
+- `readonly springModel?: "force" | "acceleration" | "explicit"` — Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'.
 <a id="member-anchora"></a>
 - `readonly anchorA: NumericInput` — Anchor on body A, world frame, metres.
 <a id="member-anchorb"></a>
@@ -168,6 +192,6 @@ interface ScenarioJoint
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L204`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L204)
+- Source [`functions/src/scenario.ts#L209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L209)
 
 <!-- END GENERATED -->

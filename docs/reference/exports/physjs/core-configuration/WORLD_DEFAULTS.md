@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L26)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/config.ts#L26)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The world defaults.
 import { WORLD_DEFAULTS } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const WORLD_DEFAULTS: WorldDefaults
@@ -37,6 +39,6 @@ const WORLD_DEFAULTS: WorldDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L26)
+- Source [`core/src/config.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/config.ts#L26)
 
 <!-- END GENERATED -->

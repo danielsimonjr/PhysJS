@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:472`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L472)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:554`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L554)
 
 **Usage**
 
 ```ts
-debugRender(world, filter)
+debugRender(world, options)
 ```
 
-Return independent packed line segments and RGBA colours for the current scene. Disabled geometry stays visible in grey. Use a pure query predicate.
+Return independent packed line segments and RGBA colours for the current scene. Disabled geometry stays visible in grey. Use a pure query predicate and optional `DebugRenderMode` flags.
 
 ## Import
 
@@ -22,10 +22,12 @@ Return independent packed line segments and RGBA colours for the current scene. 
 import { debugRender } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function debugRender(world: World, filter?: QueryFilter): DebugRenderBuffers
+function debugRender(world: World, options?: DebugRenderOptions): DebugRenderBuffers
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function debugRender(world: World, filter?: QueryFilter): DebugRenderBuffers
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L472`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L472)
+- Source [`functions/src/diagnostics.ts#L554`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L554)
 
 <!-- END GENERATED -->

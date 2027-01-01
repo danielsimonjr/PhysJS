@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-solver.ts#L66)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-solver.ts#L66)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Failure of the sparse linear solver.
 import { SparseSolveError } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 class SparseSolveError
@@ -40,7 +42,7 @@ new SparseSolveError(report: SparseSolveReport): SparseSolveError
 <a id="member-stack"></a>
 - `stack?: string` — *Unverified: no doc comment*
 <a id="member-cause"></a>
-- `cause?: unknown` — *Unverified: no doc comment*
+- `cause?: unknown` — The cause of the error.
 
 ## See Also
 
@@ -51,6 +53,6 @@ new SparseSolveError(report: SparseSolveReport): SparseSolveError
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-solver.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-solver.ts#L66)
+- Source [`functions/src/continuum/sparse-solver.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-solver.ts#L66)
 
 <!-- END GENERATED -->

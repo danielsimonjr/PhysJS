@@ -1,0 +1,55 @@
+{
+  "usage": "getBodySolverOptions(world, body)",
+  "definition": "`getBodySolverOptions(world, body)` returns a copy of the solver options of a body, with the defaults for the options that were not set.",
+  "details": [
+    "The result has all ten options: `dominanceGroup`, `dominanceMotion`, `additionalPgsIterations`, `additionalSolverIterations`, `ccdEnabled`, `softCcdPrediction`, `canSleep`, `sleepLinearSpeed`, `sleepAngularSpeed` and `sleepTime`.",
+    "The defaults are group 0, `\"moving\"`, no additional iterations, no continuous detection, a prediction of 0 m, and sleep allowed.",
+    "The three sleep limits come from the world options when the body has no own values: 0.05 m/s, 0.05 rad/s and 0.5 s by default.",
+    "The function accepts each body type. Only a dynamic body can have own values.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBodySolverOptions, setBodySolverOptions } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default sleep limits.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst { canSleep, sleepLinearSpeed, sleepTime } = getBodySolverOptions(world, body);\nassert.deepEqual([canSleep, sleepLinearSpeed, sleepTime], [true, 0.05, 0.5]);\nconsole.log(canSleep, sleepLinearSpeed, sleepTime);",
+      "executed": true,
+      "output": "true 0.05 0.5"
+    },
+    {
+      "section": "Scope",
+      "description": "The sleep time follows the option of the world: 2 s.",
+      "input": "const world = createWorld({ dims: 2, solver: { sleepTime: 2 } });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst { sleepTime } = getBodySolverOptions(world, body);\nassert.equal(sleepTime, 2);\nconsole.log(sleepTime);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The result shows a value from `setBodySolverOptions` and the defaults for the rest.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 3 });\nconst { dominanceGroup, ccdEnabled } = getBodySolverOptions(world, body);\nassert.deepEqual([dominanceGroup, ccdEnabled], [3, false]);\nconsole.log(dominanceGroup, ccdEnabled);",
+      "executed": true,
+      "output": "3 false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The result is a copy. A write to it does not change the body, and the group stays 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ngetBodySolverOptions(world, body).dominanceGroup = 9;\nconst { dominanceGroup } = getBodySolverOptions(world, body);\nassert.equal(dominanceGroup, 0);\nconsole.log(dominanceGroup);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads group 5 of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(b, other, { dominanceGroup: 5 });\nconst { dominanceGroup } = getBodySolverOptions(b, fromA);\nassert.equal(dominanceGroup, 5);\nconsole.log(dominanceGroup);",
+      "executed": true,
+      "output": "5"
+    }
+  ],
+  "seeAlsoText": "See [`setBodySolverOptions`](setBodySolverOptions.md) to change the options, [`createWorld`](createWorld.md) for the world options, and [`isSleeping`](isSleeping.md).",
+  "seeAlso": [
+    "setBodySolverOptions",
+    "createWorld",
+    "isSleeping"
+  ]
+}

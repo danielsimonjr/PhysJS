@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:188`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster.ts#L188)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:188`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster.ts#L188)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Read the current mass and motion of a particle cluster.
 import { softClusterState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function softClusterState(cluster: SoftCluster): { position: number[]; velocity: number[]; mass: number; pinned: number[]; }
@@ -37,6 +39,6 @@ function softClusterState(cluster: SoftCluster): { position: number[]; velocity:
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster.ts#L188`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster.ts#L188)
+- Source [`functions/src/continuum/soft-cluster.ts#L188`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster.ts#L188)
 
 <!-- END GENERATED -->

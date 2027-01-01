@@ -4,13 +4,14 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-64 public exports in category **Box2D Compatibility**.
+69 public exports in category **Box2D Compatibility**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
 | [`applyWind`](applyWind.md) | function | Add projected pressure loads for the next step and return their world application points. |
 | [`box3DContactHooks`](box3DContactHooks.md) | function | Create step hooks for Box3D-style hull and terrain contact patches. Rebuild after adding or removing mesh members. Vertex edits preserve mem |
 | [`Box3DContactOptions`](Box3DContactOptions.md) | interface | Live Box3D rigid contact controls. A mesh is one group of triangle handles. |
+| [`Box3DMixCallback`](Box3DMixCallback.md) | type | Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches. |
 | [`BoxBodyCastOptions`](BoxBodyCastOptions.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyEvent`](BoxBodyEvent.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyFrame`](BoxBodyFrame.md) | interface | Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. |
@@ -68,9 +69,13 @@
 | [`firstBoxHits`](firstBoxHits.md) | function | Preserve hit order, retaining each independent unbound collider and one hit per Box shape. |
 | [`getBoxBodyPose`](getBoxBodyPose.md) | function | Recover the native Box body origin and rotation for a live or restored world. Supply bodyFrames for the final world, or bodyFrameHistory.get |
 | [`inspectBoxRecording`](inspectBoxRecording.md) | function | Inspect framing without executing commands or interpreting native world memory. |
+| [`MaterialMixCallback`](MaterialMixCallback.md) | type | Live host friction or restitution mixer receiving numeric collider `userMaterialId`s (default 0). |
+| [`materialMixHooks`](materialMixHooks.md) | function | Create step hooks for custom live friction/restitution mixing callbacks and 2D normal-following tangent speeds, usable directly with `step() |
+| [`MaterialMixOptions`](MaterialMixOptions.md) | interface | Live host contact mixing callbacks and Box2D-style 2D normal-following tangent speeds. |
 | [`replayBoxCommands`](replayBoxCommands.md) | function | Replay supported native commands on a private copy of the matching initial PhysJS world. Only use trusted recordings. Native solver snapshot |
 | [`replayBoxRecording`](replayBoxRecording.md) | function | Decode and replay a complete, trusted recording without a caller-supplied world. |
 | [`WindLoad`](WindLoad.md) | interface | Aerodynamic load and its point of application. |
 | [`WindOptions`](WindOptions.md) | interface | Controls for the wind load on a moving surface. |
+| [`withMaterialMix`](withMaterialMix.md) | function | Attach custom live material mixing callbacks and/or 2D normal-following tangent speeds to existing step hooks (such as `box2DContactHooks` o |
 
 <!-- END GENERATED -->

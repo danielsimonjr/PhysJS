@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:357`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L357)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:357`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-joint.ts#L357)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Replace the two stops for subsequent steps. Omit the bounds to remove both.
 import { setSoftClusterJointLimits } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setSoftClusterJointLimits(joint: SoftClusterJoint, limits?: NumericInput): void
@@ -37,6 +39,6 @@ function setSoftClusterJointLimits(joint: SoftClusterJoint, limits?: NumericInpu
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-joint.ts#L357`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L357)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L357`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-joint.ts#L357)
 
 <!-- END GENERATED -->

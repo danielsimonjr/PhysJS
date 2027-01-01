@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario-step.ts#L36)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario-step.ts#L36)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Step every named lattice and its joints. Promote separated material to independe
 import { stepScenarioSoftBodies } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepScenarioSoftBodies(scene: LoadedScenario, dt: number, options?: ScenarioSoftStepOptions): ScenarioSoftStepReport
@@ -37,6 +39,6 @@ function stepScenarioSoftBodies(scene: LoadedScenario, dt: number, options?: Sce
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario-step.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario-step.ts#L36)
+- Source [`functions/src/soft-scenario-step.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario-step.ts#L36)
 
 <!-- END GENERATED -->

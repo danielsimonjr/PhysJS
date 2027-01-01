@@ -1,0 +1,146 @@
+{
+  "usage": "projectPointAndGetFeature(world, point, filter?)",
+  "definition": "`projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point outside or inside a solid. The result also has the normal, the signed distance, the `collider` and `body` handles and the local core `feature`. The function returns `undefined` if no active collider passes the filter.",
+  "details": [
+    "`point` is a world position in metres, `[x, y]` in a 2-D world and `[x, y, z]` in a 3-D world.",
+    "In the result, `point` is the boundary point in world coordinates and `localPoint` is the same point in the frame of the collider shape. `normal` is a unit vector in world coordinates. These vectors have three components, with `z = 0` in a 2-D world.",
+    "`signedDistance` is in metres and is negative in the interior. `distance` is its absolute value. `inside` is `signedDistance <= 0`, so a point on the boundary counts as inside.",
+    "The normal points outward. A `segment2d` or `triangle` is a two-sided sheet without an interior, and its normal points toward the query point.",
+    "The search compares absolute boundary distances, so an interior point projects to the nearest wall. `projectPoint` with its default solid search returns the query point itself with distance 0 and a zero normal. `projectPoint(world, point, { solid: false })` calls this function.",
+    "`feature` names a `vertex`, an `edge` or a `face` of the sharp core with a local `id`. The side of a 2-D shape is a `face`. Polygons, segments, triangles and convex polyhedra also report `vertices`, the indices into `shape.vertices`, and `weights`, the interpolation weights of these vertices.",
+    "For a rounded shape, the function first finds the closest point of the sharp core. Then it moves the surface point by `borderRadius` along the normal and subtracts `borderRadius` from the signed distance.",
+    "If two colliders are at exactly the same absolute distance, the collider with the lowest handle wins.",
+    "With 8 or more colliders in the world, the search uses a tree of bounding boxes and visits the nearer boxes first. It skips a collider whose box is farther away than the best projection. The result is the same. A `predicate` then runs for fewer colliders and in a different order, so do not depend on the number or the order of its calls.",
+    "Disabled colliders and the colliders of disabled bodies are skipped. Sensors are included unless the filter excludes them.",
+    "The filter accepts all the `QueryFilter` rules: `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate`. `flags` is a bitwise OR of `QueryFilterFlags`, an integer from 0 to 31.",
+    "A half-space has an unbounded solid side. Each point projects to its perpendicular foot on the plane, and a point on the plane or on the solid side is inside.",
+    "Throws `TypeError` if `point` has the wrong type or length. Throws `RangeError` for a non-finite component, for an invalid `flags` mask, or for a result outside the numeric range.",
+    "`createQueryIndex(world).projectPointAndGetFeature(point, filter?)` gives the same result for a captured copy of the scene. Edits to the world are not visible in the index until `index.refresh()`."
+  ],
+  "exampleImports": "import assert from \"node:assert/strict\";\nimport { projectPointAndGetFeature, projectPoint, createWorld, addBody, addCollider, createQueryIndex, setPosition } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The centre of a circle with a radius of 0.25 m is 2 m from the query point. The nearest boundary point is 1.75 m away, and the normal points back toward the query.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static', position: [2, 0] }), {\n  shape: { type: 'circle', radius: 0.25 },\n  density: 1,\n});\nconst hit = projectPointAndGetFeature(world, [0, 0]);\nassert.deepEqual([hit.distance, hit.inside, hit.signedDistance], [1.75, false, 1.75]);\nassert.equal(JSON.stringify([hit.point, hit.localPoint, hit.normal]), '[[1.75,0,0],[-0.25,0,0],[-1,0,0]]');\nassert.deepEqual(hit.feature, { type: 'face', id: 0 });\nconsole.log(hit.distance, hit.inside, hit.signedDistance);\nconsole.log(JSON.stringify(hit.point), JSON.stringify(hit.localPoint), JSON.stringify(hit.normal));\nconsole.log(JSON.stringify(hit.feature));",
+      "output": "1.75 false 1.75\n[1.75,0,0] [-0.25,0,0] [-1,0,0]\n{\"type\":\"face\",\"id\":0}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "An interior point projects to the nearest wall. The distance is 2.5 m and the signed distance is -2.5 m.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 3 }, density: 1 });\nconst hit = projectPointAndGetFeature(world, [0.5, 0]);\nassert.deepEqual([hit.distance, hit.inside, hit.signedDistance], [2.5, true, -2.5]);\nassert.equal(JSON.stringify([hit.point, hit.normal]), '[[3,0,0],[1,0,0]]');\nassert.deepEqual(hit.feature, { type: 'face', id: 0 });\nconsole.log(hit.distance, hit.inside, hit.signedDistance);\nconsole.log(JSON.stringify(hit.point), JSON.stringify(hit.normal));\nconsole.log(JSON.stringify(hit.feature));",
+      "output": "2.5 true -2.5\n[3,0,0] [1,0,0]\n{\"type\":\"face\",\"id\":0}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A box reports a face, an edge or a vertex, depending on the closest part of its core. The first two query points are 2 m from the box.",
+      "input": "const world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static' }), {\n  shape: { type: 'box', halfExtents: [1, 0.5, 0.5] },\n  density: 1,\n});\nconst face = projectPointAndGetFeature(world, [3, 0, 0]);\nconst edge = projectPointAndGetFeature(world, [3, 0.5, 0]);\nconst corner = projectPointAndGetFeature(world, [3, 1, 2]);\nassert.equal(face.distance, 2);\nassert.deepEqual(face.feature, { type: 'face', id: 0 });\nassert.equal(edge.distance, 2);\nassert.deepEqual(edge.feature, { type: 'edge', id: 2 });\nassert.deepEqual(corner.feature, { type: 'vertex', id: 0 });\nconsole.log(face.distance, JSON.stringify(face.feature));\nconsole.log(edge.distance, JSON.stringify(edge.feature));\nconsole.log(JSON.stringify(corner.feature));",
+      "output": "2 {\"type\":\"face\",\"id\":0}\n2 {\"type\":\"edge\",\"id\":2}\n{\"type\":\"vertex\",\"id\":0}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The result is undefined while the world has no collider. After a circle is added around the origin, the origin is an interior point.",
+      "input": "const world = createWorld({ dims: 2 });\nassert.equal(projectPointAndGetFeature(world, [0, 0]), undefined);\nconsole.log(projectPointAndGetFeature(world, [0, 0]));\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nassert.equal(projectPointAndGetFeature(world, [0, 0]).inside, true);\nconsole.log(projectPointAndGetFeature(world, [0, 0]).inside);",
+      "output": "undefined\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Without a filter, the static circle around the query point is nearest, at 0.5 m. With a body type filter, the result is the dynamic circle, at 4 m.",
+      "input": "const world = createWorld({ dims: 2 });\nconst ground = addCollider(world, addBody(world, { type: 'static', position: [0, 0] }), {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n});\naddCollider(world, addBody(world, { type: 'dynamic', position: [5, 0] }), {\n  shape: { type: 'circle', radius: 1 },\n  density: 1,\n});\nconst hit = projectPointAndGetFeature(world, [0, 0]);\nassert.equal(hit.collider, ground);\nassert.equal(hit.distance, 0.5);\nconsole.log(hit.collider === ground, hit.distance);\nconst dynamic = projectPointAndGetFeature(world, [0, 0], { types: ['dynamic'] });\nassert.equal(dynamic.distance, 4);\nassert.equal(JSON.stringify(dynamic.point), '[4,0,0]');\nconsole.log(dynamic.distance, JSON.stringify(dynamic.point));",
+      "output": "true 0.5\n4 [4,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For an interior point, the solid search of projectPoint returns the query point with distance 0 and a zero normal. This function returns the nearest wall, 2.5 m away.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 3 }, density: 1 });\nconst solid = projectPoint(world, [0.5, 0]);\nconst surface = projectPointAndGetFeature(world, [0.5, 0]);\nassert.equal(solid.distance, 0);\nassert.equal(JSON.stringify([solid.point, solid.normal]), '[[0.5,0,0],[0,0,0]]');\nassert.deepEqual([surface.distance, surface.inside, surface.signedDistance], [2.5, true, -2.5]);\nassert.equal(JSON.stringify([surface.point, surface.normal]), '[[3,0,0],[1,0,0]]');\nassert.deepEqual(projectPoint(world, [0.5, 0], { solid: false }), surface);\nconsole.log(solid.distance, JSON.stringify(solid.point), JSON.stringify(solid.normal));\nconsole.log(surface.distance, surface.inside, surface.signedDistance);\nconsole.log(JSON.stringify(surface.point), JSON.stringify(surface.normal));",
+      "output": "0 [0.5,0,0] [0,0,0]\n2.5 true -2.5\n[3,0,0] [1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The side of a polygon is a face feature. Its weights interpolate the two indexed vertices to the closest core point, here (1, 0).",
+      "input": "const vertices = [\n  [-1, -1],\n  [1, -1],\n  [1, 1],\n  [-1, 1],\n];\nconst world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'polygon', vertices }, density: 1 });\nconst hit = projectPointAndGetFeature(world, [3, 0]);\nconst { feature } = hit;\nconst core = [0, 1].map((k) => feature.vertices.reduce((s, i, j) => s + vertices[i][k] * feature.weights[j], 0));\nassert.equal(hit.distance, 2);\nassert.equal(JSON.stringify([hit.point, hit.normal]), '[[1,0,0],[1,0,0]]');\nassert.deepEqual(feature, { type: 'face', id: 1, vertices: [1, 2], weights: [0.5, 0.5] });\nassert.equal(JSON.stringify(core), '[1,0]');\nconsole.log(hit.distance, JSON.stringify(hit.point), JSON.stringify(hit.normal));\nconsole.log(JSON.stringify(feature));",
+      "output": "2 [1,0,0] [1,0,0]\n{\"type\":\"face\",\"id\":1,\"vertices\":[1,2],\"weights\":[0.5,0.5]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two circles are both 0.5 m from the query point. The result is the collider with the lowest handle.",
+      "input": "const world = createWorld({ dims: 2 });\nconst first = addCollider(world, addBody(world, { type: 'static', position: [-1, 0] }), {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n});\nconst second = addCollider(world, addBody(world, { type: 'static', position: [1, 0] }), {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n});\nconst hit = projectPointAndGetFeature(world, [0, 0]);\nassert.equal(first < second, true);\nassert.equal(hit.collider, first);\nassert.equal(hit.distance, 0.5);\nconsole.log(hit.collider === first, hit.distance);",
+      "output": "true 0.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The rule for equal distances is the same in a world with 9 colliders, where the search uses a tree. The circles 3 and 7 are both 2 m away, and the result is the collider 3 with the surface point `[2, 0, 0]`.",
+      "input": "const world = createWorld({ dims: 2 });\nfor (const x of [9, -9, 3, 8, -8, 7, -3, -7, 6]) {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n}\nconst hit = projectPointAndGetFeature(world, [0, 0]);\nassert.deepEqual([hit.collider, hit.distance], [3, 2]);\nassert.equal(JSON.stringify(hit.point), '[2,0,0]');\nconst next = projectPointAndGetFeature(world, [0, 0], { excludeCollider: 3 });\nassert.deepEqual([next.collider, next.distance], [7, 2]);\nconsole.log(hit.collider, hit.distance, JSON.stringify(hit.point));",
+      "output": "3 2 [2,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A point on either side of a half-space projects to its perpendicular foot on the plane. The point 2 m above is outside, and the point 3 m below is inside.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), {\n  shape: { type: 'halfSpace2d', normal: [0, 1] },\n  density: 1,\n});\nconst above = projectPointAndGetFeature(world, [0, 2]);\nconst buried = projectPointAndGetFeature(world, [0, -3]);\nassert.deepEqual([above.distance, above.inside], [2, false]);\nassert.deepEqual([buried.distance, buried.inside], [3, true]);\nfor (const { point, normal } of [above, buried]) assert.equal(JSON.stringify([point, normal]), '[[0,0,0],[0,1,0]]');\nconsole.log(above.distance, JSON.stringify(above.point), JSON.stringify(above.normal));\nconsole.log(buried.distance, buried.inside, JSON.stringify(buried.point), JSON.stringify(buried.normal));",
+      "output": "2 [0,0,0] [0,1,0]\n3 true [0,0,0] [0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A query index keeps the captured distance of 1.75 m after the body moves. After index.refresh(), it returns 3.75 m, the same as the direct call.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [2, 0] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconst index = createQueryIndex(world);\nconst distances = [index.projectPointAndGetFeature([0, 0]).distance];\nsetPosition(world, body, [4, 0]);\ndistances.push(index.projectPointAndGetFeature([0, 0]).distance);\nindex.refresh();\ndistances.push(index.projectPointAndGetFeature([0, 0]).distance);\nassert.deepEqual(distances, [1.75, 1.75, 3.75]);\nassert.deepEqual(index.projectPointAndGetFeature([0, 0]), projectPointAndGetFeature(world, [0, 0]));\nconsole.log(distances.join('\\n'));\nconsole.log(JSON.stringify(index.projectPointAndGetFeature([0, 0])) === JSON.stringify(projectPointAndGetFeature(world, [0, 0])));",
+      "output": "1.75\n1.75\n3.75\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-finite component, an invalid flags mask and a point with the wrong length throw, even in an empty world. A valid call in an empty world returns undefined.",
+      "input": "const world = createWorld({ dims: 2 });\nconst errors = [];\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n  }\n};\nattempt(() => projectPointAndGetFeature(world, [NaN, 0]));\nattempt(() => projectPointAndGetFeature(world, [0, 0], { flags: 32 }));\nattempt(() => projectPointAndGetFeature(world, [0, 0, 0]));\nassert.deepEqual(errors, [\n  'RangeError: point[0] must be a finite number; got NaN',\n  'RangeError: flags contains an invalid mask',\n  'TypeError: point must be an array of 2 numbers; got [0,0,0]',\n]);\nconsole.log(errors.join('\\n'));\nassert.equal(projectPointAndGetFeature(world, [0, 0]), undefined);\nconsole.log(projectPointAndGetFeature(world, [0, 0]));",
+      "output": "RangeError: point[0] must be a finite number; got NaN\nRangeError: flags contains an invalid mask\nTypeError: point must be an array of 2 numbers; got [0,0,0]\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Sensors are included by default. Here the sensor and a solid sphere have the same surface, and the sensor wins because its handle is lower. Filters select the solid sphere, and then the half-space.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\naddCollider(world, body, { shape: { type: 'sphere', radius: 10 }, density: 1 });\nconst sensor = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true });\nconst solid = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst plane = addCollider(world, body, {\n  shape: { type: 'halfSpace', normal: [0, 1, 0] },\n  density: 1,\n  offset: [0, 4, 0],\n});\nconst p = [0, 0.5, 0];\nconst found = [\n  projectPointAndGetFeature(world, p).collider === sensor,\n  projectPointAndGetFeature(world, p, { excludeSensors: true }).collider === solid,\n  projectPointAndGetFeature(world, p, { excludeCollider: solid, excludeSensors: true }).collider === plane,\n];\nassert.deepEqual(found, [true, true, true]);\nconsole.log(found.join('\\n'));",
+      "output": "true\ntrue\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The feature belongs to the sharp core. For a rounded rectangle with a border radius of 0.25 m, the core side is at x = 1 m, but the surface point is at x = 1.25 m.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), {\n  shape: { type: 'roundedRectangle', halfExtents: [1, 1], borderRadius: 0.25 },\n  density: 1,\n});\nconst hit = projectPointAndGetFeature(world, [3, 0]);\nassert.deepEqual([hit.distance, hit.inside, hit.signedDistance], [1.75, false, 1.75]);\nassert.equal(JSON.stringify([hit.point, hit.localPoint, hit.normal]), '[[1.25,0,0],[1.25,0,0],[1,0,0]]');\nassert.equal(hit.point[0] - 0.25 * hit.normal[0], 1);\nassert.deepEqual(hit.feature, { type: 'face', id: 0 });\nconsole.log(hit.distance, hit.inside, hit.signedDistance);\nconsole.log(JSON.stringify(hit.point), JSON.stringify(hit.localPoint), JSON.stringify(hit.normal));\nconsole.log(JSON.stringify(hit.feature));",
+      "output": "1.75 false 1.75\n[1.25,0,0] [1.25,0,0] [1,0,0]\n{\"type\":\"face\",\"id\":0}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The excludeBody and excludeCollider handles are compared by number, without a check that they are live or belong to this world. Here a handle from another world has the same number as the local collider, so it excludes that collider.",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 }, density: 1 };\nconst other = createWorld({ dims: 2 });\nconst foreign = addCollider(other, addBody(other, { type: 'static' }), circle);\nconst world = createWorld({ dims: 2 });\nconst local = addCollider(world, addBody(world, { type: 'static' }), circle);\nconst hit = projectPointAndGetFeature(world, [0, 0], { excludeCollider: foreign });\nassert.equal(foreign, local);\nassert.equal(hit, undefined);\nconsole.log(foreign === local, hit);",
+      "output": "true undefined",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`projectPoint`](projectPoint.md) for the solid search, which leaves an interior point in place, [`projectPointOnShape`](projectPointOnShape.md) for the same projection on one shape without a world, [`pointQuery`](pointQuery.md) for the handles of the colliders that contain a point, [`overlap`](overlap.md) for the handles of the colliders that overlap a placed shape, and [`createQueryIndex`](createQueryIndex.md) for queries on a captured scene.",
+  "seeAlso": [
+    {
+      "name": "projectPoint"
+    },
+    {
+      "name": "projectPointOnShape"
+    },
+    {
+      "name": "pointQuery"
+    },
+    {
+      "name": "overlap"
+    },
+    {
+      "name": "createQueryIndex"
+    }
+  ]
+}

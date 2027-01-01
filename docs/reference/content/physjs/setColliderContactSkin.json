@@ -1,0 +1,59 @@
+{
+  "usage": "setColliderContactSkin(world, handle, distance)",
+  "definition": "`setColliderContactSkin(world, handle, distance)` sets the contact skin of a collider, in metres. Physical contacts then start at a gap instead of at the surface.",
+  "details": [
+    "The gap of a pair is the sum of the two skins. A contact at that gap has a depth of 0.",
+    "The shape, the mass and the scene queries do not change.",
+    "A pair that includes a sensor ignores both skins.",
+    "Triangles with `fixInternalEdges` are neighbours only when their skins are equal. Give each face of a mesh the same skin.",
+    "A change on a solid, enabled collider of an enabled body wakes the body. It also wakes the bodies that it touches or now reaches, when the masks and the joints accept the pair. A sensor, a disabled collider and a collider of a disabled body wake no body. The contact caches of this collider are cleared.",
+    "A call with the current value does nothing.",
+    "`distance` must be finite and not negative, or the call throws a `RangeError`.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, findContacts, getColliderContactSkin, raycast, setColliderContactSkin } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Two circles with a gap of 0.1 m touch when one has a skin of 0.2 m. The number of contacts changes from 0 to 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addCollider(world, addBody(world, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\naddCollider(world, addBody(world, { type: 'dynamic', position: [2.1, 0] }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst before = findContacts(world).length;\nsetColliderContactSkin(world, left, 0.2);\nconst after = findContacts(world).length;\nassert.deepEqual([before, after], [0, 1]);\nconsole.log([before, after]);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "The skins of a pair add up. With 0.2 m and 0.1 m at a gap of 0.1 m, the depth is 0.2 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst h = addCollider(world, addBody(world, { type: 'dynamic' }), { shape, density: 1 });\nconst k = addCollider(world, addBody(world, { type: 'dynamic', position: [2.1, 0] }), { shape, density: 1 });\nsetColliderContactSkin(world, h, 0.2);\nsetColliderContactSkin(world, k, 0.1);\nconst { depth } = findContacts(world)[0].points[0];\nassert.ok(Math.abs(depth - 0.2) < 1e-9);\nconsole.log(depth.toFixed(6));",
+      "executed": true,
+      "output": "0.200000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A query uses the real surface. A ray hits the circle at 4 m, not at 3 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static', position: [5, 0] }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderContactSkin(world, h, 1);\nconst { distance } = raycast(world, [0, 0], [1, 0]);\nassert.ok(Math.abs(distance - 4) < 1e-9);\nconsole.log(distance.toFixed(6));",
+      "executed": true,
+      "output": "4.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative skin throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nlet message = '';\ntry {\n  setColliderContactSkin(world, h, -1);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: contactSkin must be a finite number >= 0; got -1');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: contactSkin must be a finite number >= 0; got -1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` sets a skin of 0.5 m on the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderContactSkin(b, ca, 0.5);\nconst skins = [getColliderContactSkin(a, ca), getColliderContactSkin(b, cb)];\nassert.deepEqual(skins, [0, 0.5]);\nconsole.log(skins);",
+      "executed": true,
+      "output": "[0,0.5]"
+    }
+  ],
+  "seeAlsoText": "See [`getColliderContactSkin`](getColliderContactSkin.md) to read the value, [`findContacts`](findContacts.md) for the contacts, and [`setSensor`](setSensor.md).",
+  "seeAlso": [
+    "getColliderContactSkin",
+    "findContacts",
+    "setSensor"
+  ]
+}

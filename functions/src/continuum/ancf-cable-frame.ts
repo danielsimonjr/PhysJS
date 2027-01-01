@@ -1,12 +1,12 @@
 /** Moving linear constraints on absolute cable coordinates. */
 import { AXES, cross, dot, scale, unit } from '../collision/vector';
 import type { AncfCable, SparseAncfCable } from './ancf-cable';
-import { fields, finite, vector } from './common';
+import { fields, finite, scalar, vector } from './common';
 import { Triplets } from './sparse-solver';
 import type { SpatialAdd } from './spatial-linear';
 
 type Cable = AncfCable | SparseAncfCable;
-type Coordinates = Pick<Cable, 'rest' | 'free' | 'hinges'>;
+type Coordinates = Pick<Cable, 'rest' | 'free' | 'hinges' | 'dofsPerNode'>;
 
 /** A line permits motion along its axis. A plane permits motion perpendicular
  * to its normal. Both pass through the frame's position. */
@@ -14,7 +14,7 @@ export type AncfCableGuide =
   | { readonly type: 'line'; readonly axis: readonly number[] }
   | { readonly type: 'plane'; readonly normal: readonly number[] };
 
-/** Absolute attachment targets. Either triplet may be specified separately.
+/** Absolute attachment targets. Any subset of position, direction and twist (7-DOF) may be specified.
  * Parallelism leaves the magnitude of the material slope unconstrained. */
 export interface AncfCableFrame {
   readonly node: number;
@@ -22,6 +22,8 @@ export interface AncfCableFrame {
   /** Optional frictionless guide through position, in world coordinates. */
   readonly guide?: AncfCableGuide;
   readonly direction?: readonly number[];
+  /** Absolute target twist angle in rad (7-DOF torsional cables only). */
+  readonly twist?: number;
 }
 
 /** Loads exerted on the cable, in world coordinates. */
@@ -35,6 +37,8 @@ export interface AncfCableFrameReaction {
   readonly slopeForce: number[];
   /** Couple in N m about the node, slope × slopeForce. */
   readonly torque: number[];
+  /** Axial twisting reaction torque in N m (nonzero only for twist frames on 7-DOF cables). */
+  readonly twistTorque: number;
 }
 
 const triplet = (a: ArrayLike<number>, i: number) => [a[i]!, a[i + 1]!, a[i + 2]!];
@@ -71,28 +75,33 @@ export function guideInput(g: AncfCableGuide, saved = false): AncfCableGuide {
 /** Check for duplicate equations, including conflicts with axis restraints. */
 export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
   if (!Array.isArray(frames)) throw new TypeError('Expected cable frames');
+  const stride = c.dofsPerNode;
   const available = new Set(c.free);
   for (const { nodes } of c.hinges ?? [])
-    for (const i of nodes.slice(1)) for (let k = 0; k < 3; k++) available.delete(6 * i + k);
+    for (const i of nodes.slice(1)) for (let k = 0; k < 3; k++) available.delete(stride * i + k);
   return Object.freeze(
     Array.from(frames, (frame: AncfCableFrame) => {
-      fields('cable frame', frame, ['node', 'position', 'direction', 'guide']);
-      const { node, position, direction: d, guide } = frame;
+      fields('cable frame', frame, ['node', 'position', 'direction', 'guide', 'twist']);
+      const { node, position, direction: d, guide, twist } = frame;
       if (guide !== undefined && position === undefined)
         throw new RangeError('A cable guide requires a position');
+      if (twist !== undefined && stride !== 7)
+        throw new RangeError('Cable frame twist requires a 7-DOF torsional ANCF cable');
       if (
         !Number.isSafeInteger(node) ||
         node < 0 ||
-        6 * node >= c.rest.length ||
-        (position === undefined && d === undefined)
+        stride * node >= c.rest.length ||
+        (position === undefined && d === undefined && twist === undefined)
       )
-        throw new RangeError('Expected a cable frame node and a position or direction');
+        throw new RangeError('Expected a cable frame node and a position, direction or twist');
       for (const j of [0, 3]) {
         if ((j ? d : position) === undefined) continue;
         for (let k = 0; k < 3; k++)
-          if (!available.delete(6 * node + j + k))
+          if (!available.delete(stride * node + j + k))
             throw new RangeError('Duplicate or restrained cable frame coordinates');
       }
+      if (twist !== undefined && !available.delete(stride * node + 6))
+        throw new RangeError('Duplicate or restrained cable frame coordinates');
       return Object.freeze({
         node,
         ...(position !== undefined && {
@@ -100,6 +109,7 @@ export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
         }),
         ...(d !== undefined && { direction: Object.freeze(direction(d)) }),
         ...(guide !== undefined && { guide: guideInput(guide) }),
+        ...(twist !== undefined && { twist: scalar('cable frame twist', twist, 'finite') }),
       });
     })
   );
@@ -112,23 +122,25 @@ export function setAncfCableFrames(c: Cable, frames: readonly AncfCableFrame[]) 
 
 /** Read reactions after a successful equilibrium solve or step, in frame order. */
 export function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[] {
+  const stride = c.dofsPerNode;
   const groups = new Map((c.hinges ?? []).map(({ nodes }) => [nodes[0]!, nodes]));
-  return (c.frames ?? []).map(({ node, position, direction }) => {
-    const slope = current(c, 6 * node + 3);
-    const slopeForce = direction ? triplet(c.reaction, 6 * node + 3) : [0, 0, 0];
+  return (c.frames ?? []).map(({ node, position, direction, twist }) => {
+    const slope = current(c, stride * node + 3);
+    const slopeForce = direction ? triplet(c.reaction, stride * node + 3) : [0, 0, 0];
     // Sum all point reactions at a supported joint to cancel the
     // internal link forces, retaining the external support load.
     const force = [0, 0, 0];
     if (position)
       for (const i of groups.get(node) ?? [node])
-        for (let k = 0; k < 3; k++) force[k]! += c.reaction[6 * i + k]!;
+        for (let k = 0; k < 3; k++) force[k]! += c.reaction[stride * i + k]!;
     return {
       node,
-      position: current(c, 6 * node),
+      position: current(c, stride * node),
       slope,
       force,
       slopeForce,
       torque: cross(slope, slopeForce),
+      twistTorque: twist !== undefined && stride === 7 ? c.reaction[stride * node + 6]! : 0,
     };
   });
 }
@@ -136,14 +148,18 @@ export function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[] {
 // An adaptive call describes one motion independent of the accepted steps.
 // Unoriented target lines use the acute arc, via normalized interpolation.
 export function framePath(c: Cable, t: number) {
-  return frameInput(c, c.frames!).map(({ node, position, direction: d, guide }) => {
+  const stride = c.dofsPerNode;
+  return frameInput(c, c.frames!).map(({ node, position, direction: d, guide, twist }) => {
     const at = (a: number[], b: readonly number[]) => a.map((v, i) => (1 - t) * v + t * b[i]!);
-    const start = d && direction(current(c, 6 * node + 3));
+    const start = d && direction(current(c, stride * node + 3));
+    const startTwist =
+      twist !== undefined ? c.rest[stride * node + 6]! + c.displacement[stride * node + 6]! : 0;
     return {
       node,
-      ...(position && { position: at(current(c, 6 * node), position) }),
+      ...(position && { position: at(current(c, stride * node), position) }),
       ...(guide && { guide }),
       ...(d && start && { direction: direction(at(start, dot(start, d) < 0 ? scale(d, -1) : d)) }),
+      ...(twist !== undefined && { twist: (1 - t) * startTwist + t * twist }),
     };
   });
 }
@@ -158,18 +174,19 @@ function basis(d: readonly number[]) {
  * state, loads, consistent inertia and all trial Jacobians. None of the
  * transformed state escapes this transaction, including on a failed solve. */
 export function frameCoordinates(c: Cable) {
+  const stride = c.dofsPerNode;
   const frames = frameInput(c, c.frames!);
   const fixed = new Set<number>();
   const blocks = new Map<number, number[][]>();
   const prescribed = c.prescribed.slice();
   for (const j of c.free)
     if (prescribed[j] !== 0) throw new RangeError('Motion requires fixed cable coordinates');
-  for (const { node, position, direction, guide } of frames) {
+  for (const { node, position, direction, guide, twist } of frames) {
     if (position && guide) {
       // In the rotated basis, a plane constrains only local X and
       // a line constrains local Y and Z. Project the position difference
       // before summing to avoid cancellation for distant world origins.
-      const i = 6 * node,
+      const i = stride * node,
         rows = basis(guideAxis(guide));
       blocks.set(i, rows);
       const delta = position.map((v, k) => v - c.rest[i + k]!);
@@ -179,18 +196,23 @@ export function frameCoordinates(c: Cable) {
       }
     } else if (position)
       for (let k = 0; k < 3; k++) {
-        const i = 6 * node + k;
+        const i = stride * node + k;
         fixed.add(i);
         prescribed[i] = position[k]! - c.rest[i]!;
       }
     if (direction) {
-      const i = 6 * node + 3;
+      const i = stride * node + 3;
       const rows = basis(direction);
       blocks.set(i, rows);
       for (const k of [1, 2]) {
         fixed.add(i + k);
         prescribed[i + k] = -dot(rows[k]!, triplet(c.rest, i));
       }
+    }
+    if (twist !== undefined) {
+      const i = stride * node + 6;
+      fixed.add(i);
+      prescribed[i] = twist - c.rest[i]!;
     }
   }
   const local = (a: Float64Array) => {
@@ -214,10 +236,12 @@ export function frameCoordinates(c: Cable) {
     (add: SpatialAdd): SpatialAdd =>
     (i, j, v) => {
       if (v === 0) return;
-      const u = i % 3,
-        w = j % 3,
-        a = blocks.get(i - u),
-        b = blocks.get(j - w);
+      const li = i % stride,
+        lj = j % stride,
+        u = li < 6 ? li % 3 : 0,
+        w = lj < 6 ? lj % 3 : 0,
+        a = li < 6 ? blocks.get(i - u) : undefined,
+        b = lj < 6 ? blocks.get(j - w) : undefined;
       if (!a && !b) {
         add(i, j, v);
         return;

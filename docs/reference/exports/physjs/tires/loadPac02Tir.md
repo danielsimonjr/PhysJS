@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:115`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02-tir.ts#L115)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:115`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L115)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Import a PAC2002 / MF_05 property file from text. Inspect ignored for unused sec
 import { loadPac02Tir } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function loadPac02Tir(source: string, options?: Pac02TirOptions): { radius: number; tire: Pac02Model; tireDamping: number; ignored: string[]; }
@@ -37,6 +39,6 @@ function loadPac02Tir(source: string, options?: Pac02TirOptions): { radius: numb
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02-tir.ts#L115`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02-tir.ts#L115)
+- Source [`functions/src/pac02-tir.ts#L115`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L115)
 
 <!-- END GENERATED -->

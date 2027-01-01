@@ -130,6 +130,7 @@ export function rayOnPose(
   if (
     options?.solid === false &&
     hit?.t === 0 &&
+    shape.type !== 'segment' &&
     shape.type !== 'segment2d' &&
     shape.type !== 'triangle'
   )

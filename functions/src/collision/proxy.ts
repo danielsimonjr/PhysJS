@@ -13,7 +13,7 @@ import {
 import { isHalfSpace, planeAt } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { directionToLocal, directionToWorld, pointToWorld, type Pose } from './pose';
-import { cross, sub, unit, type Vec } from './vector';
+import { add, cross, scale, sub, unit, type Vec } from './vector';
 
 /** A shape in the world frame. */
 export interface Proxy {
@@ -89,7 +89,11 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
     planeNormal,
     halfSpace: isHalfSpace(shape) ? planeAt(shape, pose).normal : undefined,
     radius: kernel.radius(shape),
-    center: pose.position,
+    // Off-origin 3-D segments need their world midpoint for analytic crossing/collinear contacts.
+    center:
+      worldEnds && shape.type === 'segment'
+        ? scale(add(worldEnds[0], worldEnds[1]), 0.5)
+        : pose.position,
     support: (d) => pointToWorld(pose, kernel.support(shape, directionToLocal(pose, d))),
     feature: (d) =>
       kernel.feature(shape, directionToLocal(pose, d)).map((p) => pointToWorld(pose, p)),

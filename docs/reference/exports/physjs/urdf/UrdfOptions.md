@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L57)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf.ts#L57)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Controls for loading a robot description.
 import type { UrdfOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface UrdfOptions
@@ -31,9 +33,9 @@ interface UrdfOptions
 ## Public Members
 
 <a id="member-defaultcontactmaterial"></a>
-- `readonly defaultContactMaterial?: Readonly<Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", number>>>` — Material for physical bodies with no explicit override.
+- `readonly defaultContactMaterial?: Readonly<Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", number>>>` — Material for physical bodies with no explicit override.
 <a id="member-bodycontactmaterials"></a>
-- `readonly bodyContactMaterials?: ReadonlyMap<string, Readonly<Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", number>>>>` — Overrides keyed by physical link name. Welded shapes take their owner's material.
+- `readonly bodyContactMaterials?: ReadonlyMap<string, Readonly<Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", number>>>>` — Overrides keyed by physical link name. Welded shapes take their owner's material.
 <a id="member-fixedbase"></a>
 - `readonly fixedBase?: boolean` — Root is static by default. A floating base must supply an inertial element.
 <a id="member-rootpose"></a>
@@ -62,6 +64,6 @@ interface UrdfOptions
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L57)
+- Source [`functions/src/urdf.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf.ts#L57)
 
 <!-- END GENERATED -->

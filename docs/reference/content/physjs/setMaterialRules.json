@@ -1,0 +1,82 @@
+{
+  "usage": "setMaterialRules(world, handle, rules)",
+  "definition": "`setMaterialRules(world, handle, rules)` sets how a collider combines its material values with the values of the other collider in a contact. `rules` maps a material field to a rule name.",
+  "details": [
+    "The fields are `friction`, `restitution`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `youngModulus`, `poissonRatio` and `adhesion`.",
+    "The rules are `geometricMean`, `average`, `min`, `multiply` and `max`.",
+    "When the two colliders have different rules for a field, the later name in this list is used.",
+    "Without a rule, `friction` uses `geometricMean`, `poissonRatio` uses `average`, and `youngModulus` and `adhesion` use `min`. The other fields use `max`.",
+    "A rule for `adhesion` has an effect only in smooth contact (SMC), which needs a finite `youngModulus` on one or both colliders. The default `min` gives no adhesion when only one collider sets it. SMC calculates the stiffness of the pair from the two values of `youngModulus` and `poissonRatio`, so the call stores a rule for these two fields, but the solver does not use it.",
+    "`userMaterialId` is not a material field and has no rule. For your own mixing, set the ID with `addCollider` or `setColliderMaterial`, read it in the `preSolve` hook of `step`, and return the coefficients for the contact.",
+    "The call replaces all rules of the collider. A field that you omit returns to its default, and an empty object restores all defaults.",
+    "A solid, enabled collider wakes its body and the bodies in contact with it. A sensor or a disabled collider wakes no body.",
+    "An unknown field throws a `TypeError`. An unknown rule throws a `RangeError`.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, getLinearVelocity, setMaterialRules, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A ball with restitution 1 hits a wall with restitution 0. The default rule `max` returns it at -5 m/s. The rule `min` stops it.",
+      "input": "const speedWith = (rules) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const wall = addBody(world, { type: 'static', position: [2, 0] });\n  addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', linearVelocity: [5, 0] });\n  const h = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 1 });\n  setMaterialRules(world, h, rules);\n  for (let i = 0; i < 30; i++) step(world, 1 / 60);\n  return getLinearVelocity(world, ball)[0];\n};\nconst speeds = [speedWith({}), speedWith({ restitution: 'min' })];\nassert.ok(Math.abs(speeds[0] + 5) < 1e-9 && Math.abs(speeds[1]) < 1e-9);\nconsole.log(speeds.map((v) => Math.round(v * 1e6) / 1e6 + 0));",
+      "executed": true,
+      "output": "[-5,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Set 2 rules at the same time.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetMaterialRules(world, h, { friction: 'min', restitution: 'average' });\nconst { combine } = getCollider(world, h);\nassert.deepEqual(combine, { friction: 'min', restitution: 'average' });\nconsole.log(combine);",
+      "executed": true,
+      "output": "{\"friction\":\"min\",\"restitution\":\"average\"}"
+    },
+    {
+      "section": "Scope",
+      "description": "Rules cannot use a material ID, but a `preSolve` hook can. The hook gives a restitution of 0 to each contact of the material 7, so the ball with restitution 1 stops: 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', linearVelocity: [5, 0] });\nconst h = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 1, userMaterialId: 7 });\nsetMaterialRules(world, h, { restitution: 'max' });\nconst preSolve = ({ colliderA, colliderB }) =>\n  [colliderA, colliderB].some((c) => getCollider(world, c).userMaterialId === 7) ? { restitution: 0 } : undefined;\nfor (let i = 0; i < 30; i++) step(world, 1 / 60, { preSolve });\nconst speed = Math.abs(getLinearVelocity(world, ball)[0]);\nassert.equal(getCollider(world, h).restitution, 1);\nassert.ok(speed < 1e-9);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "0.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`max` is later in the list than `min`, so it is used when the two colliders differ. The ball returns at -5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst w = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', linearVelocity: [5, 0] });\nconst h = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 1 });\nsetMaterialRules(world, h, { restitution: 'min' });\nsetMaterialRules(world, w, { restitution: 'max' });\nfor (let i = 0; i < 30; i++) step(world, 1 / 60);\nconst speed = getLinearVelocity(world, ball)[0];\nassert.ok(Math.abs(speed + 5) < 1e-9);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "-5.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Only one of two SMC circles has an adhesion of 500 N. With the default rule `min`, there is no pull, and the circle moves away (positive speed). With the rule `max`, the adhesion pulls it back (negative speed).",
+      "input": "const run = (rules) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const soft = { shape: { type: 'circle', radius: 1 }, density: 1, youngModulus: 1e5 };\n  const h = addCollider(world, addBody(world, { type: 'static' }), soft);\n  const body = addBody(world, { type: 'dynamic', position: [1.99, 0], linearVelocity: [0.05, 0] });\n  const sticky = addCollider(world, body, { ...soft, adhesion: 500 });\n  assert.equal(getCollider(world, sticky).adhesion, 500);\n  setMaterialRules(world, h, rules);\n  for (let i = 0; i < 5; i++) step(world, 0.001);\n  return getLinearVelocity(world, body)[0];\n};\nconst signs = [run({}), run({ adhesion: 'max' })].map(Math.sign);\nassert.deepEqual(signs, [1, -1]);\nconsole.log(signs);",
+      "executed": true,
+      "output": "[1,-1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The call replaces the old rules. The friction rule is gone after the second call.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetMaterialRules(world, h, { friction: 'max' });\nsetMaterialRules(world, h, { restitution: 'max' });\nconst { combine } = getCollider(world, h);\nassert.deepEqual(combine, { restitution: 'max' });\nconsole.log(combine);",
+      "executed": true,
+      "output": "{\"restitution\":\"max\"}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`userMaterialId` is not a material field, and the call throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nlet message = '';\ntry {\n  setMaterialRules(world, h, { userMaterialId: 'max' });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nconst text = message.split(';')[0];\nassert.equal(text, 'TypeError: combine has no field \"userMaterialId\"');\nconsole.log(text);",
+      "executed": true,
+      "output": "TypeError: combine has no field \"userMaterialId\""
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` changes the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetMaterialRules(b, ca, { friction: 'max' });\nconst rules = [getCollider(a, ca).combine, getCollider(b, cb).combine];\nassert.deepEqual(rules, [undefined, { friction: 'max' }]);\nconsole.log(String(rules[0]), rules[1]);",
+      "executed": true,
+      "output": "undefined {\"friction\":\"max\"}"
+    }
+  ],
+  "seeAlsoText": "See [`setColliderMaterial`](setColliderMaterial.md) for the values, [`setSurfaceVelocity`](setSurfaceVelocity.md) for a conveyor, and [`setChainMaterial`](setChainMaterial.md) for a chain.",
+  "seeAlso": [
+    "setColliderMaterial",
+    "setSurfaceVelocity",
+    "setChainMaterial"
+  ]
+}

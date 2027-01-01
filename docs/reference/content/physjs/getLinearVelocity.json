@@ -1,0 +1,57 @@
+{
+  "usage": "getLinearVelocity(world, handle, out?)",
+  "definition": "`getLinearVelocity(world, handle, out?)` returns the world velocity of the position of a body in m/s. For a dynamic body, this is the velocity of the centre of mass. The form is `[vx, vy, vz]` in 3-D or `[vx, vy]` in 2-D.",
+  "details": [
+    "Without `out`, the result is a new array. A change of it does not change the body.",
+    "With `out`, the function writes into that array and returns it, so it allocates no result array for the caller. `out` can be an array or a typed array. An `out` that is too short throws a `TypeError`.",
+    "The value does not include loads that wait for the next step.",
+    "For another point of the body, use `velocityAtPoint`, which adds the effect of the spin.",
+    "The step sets the velocity of a kinematic-position body to zero after it reaches its target. Use `getKinematicMotion` for the motion of an origin target.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getLinearVelocity, getPosition, setKinematicTarget, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a velocity of 3 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [3, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[3,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Write into a `Float64Array` in a 3-D world.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 2, 3] });\nconst out = new Float64Array(3);\ngetLinearVelocity(world, body, out);\nconst v = [...out];\nassert.deepEqual(v, [1, 2, 3]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1,2,3]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Gravity of 10 m/s^2 for 0.5 s gives -5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 0.5);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [0, -5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,-5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A kinematic-position body that moved 1 m in the last step has a velocity of 0 m/s after the step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicTarget(world, lift, [1, 0]);\nstep(world, 0.1);\nconst result = { x: getPosition(world, lift)[0], v: getLinearVelocity(world, lift)[0] };\nassert.deepEqual(result, { x: 1, v: 0 });\nconsole.log(result);",
+      "executed": true,
+      "output": "{\"x\":1,\"v\":0}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads the 8 m/s of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });\nconst v = getLinearVelocity(b, fromA);\nassert.deepEqual(v, [8, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[8,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setLinearVelocity`](setLinearVelocity.md), [`getAngularVelocity`](getAngularVelocity.md) for the spin, [`velocityAtPoint`](velocityAtPoint.md), and [`getKinematicMotion`](getKinematicMotion.md).",
+  "seeAlso": [
+    "setLinearVelocity",
+    "getAngularVelocity",
+    "velocityAtPoint",
+    "getKinematicMotion"
+  ]
+}

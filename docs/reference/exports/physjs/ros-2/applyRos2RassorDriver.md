@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:102`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L102)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:102`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/rover-drive.ts#L102)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Apply only the addressed speed settings. Untouched joints keep their previous ta
 import { applyRos2RassorDriver } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyRos2RassorDriver(robot: UrdfRobot, joints: Ros2RassorJoints, data: Uint8Array): void
@@ -37,6 +39,6 @@ function applyRos2RassorDriver(robot: UrdfRobot, joints: Ros2RassorJoints, data:
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/rover-drive.ts#L102`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L102)
+- Source [`functions/src/ros2/rover-drive.ts#L102`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/rover-drive.ts#L102)
 
 <!-- END GENERATED -->

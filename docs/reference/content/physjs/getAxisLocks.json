@@ -1,0 +1,54 @@
+{
+  "usage": "getAxisLocks(world, body)",
+  "definition": "`getAxisLocks(world, body)` returns `{ translation, rotation }`: a copy of the axis locks of a body.",
+  "details": [
+    "`translation` is an array of booleans, one for each world axis of the world.",
+    "`rotation` is `true` when all rotation is locked and `false` when it is free. When only some axes are locked, it is an array `[x, y, z]`.",
+    "A body without locks gives all `false`. This includes static and kinematic bodies.",
+    "The result can be given to `setAxisLocks` to copy the locks to another body.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getAxisLocks, setAxisLocks } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the locks of a new body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst locks = getAxisLocks(world, body);\nassert.deepEqual(locks, { translation: [false, false], rotation: false });\nconsole.log(locks);",
+      "executed": true,
+      "output": "{\"translation\":[false,false],\"rotation\":false}"
+    },
+    {
+      "section": "Scope",
+      "description": "Partial rotation locks come back as an array of 3 flags.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: [true, false, true] });\nconst { rotation } = getAxisLocks(world, body);\nassert.deepEqual(rotation, [true, false, true]);\nconsole.log(rotation);",
+      "executed": true,
+      "output": "[true,false,true]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Copy the locks of one body to another body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = addBody(world, { type: 'dynamic', mass: 1 });\nconst second = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, first, { translation: [true, false], rotation: true });\nsetAxisLocks(world, second, getAxisLocks(world, first));\nconst locks = getAxisLocks(world, second);\nassert.deepEqual(locks, { translation: [true, false], rotation: true });\nconsole.log(locks);",
+      "executed": true,
+      "output": "{\"translation\":[true,false],\"rotation\":true}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The form can differ from the input. An array with all flags set comes back as `true`.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: [true, true, true] });\nconst { rotation } = getAxisLocks(world, body);\nassert.equal(rotation, true);\nconsole.log(rotation);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads the locks of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetAxisLocks(b, other, { rotation: true });\nconst { rotation } = getAxisLocks(b, fromA);\nassert.equal(rotation, true);\nconsole.log(rotation);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`setAxisLocks`](setAxisLocks.md) to change the locks, and [`getBodyMassProperties`](getBodyMassProperties.md) for their effect.",
+  "seeAlso": [
+    "setAxisLocks",
+    "getBodyMassProperties"
+  ]
+}

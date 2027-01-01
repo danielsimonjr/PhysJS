@@ -1,0 +1,65 @@
+{
+  "usage": "applyBuoyancy(world, body, point, density, volume)",
+  "definition": "`applyBuoyancy(world, body, point, density, volume)` adds the hydrostatic force `-density volume gravity`, in newtons, at the world point `point` for one step.",
+  "details": [
+    "`density` is the fluid density in kg/m^3 and `volume` is the submerged volume in m^3. `point` is the centre of buoyancy in world coordinates.",
+    "The force is opposite to `world.gravity`. It is equal to the weight of the displaced fluid.",
+    "The caller supplies the volume and the point. The function does not compute them from the colliders or from a water level.",
+    "The force uses the gravity of the world. The gravity scale of the body changes its weight but not its buoyancy.",
+    "The force acts at `point`, so it gives a moment when `point` is not on the vertical line through the centre of mass.",
+    "The load acts for one step and adds to other loads. Only a dynamic body responds, and a sleeping body wakes. A disabled body keeps the load, and the first step after the body is enabled applies it.",
+    "A `density` or `volume` that is negative or not finite throws a `RangeError` (`invalid displaced volume or density`).",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyBuoyancy, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body of 500 kg that displaces 0.5 m^3 of water (1000 kg/m^3) floats. Its velocity stays 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 500 });\napplyBuoyancy(world, body, [0, 0], 1000, 0.5);\nstep(world, 0.1);\nconst speed = Math.abs(getLinearVelocity(world, body)[1]);\nassert.ok(speed < 1e-12);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "0.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "A body of 500 kg that displaces 1 m^3 accelerates upward at 10 m/s^2.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 500 });\napplyBuoyancy(world, body, [0, 0, 0], 1000, 1);\nstep(world, 0.5);\nconst v = getLinearVelocity(world, body).map((x) => x + 0);\nassert.deepEqual(v, [0, 5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,5,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A centre of buoyancy 1 m to the right gives a moment of 10 N m, which turns the body counterclockwise at 1 rad/s after 0.1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\napplyBuoyancy(world, body, [1, 0], 1, 1);\nstep(world, 0.1);\nconst w = getAngularVelocity(world, body);\nassert.ok(Math.abs(w[0] - 1) < 1e-12);\nconsole.log(w[0].toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Without gravity there is no buoyancy. The velocity stays `[0, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\napplyBuoyancy(world, body, [0, 0], 1000, 1);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, body).map(Math.abs);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The gravity scale does not apply to the buoyancy. With a gravity scale of 0, the body still gets 10 m/s^2 upward.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0 });\napplyBuoyancy(world, body, [0, 0], 1, 1);\nstep(world, 1);\nconst v = getLinearVelocity(world, body).map((x) => x + 0);\nassert.deepEqual(v, [0, 10]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,10]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` lifts the unrelated first body of world `b` to 10 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, -10] });\nconst b = createWorld({ dims: 2, gravity: [0, -10] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\napplyBuoyancy(b, fromA, [0, 0], 1, 2);\nstep(b, 1);\nconst v = getLinearVelocity(b, other).map((x) => x + 0);\nassert.deepEqual(v, [0, 10]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,10]"
+    }
+  ],
+  "seeAlsoText": "See [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyDrag`](applyDrag.md) for the resistance of the fluid, and [`setGravity`](setGravity.md) for the gravity of the world.",
+  "seeAlso": [
+    "applyForceAtPoint",
+    "applyDrag",
+    "setGravity"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "usage": "interface VoxelOptions",
+  "definition": "`interface VoxelOptions` holds the optional settings for the colliders that `voxels` and `addVoxelGrid` make: the grid origin, the material and the contact filters.",
+  "details": [
+    "All fields are optional. `origin` is the lower corner of cell zero in metres, and its default is zero on each axis. The default `density` is 1.",
+    "The settings apply to each box of the grid. One grid cannot have a different material for each cell.",
+    "The type accepts `userMaterialId`, but the functions do not. `voxels` and `addVoxelGrid` throw a `TypeError` when the object has this key, also with the value `undefined`.",
+    "To set a material ID, call `voxels` without it and add `userMaterialId` to each descriptor. Then call `addColliders`. These colliders are not an editable voxel grid."
+  ],
+  "members": {
+    "userMaterialId": "Not supported here at run time. The type gets this field from `ColliderDescriptor`, but `voxels` and `addVoxelGrid` throw a `TypeError` when it is present."
+  },
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, addVoxelGrid, createWorld, getCollider, getVoxelGrid, voxels } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set the density and the friction of 2 adjacent cells. They become 1 box with both settings.",
+      "input": "const boxes = voxels([[0, 0], [1, 0]], [1, 1], { density: 2, friction: 0.8 });\nconst values = [boxes.length, boxes[0]?.density, boxes[0]?.friction];\nassert.deepEqual(values, [1, 2, 0.8]);\nconsole.log(values);",
+      "executed": true,
+      "output": "[1,2,0.8]"
+    },
+    {
+      "section": "Scope",
+      "description": "`origin` moves the grid. The cell `[0, 0]` of 1 m has its centre at (10.5, 0.5) m.",
+      "input": "const boxes = voxels([[0, 0]], [1, 1], { origin: [10, 0] });\nconst offset = boxes[0]?.offset;\nassert.deepEqual(offset, [10.5, 0.5]);\nconsole.log(offset);",
+      "executed": true,
+      "output": "[10.5,0.5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`addVoxelGrid` keeps the settings in the grid record. The record has the density 2 and the restitution 0.5.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst id = addVoxelGrid(world, body, [[0, 0]], [1, 1], { density: 2, restitution: 0.5 });\nconst settings = getVoxelGrid(world, id)?.settings;\nconst values = [settings?.density, settings?.restitution];\nassert.deepEqual(values, [2, 0.5]);\nconsole.log(values);",
+      "executed": true,
+      "output": "[2,0.5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`userMaterialId` passes the type check, but both functions throw a `TypeError`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst options = { userMaterialId: 7 };\nconst expected = { name: 'TypeError', message: /^voxel options has no field \"userMaterialId\"/ };\nassert.throws(() => voxels([[0, 0]], [1, 1], options), expected);\nassert.throws(() => addVoxelGrid(world, body, [[0, 0]], [1, 1], options), expected);\nconsole.log('both calls throw a TypeError');",
+      "executed": true,
+      "output": "both calls throw a TypeError"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Add the material ID to the descriptors of `voxels` instead. The collider then has the ID 7.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst boxes = voxels([[0, 0]], [1, 1]).map((box) => ({ ...box, userMaterialId: 7 }));\nconst ids = addColliders(world, body, boxes).map((c) => getCollider(world, c)?.userMaterialId);\nassert.deepEqual(ids, [7]);\nconsole.log(ids);",
+      "executed": true,
+      "output": "[7]"
+    }
+  ],
+  "seeAlsoText": "See [`voxels`](voxels.md) for descriptors, [`addVoxelGrid`](addVoxelGrid.md) for an editable grid, [`setVoxelGridSettings`](setVoxelGridSettings.md) to change the settings, and [`addColliders`](addColliders.md).",
+  "seeAlso": [
+    "voxels",
+    "addVoxelGrid",
+    "setVoxelGridSettings",
+    "addColliders"
+  ]
+}

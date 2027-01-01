@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-scene.ts#L285)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-scene.ts#L285)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Capture the world and its native identity maps together. Pass new bindings to re
 import { createBoxQueryIndex } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createBoxQueryIndex(world: World, bindings: BoxQueryBindings): Readonly<{ revision: number; steps: number; time: number; size: number; refresh(next?: BoxQueryBindings): void; bodyAt(body: BodyHandle, transform: BoxBodyTransform): Readonly<{ castRay(origin: NumericInput, translation: NumericInput, options?: Pick<BoxBodyCastOptions, "maxFraction" | "filter">): BoxBodyHit | undefined; castShape(shape: BoxQueryShape, origin: NumericInput, translation: NumericInput, options?: BoxBodyCastOptions): BoxBodyHit | undefined; overlapShape(shape: BoxQueryShape, origin: NumericInput, options?: BoxBodyOptions): boolean; collideMover(shape: BoxQueryShape, origin: NumericInput, options?: BoxBodyMoverOptions): BoxBodyPlane[]; }>; raycast(origin: NumericInput, direction: NumericInput, maxDistance?: number, options?: BoxRayOptions): BoxRayHit | undefined; raycastAll(origin: NumericInput, direction: NumericInput, maxDistance?: number, options?: BoxRayOptions): BoxRayHit[]; shapeCast(shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options?: BoxCastOptions): BoxShapeHit | undefined; shapeCastAll: (shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options?: BoxCastOptions) => BoxShapeHit[]; overlap(shape: ShapeDescriptor, position: NumericInput, rotation?: NumericInput, options?: BoxSceneOptions): BoxOverlapHit[]; pointQuery(point: NumericInput, options?: BoxSceneOptions): BoxOverlapHit[]; queryAabb(min: NumericInput, max: NumericInput, options?: BoxSceneOptions): BoxOverlapHit[]; }>
@@ -37,6 +39,6 @@ function createBoxQueryIndex(world: World, bindings: BoxQueryBindings): Readonly
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-scene.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-scene.ts#L285)
+- Source [`functions/src/box-scene.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-scene.ts#L285)
 
 <!-- END GENERATED -->

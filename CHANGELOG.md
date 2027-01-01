@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
+- The `ci-gate` status ignores GitHub dynamic agent runs, such as Copilot code review.
 
 ### Removed
 
@@ -17,8 +18,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity.
+- `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
+- The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.
+- The V-trough patch test compares the split velocities with their closed-form values, and a new test compares TypeScript and WASM checksums for `splitResponse: material`. It passes `bun run typecheck`.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 - The live material mix options and their tests pass `bun run typecheck` and Prettier with the declared types.

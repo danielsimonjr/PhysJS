@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:428`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L428)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:510`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L510)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Emit enabled collider outlines and optional diagnostics without advancing or mod
 import { debugDraw } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function debugDraw(world: World, draw: DebugDrawCallbacks): void
@@ -37,6 +39,6 @@ function debugDraw(world: World, draw: DebugDrawCallbacks): void
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L428`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L428)
+- Source [`functions/src/diagnostics.ts#L510`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L510)
 
 <!-- END GENERATED -->

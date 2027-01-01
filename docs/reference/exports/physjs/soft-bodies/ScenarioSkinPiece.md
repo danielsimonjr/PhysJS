@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-skin-scenario.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-skin-scenario.ts#L69)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-skin-scenario.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-skin-scenario.ts#L69)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Names after a tear. The original ID follows the first surviving region.
 import type { ScenarioSkinPiece } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSkinPiece
@@ -48,6 +50,6 @@ interface ScenarioSkinPiece
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-skin-scenario.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-skin-scenario.ts#L69)
+- Source [`functions/src/soft-skin-scenario.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-skin-scenario.ts#L69)
 
 <!-- END GENERATED -->

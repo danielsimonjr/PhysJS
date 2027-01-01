@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collision.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collision.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collision.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collision.ts#L18)
 
 **Usage**
 
@@ -22,7 +22,9 @@ One point of a contact manifold.
 import type { ContactPoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ContactPoint
@@ -35,7 +37,7 @@ interface ContactPoint
 <a id="member-depth"></a>
 - `readonly depth: number` — Penetration including both contact skins, metres. A negative value denotes separation. A Box2D chain patch may clip beyond the pair margin.
 <a id="member-roller"></a>
-- `readonly roller?: { readonly normal: readonly [number, number, number]; readonly pointA: readonly [number, number, number]; readonly pointB: readonly [number, number, number]; readonly localA: readonly [number, numb...` — Optional rolling support. Each point keeps its own A-to-B world normal and lever arms on the effective surfaces. Local anchors include the contact envelope and are in the collider frames.
+- `readonly roller?: { readonly normal: readonly [number, number, number]; readonly pointA: readonly [number, number, number]; readonly pointB: readonly [number, number, number]; readonly localA: readonly [number, number, number]; readonly localB: readonly [number, number, number]; readonly age: number; }` — Optional rolling support. Each point keeps its own A-to-B world normal and lever arms on the effective surfaces. Local anchors include the contact envelope and are in the collider frames.
 
 ## See Also
 
@@ -46,6 +48,6 @@ interface ContactPoint
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collision.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collision.ts#L18)
+- Source [`core/src/types/collision.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collision.ts#L18)
 
 <!-- END GENERATED -->

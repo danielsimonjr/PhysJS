@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:288`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L288)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L290)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface ScenarioHydraulicSolveOptions
 import type { ScenarioHydraulicSolveOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioHydraulicSolveOptions
@@ -52,6 +54,6 @@ interface ScenarioHydraulicSolveOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-step.ts#L288`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L288)
+- Source [`functions/src/hydraulic-step.ts#L290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L290)
 
 <!-- END GENERATED -->

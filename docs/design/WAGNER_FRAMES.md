@@ -34,7 +34,7 @@ options:
 
 Each node has world translations and rotations followed by the twist derivative in 1/m. A positive local twist follows the right-hand rule about the reference axis from A to B. Supply matching sectorial coordinates across a chain. Each seven-entry `prescribed` array can set constrained displacements, rotations and the twist derivative. Its free components must be zero. The corresponding entries of `load` and `reaction` use N, N m and N m². A `warpingSpring` provides finite restraint against the twist derivative in N m³.
 
-For each member define the centered diagonal beam data, torsion constant J in m⁴, sectorial moment Cw in m⁶ and `polarFourthMoment` I₄ = ∫ (y² + z²)² dA in m⁶. The latter must satisfy A I₄ ≥ Iₚ² for polar moment Iₚ = Iy + Iz. Use the physical torsion constant J independently of Iₚ. For thin open sections they can differ greatly. Specify a positive area and moments. The rectangular I₄ for half-widths a and b is A [(a⁴ + b⁴)/5 + 2 a² b²/9]. The sample uses idealized independent stiffnesses for verification.
+For each member define straight warping beam data (including optional `elasticCenter`, `shearCenter`, `massCenter`, `elasticAngle`, `massAngle`, `iyz`, `shearRigidity`, `shearCoupling`, `massInertia` and `massProduct`), torsion constant J in m⁴, sectorial moment Cw in m⁶, `polarFourthMoment` I₄ = ∫ ((y − Sy)² + (z − Sz)²)² dA about the shear center S in m⁶, and optional asymmetric moments `polarThirdMoment` [∫ (y − Cy)((y − Cy)² + (z − Cz)²) dA, ∫ (z − Cz)((y − Cy)² + (z − Cz)²) dA] in m⁵ (member Y,Z axes about C) and `wagnerSectorialMoment` Rω = ∫ ω r_S² dA in m⁶. Let s = S − C and Iₚ = Iy + Iz + A |s|². With shear-center third moments R_y = I_{y,3} − 2 s_y I_z − 2 s_z I_{yz} and R_z = I_{z,3} − 2 s_z I_y − 2 s_y I_{yz} (in member axes), `polarFourthMoment` must satisfy the exact Cauchy–Schwarz bound I₄ ≥ Iₚ²/A + [R_y, R_z] G_{yz}⁻¹ [R_y, R_z]ᵀ + Rω²/Cw. Use the physical torsion constant J independently of Iₚ. For thin open sections they can differ greatly. Specify a positive area and moments. The centered rectangular I₄ for half-widths a and b is A [(a⁴ + b⁴)/5 + 2 a² b²/9]. The sample uses idealized independent stiffnesses for verification.
 
 | Operation | Dense | Sparse |
 | --- | --- | --- |
@@ -51,16 +51,16 @@ Use `setWagnerFrameLoads` for member forces, torques, distributed bimoments and 
 
 ## Mechanics
 
-Use axial extension e = du/dx, centerline Green strain α = e + e²/2 and twist rate k = dθ/dx. A fiber at radius r gains axial strain r² k²/2. The normalized sectorial mode contributes a separate warping strain. For a centered doubly symmetric section, assume its integral and its product integral with r² both vanish. The axial and torsional energy per unit undeformed length is
+Use centroidal axial extension e = du_C/dx, Green strain α = e + e²/2, bending curvatures κy, κz, twist rate k = dθ/dx and sectorial mode gradient κω (reducing to k′ for untapered modes). A fiber at radius r_S from the shear center S gains axial strain r_S² k²/2. With polar second moment Iₚ = Iy + Iz + A |S − C|², shear-center third moments R_y, R_z, sectorial-polar moment Rω and q = E (R_z κy − R_y κz − Rω κω), the nonlinear Wagner energy increment per unit undeformed length is
 
 ```text
-U = EA α²/2 + E Iₚ α k²/2 + E I₄ k⁴/8 + GJ k²/2 + E Cw (k′)²/2
-N = E (1 + e) (A α + Iₚ k²/2)
-T = GJ k + E Iₚ α k + E I₄ k³/2 − E Cw k″
-B = E Cw k′
+U_nl = EA e³(1 + e/4)/2 + (E Iₚ α + q) k²/2 + E I₄ k⁴/8
+ΔN   = E [A e²(3 + e)/2 + Iₚ (1 + e) k²/2]
+ΔMyC = E R_z k²/2,    ΔMzC = −E R_y k²/2,    ΔB = −E Rω k²/2
+T_w  = (E Iₚ α + q + E I₄ k²/2) k
 ```
 
-With uniform twist and no axial force the extension is √(1 − Iₚ k²/A) − 1 on the positive stretch branch. The cubic torque coefficient becomes E (I₄ − Iₚ²/A)/2, compared with E I₄/2 when e = 0. Reject nonpositive axial stretch. Compression can soften torsion and produce an indefinite tangent. A converged residual alone does not establish stability.
+For centered doubly symmetric sections (C = S = 0, R_y = R_z = Rω = 0), q vanishes and the equations reduce identically to the classical symmetric Wagner law. For eccentric or monosymmetric sections, bending moment shifts torsional stiffness linearly through q (asymmetric Wagner stiffening/softening) and pure twist induces nonlinear bending curvature proportional to k². With uniform twist and no axial force on a centered symmetric bar, the extension is √(1 − Iₚ k²/A) − 1 on the positive stretch branch. Reject nonpositive axial stretch. Compression or adverse bending can soften torsion and produce an indefinite tangent. A converged residual alone does not establish stability.
 
 The implementation integrates linear displacement and cubic Hermite twist with a five-point Gauss rule, exact through degree nine. The strain energy reaches degree eight. Its two variations give the coupled residual and tangent. The model keeps the reference mass, warping inertia and mass-proportional damping. Refine near constrained ends since the axial strain is constant on each member.
 
@@ -102,4 +102,4 @@ These controls test free torsion and the axial constitutive law. They do not ver
 
 ## Limits
 
-The model assumes a straight reference, coincident elastic, shear and mass centers and uniform doubly symmetric ordinary section properties per member. [The sectorial mode](WARPING_TAPER.md) may vary through `endWarping`. Its axial and torsion coupling can model large twists about the reference axis. Transverse bending and warping remain linear, with fixed reference axes. The model omits finite rotations of a bent centerline, local plate distortion, yielding and mode changes at joints. For general finite rotations and yielding without a sectorial coordinate use [spatial fibers](FIBER_BEAMS.md).
+The model assumes a straight reference and uniform ordinary section properties per member; elastic, shear and mass centers, principal axis angles, products of inertia and asymmetric Wagner moments may all be nonzero. [The sectorial mode](WARPING_TAPER.md) may vary through `endWarping`. Fully coupled `FpmWarpingElement` rigidity matrices remain linear-only. Transverse bending stays in the small-rotation frame while axial stretch, bending–twist Wagner coupling and twist about S are nonlinear. The model omits finite rotations of a bent centerline, local plate distortion, yielding and mode changes at joints. For general finite rotations and yielding without a sectorial coordinate use [spatial fibers](FIBER_BEAMS.md).

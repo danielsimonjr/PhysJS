@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-contact.ts:72`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-contact.ts#L72)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-contact.ts:72`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-contact.ts#L72)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface ShellContactResponse
 import type { ShellContactResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShellContactResponse
@@ -50,6 +52,6 @@ interface ShellContactResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-contact.ts#L72`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-contact.ts#L72)
+- Source [`functions/src/continuum/shell-contact.ts#L72`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-contact.ts#L72)
 
 <!-- END GENERATED -->

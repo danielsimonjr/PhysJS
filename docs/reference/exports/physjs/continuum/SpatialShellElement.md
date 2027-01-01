@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L123)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L123)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Shell connectivity and optional reference geometry through the thickness.
 import type { SpatialShellElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SpatialShellElement = (
@@ -35,7 +37,22 @@ type SpatialShellElement = (
   readonly torqueFactor?: number;
   /** Optional Chrono 10 orthotropic curvature and transverse shear conventions.
    * Available on elastic Reissner laminates. */
-  readon...
+  readonly sectionConvention?: 'standard' | 'chrono-orthotropic';
+  /** Tie shear in covariant coordinates (default) or local material coordinates. Reissner only. */
+  readonly shearInterpolation?: 'covariant' | 'material';
+  /** Reissner section axes aligned to the first edge (default) or
+   * the first local isoparametric tangent at each station. Use tangent for warped panels. */
+  readonly sectionAxes?: 'edge' | 'tangent';
+  /** Reissner rotation field. Normalized quaternion blending is the
+   * default. The chrono-10 comparison uses nonconservative virtual work. */
+  readonly rotationInterpolation?: 'normalized' | 'logarithmic' | 'chrono-10';
+  /** Reissner nodal masses or rotating cells with skew or orthogonal spans. */
+  readonly inertia?: 'point' | 'panel' | 'panel-orthogonal';
+  /** Weight pressure by shape functions (default) or share each resultant equally between corners. */
+  readonly pressureDistribution?: 'consistent' | 'equal';
+  /** Optional stress-free through-thickness directions in global components, in corner order. */
+  readonly directors?: readonly (readonly number[])[];
+};
 ```
 
 ## See Also
@@ -47,6 +64,6 @@ type SpatialShellElement = (
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L123)
+- Source [`functions/src/continuum/spatial-shell.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L123)
 
 <!-- END GENERATED -->

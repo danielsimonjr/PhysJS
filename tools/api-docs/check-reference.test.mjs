@@ -43,9 +43,8 @@ test('rejects a broken cross-folder link', (t) => {
 for (const ellipsis of ['...', '…']) {
   test('rejects a TypeScript signature truncated with ' + ellipsis, (t) => {
     const signature = 'export type Result = { value: ' + ellipsis;
-    const result = runCheck(t, {
-      'types/Result.md': ['### TypeScript signatures', '', '```ts', signature, '```', ''].join('\n'),
-    });
+    const page = ['### TypeScript signatures', '', '```ts', signature, '```', ''].join('\n');
+    const result = runCheck(t, { 'types/Result.md': page });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /1 truncated type signatures:/);
     assert.ok(result.stderr.includes('TRUNCATED: types/Result.md:4: ' + signature));

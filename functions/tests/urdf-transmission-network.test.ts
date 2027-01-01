@@ -242,18 +242,20 @@ describe('General N x M URDF transmission networks', () => {
     });
     for (const [i, x] of [20, 10, 5].entries()) expect(capped![i]!).toBeCloseTo(x, 9);
 
-    // Position mode reaches the joint coordinates of the actuator target at the end of dt.
+    // Each position command aims at the target at the end of dt. One solver step leaves a
+    // residual in this coupled chain, and the next commands remove it.
     const held = importUrdf({ documentElement: makeThreeJointUrdf() }, { gravity: [0, 0, 0] });
     const goal = [0.02, -0.01, 0.03];
-    const speeds = commandUrdfTransmissionNetwork(held, net, {
-      mode: 'position',
-      target: goal,
-      dt: 1 / 60,
-    })!;
+    const aim = () =>
+      commandUrdfTransmissionNetwork(held, net, { mode: 'position', target: goal, dt: 1 / 60 })!;
+    const speeds = aim();
     for (let i = 0; i < 3; i++) expect(speeds[i]!).toBeCloseTo(goal[i]! * 60, 9);
-    step(held.world, 1 / 60);
+    for (let i = 0; i < 30; i++) {
+      aim();
+      step(held.world, 1 / 60);
+    }
     const reached = getUrdfTransmissionNetworkState(held, net).actuators;
-    for (let i = 0; i < 3; i++) expect(reached[i]!.position).toBeCloseTo(goal[i]!, 3);
+    for (let i = 0; i < 3; i++) expect(reached[i]!.position).toBeCloseTo(goal[i]!, 7);
 
     // Release clears all motors cleanly.
     expect(commandUrdfTransmissionNetwork(robot, net)).toBeUndefined();

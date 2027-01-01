@@ -12,11 +12,15 @@ import { EPS } from './decompose-planar';
 import { closedMesh, convexCorners, sampleMesh } from './decompose-volume';
 
 type Point = number[];
-type ClosedMesh = ReturnType<typeof closedMesh>;
+type ClosedMesh = Pick<ReturnType<typeof closedMesh>, 'faces' | 'stars' | 'measure'>;
 
 /** Largest dense voxel grid (64 x 64 x 64). Split scoring visits every voxel
  * once per candidate plane, so the grid size bounds both time and memory. */
 const MAX_CELLS = 1 << 18;
+
+/** Convexity tolerance relative to the longest extent. Single-precision vertices
+ * bend a flat face by about 1e-7. */
+const CONVEX_TOLERANCE = 1e-6;
 
 /** Voxel fill strategy for V-HACD decomposition. `'flood'` fills every enclosed
  * cavity, `'raycast'` keeps the cavities of a closed mesh, and `'surface'` keeps
@@ -289,11 +293,11 @@ function voxelize(
     grid = rasterizeSurface(points, indices, counts, widths);
   } else {
     // 'flood': prefer centre-sampled occupancy on a closed mesh because it does not
-    // dilate the boundary. Use conservative rasterization for any other mesh. Both
-    // paths then fill from the exterior, so a cavity is solid in either case.
-    const shell =
-      (mesh && ifValid(() => sample(mesh))) ?? rasterizeSurface(points, indices, counts, widths);
-    grid = floodFillExterior(shell, counts);
+    // dilate the boundary. The caller removed its cavities. For any other mesh, use
+    // conservative rasterization and fill all cells that the exterior cannot reach.
+    grid =
+      (mesh && ifValid(() => sample(mesh))) ??
+      floodFillExterior(rasterizeSurface(points, indices, counts, widths), counts);
   }
   const voxels: number[] = [];
   for (let k = 0; k < nz; k++) {
@@ -490,9 +494,16 @@ export function vhacdMesh(
     maxVerticesPerHull === undefined ? hull : reduceHullVertices(hull, maxVerticesPerHull);
   let mesh: ClosedMesh | undefined;
   if (fillMode === 'raycast') mesh = closedMesh(points, indices);
-  else if (fillMode === 'flood') mesh = ifValid(() => closedMesh(points, indices));
+  else if (fillMode === 'flood') {
+    const closed = ifValid(() => closedMesh(points, indices));
+    if (closed) {
+      const faces = new Set(closed.outer.faces);
+      const stars = new Map([...closed.stars].filter(([, star]) => faces.has(star[0]!)));
+      mesh = { ...closed.outer, stars };
+    }
+  }
   // Voxel stair-steps on oblique faces read as concavity, so a convex solid must not reach them.
-  const corners = mesh && convexCorners(mesh);
+  const corners = mesh && convexCorners(mesh, CONVEX_TOLERANCE);
   if (corners) return { parts: [capped(corners)], measure: mesh!.measure };
   const {
     voxels: allVoxels,
@@ -688,7 +699,7 @@ export function vhacdMesh(
   const rootComponents = splitConnected(allVoxels);
   if (rootComponents.length > options.maxConvexHulls)
     throw new RangeError(
-      `maxConvexHulls exceeded: the mesh has ${rootComponents.length} separate components`
+      `maxConvexHulls exceeded: the voxel grid has ${rootComponents.length} separate components, increase maxConvexHulls or resolution`
     );
   const rawRootParts = rootComponents.map((comp) => {
     const hull = hullOfVoxels(comp, 1);

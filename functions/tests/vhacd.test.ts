@@ -428,4 +428,73 @@ describe('V-HACD limits and fill rules', () => {
       decomposeMesh(vertices, indices, { resolution: 12 })
     );
   });
+  it('keeps a rotated box with single-precision vertices whole', () => {
+    const cube = addBox(soup(), [0, 0, 0], [1, 1, 1]);
+    for (let i = 1; i <= 20; i++) {
+      const [a, b] = [0.37 * i, 0.61 * i];
+      const vertices = cube.vertices.flatMap(([x, y, z]) => {
+        const u = Math.cos(a) * x! - Math.sin(a) * y!,
+          v = Math.sin(a) * x! + Math.cos(a) * y!;
+        return [u, Math.cos(b) * v - Math.sin(b) * z!, Math.sin(b) * v + Math.cos(b) * z!];
+      });
+      const parts = decomposeMesh(Float32Array.from(vertices), cube.indices, { mode: 'vhacd' });
+      expect(parts).toHaveLength(1);
+      expect(massOf(parts)).toBeCloseTo(1, 5);
+    }
+  });
+
+  it('fills a closed cavity behind walls thinner than a voxel', () => {
+    const shell = addBox(addBox(soup(), [0, 0, 0], [16, 16, 16]), [0.4, 2, 2], [15.6, 14, 14]);
+    const duplicate = [...shell.indices, ...shell.indices.slice(0, 3)];
+    for (const indices of [shell.indices, duplicate]) {
+      const parts = decomposeMesh(shell.vertices, indices, { mode: 'vhacd' });
+      expect(parts).toHaveLength(1);
+      expect(massOf(parts)).toBeCloseTo(4096, 6);
+    }
+  });
+
+  it('keeps a chamber empty when its open channel is narrower than a voxel', () => {
+    // Revolve a square profile: outer box, channel through the top, chamber inside.
+    const ring = (h: number, z: number) => [
+      [8 - h, 8 - h, z],
+      [8 + h, 8 - h, z],
+      [8 + h, 8 + h, z],
+      [8 - h, 8 + h, z],
+    ];
+    const rings = [ring(8, 0), ring(8, 16), ring(0.4, 16), ring(0.4, 12), ring(4, 12), ring(4, 4)];
+    const indices: number[] = [];
+    const quad = (a: number, b: number, c: number, d: number) => indices.push(a, b, c, a, c, d);
+    for (let r = 0; r + 1 < rings.length; r++)
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        quad(4 * r + i, 4 * r + j, 4 * r + 4 + j, 4 * r + 4 + i);
+      }
+    quad(3, 2, 1, 0);
+    quad(20, 21, 22, 23);
+    const parts = decomposeMesh(rings.flat(), indices, { mode: 'vhacd', concavity: 1e-6 });
+    const { w, mass } = buildWorld(parts);
+    expect(pointQuery(w, [8, 8, 8])).toHaveLength(0);
+    expect(pointQuery(w, [2, 8, 8]).length).toBeGreaterThan(0);
+    expect(mass).toBeCloseTo(4096 - 512, 6);
+  });
+
+  it('fits a curved ring at the largest supported resolution and keeps its hole open', () => {
+    const [n, m] = [24, 12];
+    const vertices: number[][] = [];
+    const indices: number[] = [];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < m; j++) {
+        const [u, v] = [(2 * Math.PI * i) / n, (2 * Math.PI * j) / m];
+        const r = 2 + 0.7 * Math.cos(v);
+        vertices.push([r * Math.cos(u), r * Math.sin(u), 0.7 * Math.sin(v)]);
+        const [a, b] = [i * m, ((i + 1) % n) * m];
+        const k = (j + 1) % m;
+        indices.push(a + j, b + j, b + k, a + j, b + k, a + k);
+      }
+    const parts = decomposeMesh(vertices, indices, { mode: 'vhacd', resolution: 64 });
+    expect(parts.length).toBeGreaterThan(2);
+    const { w } = buildWorld(parts);
+    expect(pointQuery(w, [0, 0, 0])).toHaveLength(0);
+    expect(pointQuery(w, [2, 0, 0]).length).toBeGreaterThan(0);
+  });
 });

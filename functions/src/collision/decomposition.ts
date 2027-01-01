@@ -46,7 +46,7 @@ export interface MeshDecompositionOptions extends DecompositionOptions {
   readonly mode?: 'exact' | 'voxels' | 'vhacd';
   /**
    * Supply 1–512 samples across the longest axis for `'voxels'` or `'vhacd'` (defaults to 16 in
-   * `'vhacd'`). `'vhacd'` also rejects a grid above 262144 cells, for example a cube above 64.
+   * `'vhacd'`). `'vhacd'` also rejects a grid above 262144 cells, for example equal sides above 64.
    */
   readonly resolution?: number;
   /** Maximum normalized concavity in [0, 1] for `'vhacd'` (default 0.01). Setting this implies `mode: 'vhacd'`. */

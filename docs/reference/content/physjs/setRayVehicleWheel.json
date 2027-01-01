@@ -1,0 +1,56 @@
+{
+  "usage": "setRayVehicleWheel(car, index, changes)",
+  "definition": "`setRayVehicleWheel(car, index, changes)` changes settings of one wheel of a ray vehicle. The rolling angle of the wheel stays.",
+  "details": [
+    "`changes` has the fields of `addRayVehicleWheel`. A field that you omit keeps its value.",
+    "Use it in each frame for the driver input: `steering` in radians, `engineForce` in N, and `brake` in N s for each update.",
+    "A brake has no effect on a wheel whose `engineForce` is not 0.",
+    "The new settings are checked together. If a value is not valid, the call throws and the wheel does not change.",
+    "An index that names no wheel throws a `RangeError` (`unknown vehicle wheel`).",
+    "The change is used by the next `updateRayVehicle`. The function does not wake the chassis."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createRayVehicle, createWorld, getLinearVelocity, setRayVehicleWheel, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set an engine force of 6 N. The next update of 1/60 s gives a forward impulse of 0.1 N s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { engineForce: 6 });\nconst [{ forwardImpulse }] = updateRayVehicle(world, car, 1 / 60);\nassert.ok(Math.abs(forwardImpulse - 0.1) < 1e-9);\nconsole.log(forwardImpulse.toFixed(6));",
+      "executed": true,
+      "output": "0.100000"
+    },
+    {
+      "section": "Scope",
+      "description": "A steering angle of pi/2 turns the drive from +x to -z. The velocity has 0 m/s along x and -0.1 m/s along z.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { engineForce: 6, steering: Math.PI / 2 });\nupdateRayVehicle(world, car, 1 / 60);\nconst v = getLinearVelocity(world, chassis);\nassert.ok(Math.abs(v[0]) < 1e-9 && Math.abs(v[2] + 0.1) < 1e-9);\nconsole.log(Math.abs(v[0]).toFixed(6), v[2].toFixed(6));",
+      "executed": true,
+      "output": "0.000000 -0.100000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The call is a patch. The stiffness stays 100.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { brake: 2 });\nconst { stiffness, brake } = car.wheels[0].options;\nassert.deepEqual([stiffness, brake], [100, 2]);\nconsole.log(stiffness, brake);",
+      "executed": true,
+      "output": "100 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The engine force has priority over the brake. With both, the forward impulse is still 0.1 N s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { engineForce: 6, brake: 100 });\nconst [{ forwardImpulse }] = updateRayVehicle(world, car, 1 / 60);\nassert.ok(Math.abs(forwardImpulse - 0.1) < 1e-9);\nconsole.log(forwardImpulse.toFixed(6));",
+      "executed": true,
+      "output": "0.100000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A vehicle with 1 wheel has no wheel 1.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nlet message = '';\ntry {\n  setRayVehicleWheel(car, 1, { brake: 1 });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: unknown vehicle wheel');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: unknown vehicle wheel"
+    }
+  ],
+  "seeAlsoText": "See [`addRayVehicleWheel`](addRayVehicleWheel.md) for the fields, [`updateRayVehicle`](updateRayVehicle.md) to use them, and [`getRayVehicleState`](getRayVehicleState.md).",
+  "seeAlso": [
+    "addRayVehicleWheel",
+    "updateRayVehicle",
+    "getRayVehicleState"
+  ]
+}

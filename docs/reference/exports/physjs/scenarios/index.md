@@ -30,7 +30,7 @@
 | [`ScenarioSoftSkin`](ScenarioSoftSkin.md) | interface | Surface binding saved with a soft body. |
 | [`ScenarioSoil`](ScenarioSoil.md) | interface | Serialized soil configuration. |
 | [`ScenarioSoilLoad`](ScenarioSoilLoad.md) | type | Select instance-local pads or a body's complete evolving collider set. |
-| [`ScenarioVoxelGrid`](ScenarioVoxelGrid.md) | interface | A sparse editable grid in asset-local coordinates. |
+| [`ScenarioVoxelGrid`](ScenarioVoxelGrid.md) | interface | `interface ScenarioVoxelGrid` describes one voxel grid of a scenario asset. Each instance of the asset gets its own grid. |
 | [`ScenarioVoxelLink`](ScenarioVoxelLink.md) | interface | Join grids after their instance poses have been resolved. |
 | [`serializeScenario`](serializeScenario.md) | function | Encode validated initial conditions, including unused assets. |
 | [`snapshotScenario`](snapshotScenario.md) | function | Record the initial document, world and every named controller in one binary envelope. The initial document and named body and chain bindings |

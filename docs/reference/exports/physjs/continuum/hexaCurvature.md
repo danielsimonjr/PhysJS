@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:342`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L342)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:353`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/hexahedron.ts#L353)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Live views into the three curvature vectors, each containing the world xyz compo
 import { hexaCurvature } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hexaCurvature(s: Mesh & Pick<Structure, "load" | "reaction">, index: number): { offset: number; rr: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; ss: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; tt: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; }
@@ -37,6 +39,6 @@ function hexaCurvature(s: Mesh & Pick<Structure, "load" | "reaction">, index: nu
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/hexahedron.ts#L342`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L342)
+- Source [`functions/src/continuum/hexahedron.ts#L353`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/hexahedron.ts#L353)
 
 <!-- END GENERATED -->

@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-67 public exports in category **FMI**.
+75 public exports in category **FMI**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -12,7 +12,7 @@
 | [`chronoFmiQuaternion`](chronoFmiQuaternion.md) | function | Scalar names for a ChQuaternion port in scalar-first order. |
 | [`chronoFmiVector`](chronoFmiVector.md) | function | Scalar names for a ChVector3d port. |
 | [`exportFmi3ModelExchange`](exportFmi3ModelExchange.md) | function | Export smooth, rigid bodies and reduced mechanisms for a host-owned FMI 3 integrator. The continuous states use principal-frame poses and wo |
-| [`exportFmi3Scenario`](exportFmi3Scenario.md) | function | Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model. Each instance owns a world and supports serialized rollback bet |
+| [`exportFmi3Scenario`](exportFmi3Scenario.md) | function | Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body) scenario to a reusable FMI 3 co-simulation model. Each in |
 | [`Fmi2Component`](Fmi2Component.md) | interface | Host accessors throw on failed getters. Calls use the FMI 2 C scalar types. |
 | [`Fmi2Description`](Fmi2Description.md) | interface | *Unverified: no doc comment* |
 | [`Fmi2Instance`](Fmi2Instance.md) | interface | *Unverified: no doc comment* |
@@ -25,6 +25,7 @@
 | [`Fmi3Checkpoint`](Fmi3Checkpoint.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Clock`](Fmi3Clock.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Component`](Fmi3Component.md) | interface | *Unverified: no doc comment* |
+| [`Fmi3ControllerPort`](Fmi3ControllerPort.md) | interface | Expose a named wheeled, tracked or ray vehicle controller over FMI 3. |
 | [`Fmi3CoSimulationSettings`](Fmi3CoSimulationSettings.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Coupling`](Fmi3Coupling.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Description`](Fmi3Description.md) | interface | *Unverified: no doc comment* |
@@ -32,6 +33,9 @@
 | [`Fmi3Experiment`](Fmi3Experiment.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3ExportOptions`](Fmi3ExportOptions.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3ExportPort`](Fmi3ExportPort.md) | interface | A named, body-fixed observation frame with an optional applied wrench. |
+| [`Fmi3FluidPort`](Fmi3FluidPort.md) | interface | Expose the scenario's SPH fluid coupling and rigid boundary reactions over FMI 3. |
+| [`Fmi3HydraulicPort`](Fmi3HydraulicPort.md) | interface | Expose a named hydraulic cylinder actuator over FMI 3. |
+| [`Fmi3HydraulicRailPort`](Fmi3HydraulicRailPort.md) | interface | Expose the scenario's shared hydraulic rail and rotary machines over FMI 3. |
 | [`Fmi3Instance`](Fmi3Instance.md) | interface | Synchronous Reference FMUs co-simulation WIT binding. |
 | [`Fmi3IntermediateBinding`](Fmi3IntermediateBinding.md) | interface | Binding contract. Keep the callback synchronous and propagate any error after leaving native code. |
 | [`Fmi3IntermediatePoint`](Fmi3IntermediatePoint.md) | interface | Data supplied by the FMU while it is in Intermediate Update Mode. |
@@ -48,8 +52,12 @@
 | [`Fmi3ScheduledSession`](Fmi3ScheduledSession.md) | type | *Unverified: no doc comment* |
 | [`Fmi3ScheduleSettings`](Fmi3ScheduleSettings.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Session`](Fmi3Session.md) | type | *Unverified: no doc comment* |
+| [`Fmi3SoftBodyPort`](Fmi3SoftBodyPort.md) | interface | Expose a named deformable soft body's aggregate centre-of-mass kinematics over FMI 3. |
+| [`Fmi3SoilPort`](Fmi3SoilPort.md) | interface | Expose a named SCM soil grid, its footprints and optional probes over FMI 3. |
+| [`Fmi3SoilProbe`](Fmi3SoilProbe.md) | interface | Optional fixed surface measurement probe on an exported soil grid. |
 | [`Fmi3Status`](Fmi3Status.md) | type | *Unverified: no doc comment* |
 | [`Fmi3Step`](Fmi3Step.md) | interface | *Unverified: no doc comment* |
+| [`Fmi3SubsystemPort`](Fmi3SubsystemPort.md) | type | *Unverified: no doc comment* |
 | [`Fmi3Trigger`](Fmi3Trigger.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3Type`](Fmi3Type.md) | type | *Unverified: no doc comment* |
 | [`Fmi3Value`](Fmi3Value.md) | type | *Unverified: no doc comment* |

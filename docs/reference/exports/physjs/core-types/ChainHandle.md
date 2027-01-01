@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L12)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L12)
 
 **Usage**
 
@@ -22,7 +22,9 @@ An attached one-sided chain. Handles are unique within their world.
 import type { ChainHandle } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
@@ -37,6 +39,6 @@ type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L12)
+- Source [`core/src/types/collider.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L12)
 
 <!-- END GENERATED -->

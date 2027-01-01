@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:144`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/clutch.ts#L144)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:144`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/clutch.ts#L144)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Connect two continuous-angle joints or brake one against ground.
 import { addClutch } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addClutch(world: World, spec: ClutchDescriptor<JointHandle>): void
@@ -37,6 +39,6 @@ function addClutch(world: World, spec: ClutchDescriptor<JointHandle>): void
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/clutch.ts#L144`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/clutch.ts#L144)
+- Source [`functions/src/joints/clutch.ts#L144`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/clutch.ts#L144)
 
 <!-- END GENERATED -->

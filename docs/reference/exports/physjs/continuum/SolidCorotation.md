@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L49)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L49)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Rotation at each integration point (default), or the Chrono 10 element frame.
 import type { SolidCorotation } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SolidCorotation = 'pointwise' | 'chrono-10';
@@ -37,6 +39,6 @@ type SolidCorotation = 'pointwise' | 'chrono-10';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L49)
+- Source [`functions/src/continuum/solid.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L49)
 
 <!-- END GENERATED -->

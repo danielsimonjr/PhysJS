@@ -35,14 +35,15 @@ export function steeredAxis(pose: Pose, heading: number, camber: number) {
 
 /** The assembly pose includes static toe and camber. A new steering command
  * can change the direction immediately, even on the very first step. */
-export function initialSpinAxes(pose: Pose, o: VehicleOptions) {
-  const axes = new Float64Array(o.shaftDrive?.driveline ? 18 : 15);
-  for (let i = 0; i < 4; i++) {
+export function initialSpinAxes(pose: Pose, o: VehicleOptions, wheelCount = 4) {
+  const driveOffset = 3 * wheelCount;
+  const axes = new Float64Array(driveOffset + (o.shaftDrive?.driveline ? 6 : 3));
+  for (let i = 0; i < wheelCount; i++) {
     const heading = i < 2 ? (i === 0 ? 1 : -1) * (o.suspension?.steering?.toe ?? 0) : 0;
     axes.set(steeredAxis(pose, heading, o.camber?.[i] ?? 0), 3 * i);
   }
-  axes.set(directionToWorld(pose, [1, 0, 0]), 12);
-  if (axes.length === 18) axes.set(directionToWorld(pose, [0, 0, 1]), 15);
+  axes.set(directionToWorld(pose, [1, 0, 0]), driveOffset);
+  if (o.shaftDrive?.driveline) axes.set(directionToWorld(pose, [0, 0, 1]), driveOffset + 3);
   return axes;
 }
 

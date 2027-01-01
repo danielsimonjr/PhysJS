@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmsimple.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmsimple.ts#L39)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmsimple.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmsimple.ts#L39)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Static estimate. Use radius and tire on the vehicle, and tireDamping (N s/m) on 
 import { estimateTMsimpleTire } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function estimateTMsimpleTire(options: TMsimpleEstimateOptions): { radius: number; tire: TMsimpleModel; tireDamping: number; }
@@ -37,6 +39,6 @@ function estimateTMsimpleTire(options: TMsimpleEstimateOptions): { radius: numbe
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmsimple.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmsimple.ts#L39)
+- Source [`functions/src/tmsimple.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmsimple.ts#L39)
 
 <!-- END GENERATED -->

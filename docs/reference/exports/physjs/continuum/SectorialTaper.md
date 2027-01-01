@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-taper.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-taper.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-taper.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-taper.ts#L18)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Linear variation of mode amplitude and properties relative to unit amplitude.
 import type { SectorialTaper } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SectorialTaper
@@ -50,6 +52,6 @@ interface SectorialTaper
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-taper.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-taper.ts#L18)
+- Source [`functions/src/continuum/warping-taper.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-taper.ts#L18)
 
 <!-- END GENERATED -->

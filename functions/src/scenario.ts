@@ -35,7 +35,7 @@ import {
   type HydraulicRailState,
 } from './hydraulics';
 import { resolveMachines, bindMachine, type ScenarioHydraulicMachine } from './hydraulic-machine';
-import { checkRail } from './hydraulic-rail';
+import { checkLinkedCavitation, checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { bindScenarioProxy } from './continuum/soft-cluster-proxy';
 import { registerSkin } from './soft-skin-scenario';
@@ -74,7 +74,12 @@ import {
 } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createRayVehicle, type RayVehicle, type RayVehicleOptions } from './dynamics/ray-vehicle';
-import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
+import {
+  createVehicle,
+  type MultiAxleVehicleOptions,
+  type Vehicle,
+  type VehicleOptions,
+} from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { setPersistentLoad, type PersistentLoad } from './dynamics/persistent-loads';
 import { addBody, removeBody, getMass } from './world/bodies';
@@ -221,7 +226,7 @@ interface ChassisBinding {
 export type ScenarioController = ChassisBinding &
   (
     | { readonly type: 'rayVehicle'; readonly options: RayVehicleOptions }
-    | { readonly type: 'wheeled'; readonly options: VehicleOptions }
+    | { readonly type: 'wheeled'; readonly options: VehicleOptions | MultiAxleVehicleOptions }
     | {
         readonly type: 'tracked';
         readonly options: TrackedVehicleOptions;
@@ -657,9 +662,12 @@ function build(scenario: Scenario): LoadedScenario {
     hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
   if (scenario.hydraulicLinks !== undefined)
-    linkEdges(
-      resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
-      hydraulics.size
+    checkLinkedCavitation(
+      [...hydraulics.values()],
+      linkEdges(
+        resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
+        hydraulics.size
+      )
     );
   const rail = scenario.hydraulicRail;
   let hydraulicRail: LoadedScenario['hydraulicRail'];
@@ -668,12 +676,14 @@ function build(scenario: Scenario): LoadedScenario {
   if (rail !== undefined) {
     requireRecord('hydraulic rail', rail);
     rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
-    const { hose } = checkRail([...hydraulics.values()], rail, machines.size);
-    // Materialize even a quiescent line so a truncated restart cannot
-    // silently reset a travelling pressure wave to uniform conditions.
-    const state = hose
-      ? { ...rail.state, hose: { pressures: hose.p, flows: hose.q } }
-      : structuredClone(rail.state);
+    const { hose, thermalState } = checkRail([...hydraulics.values()], rail, machines.size);
+    // Materialize even a quiescent line and cold oil so a truncated restart cannot
+    // silently reset a travelling pressure wave or the oil temperature.
+    const state = {
+      ...structuredClone(rail.state),
+      ...(hose && { hose: { pressures: hose.p, flows: hose.q } }),
+      ...(thermalState && { thermal: thermalState }),
+    };
     hydraulicRail = { options: rail.options, state };
   }
   const shellTires = new Map<string, ShellTire>();

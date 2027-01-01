@@ -278,14 +278,14 @@ it('preserves sparse storage, reads JSON/YAML and rolls back loads, velocity and
   const larger = createSparseWagnerFrame(setup(400, true));
   expect(sparseWagnerFrameResponse(larger).tangent.nnz).toBeLessThan(80 * 400);
 });
-it('rejects nonphysical moments, noncentered sections, free targets, collapse and mismatched states', () => {
+it('rejects nonphysical moments, invalid offsets, free targets, collapse and mismatched states', () => {
   const opts = setup(1),
     e = opts.elements[0]!;
   for (const patch of [
     { polarFourthMoment: 0 },
     { polarFourthMoment: 1e-14 },
     { polarFourthMoment: NaN },
-    { massCenter: [0.01, 0] },
+    { elasticCenter: [0.01, 0] },
   ]) {
     expect(() =>
       createWagnerFrame({ ...opts, elements: [{ ...e, ...patch } as WagnerBeamElement] })

@@ -1,0 +1,58 @@
+{
+  "usage": "getCollider(world, handle)",
+  "definition": "`getCollider(world, handle)` returns the stored record of a collider, or `undefined` when `handle` names no live collider of `world`.",
+  "details": [
+    "The record holds the `body`, the `shape`, the `density`, the `mass` in kg, the `inertia` about the body origin in kg m^2, the material values, and the interaction settings that were set.",
+    "`offset`, `rotation`, `sensor`, `enabled` and the masks are present only when they were set. A missing `enabled` means enabled. On a body with `massFrame: \"automatic\"`, a collider always has `offset` and `rotation`, relative to the solver frame.",
+    "In a 2-D world the vectors in the record are the stored 3-D form: `offset` has 3 components, and `inertia` is `[Infinity, Infinity, Iz]`.",
+    "The function returns the stored object, not a copy. Do not write to it. Use the setters, which install a new record.",
+    "A record that you keep does not follow later changes, because each setter replaces the object.",
+    "The function does not throw for a handle that is not live.",
+    "A collider handle holds no world identity. A handle from another world can return the record of an unrelated collider."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, setDensity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the density of 3 kg/m^2 and the mass of 3 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 3 });\nconst { density, mass } = getCollider(world, h);\nassert.deepEqual([density, mass], [3, 3]);\nconsole.log([density, mass]);",
+      "executed": true,
+      "output": "[3,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "The default material values are in the record: friction 0.5 and restitution 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst { friction, restitution } = getCollider(world, h);\nassert.deepEqual([friction, restitution], [0.5, 0]);\nconsole.log([friction, restitution]);",
+      "executed": true,
+      "output": "[0.5,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A setter replaces the record. The record from before the call still shows a density of 1 kg/m^2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst before = getCollider(world, h);\nsetDensity(world, h, 5);\nconst after = getCollider(world, h);\nassert.deepEqual([before.density, after.density], [1, 5]);\nconsole.log([before.density, after.density]);",
+      "executed": true,
+      "output": "[1,5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle that is not live gives `undefined`, not an error.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst record = getCollider(world, 99);\nassert.equal(record, undefined);\nconsole.log(record === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` returns the record of the unrelated collider of world `b`, which has a radius of 4 m.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\naddCollider(b, addBody(b, { type: 'static' }), { shape: { type: 'circle', radius: 4 }, density: 1 });\nconst { radius } = getCollider(b, ca).shape;\nassert.equal(radius, 4);\nconsole.log(radius);",
+      "executed": true,
+      "output": "4"
+    }
+  ],
+  "seeAlsoText": "See [`getColliderPose`](getColliderPose.md) for the world pose, [`getColliderPlacement`](getColliderPlacement.md) for the authored offset, [`setDensity`](setDensity.md) and [`addCollider`](addCollider.md).",
+  "seeAlso": [
+    "getColliderPose",
+    "getColliderPlacement",
+    "setDensity",
+    "addCollider"
+  ]
+}

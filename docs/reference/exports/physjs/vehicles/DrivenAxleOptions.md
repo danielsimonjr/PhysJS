@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-driveline.ts#L32)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-driveline.ts#L32)
 
 **Usage**
 
@@ -22,7 +22,9 @@ One driven axle with an ideal final reduction and a symmetric differential.
 import type { DrivenAxleOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DrivenAxleOptions
@@ -52,6 +54,6 @@ interface DrivenAxleOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-driveline.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-driveline.ts#L32)
+- Source [`functions/src/vehicle-driveline.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-driveline.ts#L32)
 
 <!-- END GENERATED -->

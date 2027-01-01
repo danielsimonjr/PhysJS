@@ -1,0 +1,57 @@
+{
+  "usage": "setBodyEnabled(world, body, enabled)",
+  "definition": "`setBodyEnabled(world, body, enabled)` pauses or resumes one body. A paused body keeps its colliders, joints, velocities and handle.",
+  "details": [
+    "A paused body does not move, has no contacts, and is not found by scene queries.",
+    "After the body is enabled again, it continues with the velocities that it had.",
+    "One-step loads that were applied before or during the pause stay, and act in the first step after the body is enabled.",
+    "The body wakes on each change. The bodies that touch it, and enabled bodies that are joined to it, also wake.",
+    "A call with the current state does nothing. A value that is not a boolean throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyForce, createWorld, getLinearVelocity, getPosition, isBodyEnabled, raycast, setBodyEnabled, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A paused body with 2 m/s does not move. After it resumes, it moves 2 m in 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsetBodyEnabled(world, body, false);\nstep(world, 1);\nconst paused = getPosition(world, body)[0];\nsetBodyEnabled(world, body, true);\nstep(world, 1);\nconst resumed = getPosition(world, body)[0];\nassert.deepEqual([paused, resumed], [0, 2]);\nconsole.log([paused, resumed]);",
+      "executed": true,
+      "output": "[0,2]"
+    },
+    {
+      "section": "Scope",
+      "description": "A ray does not hit the collider of a paused body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetBodyEnabled(world, body, false);\nconst hit = raycast(world, [0, 0], [1, 0]);\nassert.equal(hit, undefined);\nconsole.log(hit === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The velocity stays 2 m/s during the pause.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsetBodyEnabled(world, body, false);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [2, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[2,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A force that was applied during the pause acts after it. The speed becomes 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, enabled: false });\napplyForce(world, body, [5, 0]);\nstep(world, 1);\nsetBodyEnabled(world, body, true);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` pauses the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\nconst other = addBody(b, { type: 'static' });\nsetBodyEnabled(b, fromA, false);\nconst states = [isBodyEnabled(a, fromA), isBodyEnabled(b, other)];\nassert.deepEqual(states, [true, false]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[true,false]"
+    }
+  ],
+  "seeAlsoText": "See [`isBodyEnabled`](isBodyEnabled.md), [`sleepBody`](sleepBody.md) for sleep, [`setColliderEnabled`](setColliderEnabled.md) for one collider, and [`removeBody`](removeBody.md).",
+  "seeAlso": [
+    "isBodyEnabled",
+    "sleepBody",
+    "setColliderEnabled",
+    "removeBody"
+  ]
+}

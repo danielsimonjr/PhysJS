@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-modes.ts#L7)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-modes.ts#L7)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Controls for the sparse vibration mode solver.
 import type { SparseModeOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SparseModeOptions
@@ -39,7 +41,7 @@ interface SparseModeOptions
 <a id="member-absolutetolerance"></a>
 - `readonly absoluteTolerance?: number` — Residual scaled by the inverse square root of the mass diagonal, in 1/s². Defaults to 128 times machine epsilon times the matrix infinity norm.
 <a id="member-preconditioner"></a>
-- `readonly preconditioner?: "ic0" | "jacobi" | "none"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
+- `readonly preconditioner?: "none" | "ic0" | "jacobi"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
 
 ## See Also
 
@@ -50,6 +52,6 @@ interface SparseModeOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-modes.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-modes.ts#L7)
+- Source [`functions/src/continuum/sparse-modes.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-modes.ts#L7)
 
 <!-- END GENERATED -->

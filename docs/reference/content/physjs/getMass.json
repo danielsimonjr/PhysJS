@@ -1,0 +1,133 @@
+{
+  "usage": "getMass(world, handle)",
+  "definition": "`getMass(world, handle)` returns the body's mass in kg, read straight from the live mass column: the descriptor, collider-derived or overridden value for a dynamic body, `Infinity` for every other body type and for a dynamic body that no mass source has filled yet.",
+  "details": [
+    "The return value is a scalar number in kilograms. Mass is invariant under the planar projection, so a 2-D world reads the same column as a 3-D world; there is no planar form of this field.",
+    "A dynamic body gets its mass from one of the mass sources: an explicit `mass` on the `addBody` descriptor, the aggregate of its mass-bearing colliders (shape volume through density, or a `massOverride`), the extra load from `setAdditionalMass`, and an explicit `setMassProperties` call. Until at least one source fills the column, the value stays `Infinity`. `setMassProperties` with a mass of 0 or `Infinity` also gives `Infinity`. Such a body has zero inverse mass, so impulses, contacts and gravity cannot change its linear velocity.",
+    "Every edit of a mass-bearing collider (`addCollider`, `removeColliders`, `setDensity`, `setColliderMass`, `setColliderShapes`) and every effective `setAdditionalMass` call recomputes the total as colliders plus additional mass. The recomputed total replaces an explicit descriptor `mass` or a `setMassProperties` value; it is not added to them. With the option `updateMass: false`, `addCollider`, `addColliders`, `removeCollider`, `removeColliders` and `setDensity` do not recompute it; `applyMassFromShapes` does that later.",
+    "A body that is not dynamic (`static`, `kinematic-position`, `kinematic-velocity`) always reports `Infinity`. `addBody` checks a given `mass` on such a body but silently ignores it: the column keeps its default, with no error.",
+    "`setBodyType` to a non-dynamic type writes `Infinity` over the previous value; switching back to `dynamic` refits the mass from the body's colliders and its additional mass, and does not bring back an explicit `mass`.",
+    "When the last mass-bearing collider of a dynamic body is removed, the mass returns to `Infinity` only if the body has no additional mass. With a positive scalar additional mass, the mass stays at that value and the inertia becomes infinite, so the body translates but does not rotate. With a full additional-mass object, the mass and the inertia come from that object.",
+    "A handle that names no live body in `world`, such as the handle of a removed body, throws `RangeError: body handle <handle> is not a live body in this world`. The check accepts only a safe non-negative integer whose slot is alive in `world` and whose generation matches.",
+    "A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: `getMass` then returns the mass of that unrelated body.",
+    "The read is O(1) with no allocation and does not wake the body. The derived `inverseMass` column (`1 / mass`, `0` on `Infinity`) is what the solver uses. `getBodyMassProperties(world, handle).mass` reads the same column, so the two agree exactly.",
+    "Companion reads of the mass model: `getAdditionalMass`, `getBodyMassFrame` (the centre-of-mass frame relative to the authored frame), and `getBodyMassProperties` (full principal and world response tensors)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyImpulse, applyMassFromShapes, createWorld, getBodyMassProperties, getBodyType, getLinearVelocity, getMass, removeBody, removeColliders, setAdditionalMass, setBodyType, setColliderMass, setMassProperties } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A dynamic body reads its explicit descriptor mass; a body of any other type reads `Infinity`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ball = addBody(world, { type: 'dynamic', mass: 2 });\nconst ground = addBody(world, { type: 'static' });\nassert.equal(getMass(world, ball), 2);\nassert.equal(getMass(world, ground), Infinity);\nconsole.log([String(getMass(world, ball)), String(getMass(world, ground))].join(' '));",
+      "output": "2 Infinity",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Collider mass overrides and `setColliderMass` refit the total on every edit.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nconst masses = [getMass(world, body)];\nconst lead = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, massOverride: 3 });\nmasses.push(getMass(world, body));\nsetColliderMass(world, lead, 4);\nmasses.push(getMass(world, body));\nassert.equal(masses[0], Infinity);\nassert.ok(Math.abs(masses[1] - (2 + 3)) < 1e-6);\nassert.ok(Math.abs(masses[2] - (4 + 3)) < 1e-6);\nconsole.log(masses.map(String).join('\\n'));",
+      "output": "Infinity\n5\n7",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The handle must name a live body. After a removal the old handle throws, even when a new 3 kg body takes the freed slot; the new body has its own handle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst removed = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, removed);\nconst replacement = addBody(world, { type: 'dynamic', mass: 3 });\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst message = errorOf(() => getMass(world, removed));\nassert.equal(message, 'RangeError: body handle 0 is not a live body in this world');\nassert.equal(getMass(world, replacement), 3);\nconsole.log(message);\nconsole.log(String(getMass(world, replacement)));",
+      "output": "RangeError: body handle 0 is not a live body in this world\n3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`getBodyMassProperties(world, handle).mass` reads the same column, so the two agree exactly.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [0.5] });\nconst mass = getMass(world, body);\nassert.equal(mass, 2);\nassert.equal(getBodyMassProperties(world, body).mass, mass);\nconsole.log([String(mass), String(getBodyMassProperties(world, body).mass)].join(' '));",
+      "output": "2 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An additional load (`setAdditionalMass`) adds on top of the collider aggregate, and a load of 0 removes itself again.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, massOverride: 3 });\nsetAdditionalMass(world, body, 2.25);\nconst loaded = getMass(world, body);\nsetAdditionalMass(world, body, 0);\nconst unloaded = getMass(world, body);\nassert.ok(Math.abs(loaded - (2 + 3 + 2.25)) < 1e-6);\nassert.ok(Math.abs(unloaded - (2 + 3)) < 1e-6);\nconsole.log(String(loaded));\nconsole.log(String(unloaded));",
+      "output": "7.25\n5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`setMassProperties` overrides the collider-derived mass only until the next mass-bearing collider edit: 2 kg from the collider, then 6 kg from the override, then 4 kg from the edited collider.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst part = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\nconst masses = [getMass(world, body)];\nsetMassProperties(world, body, 6, [1]);\nmasses.push(getMass(world, body));\nsetColliderMass(world, part, 4);\nmasses.push(getMass(world, body));\nassert.ok(Math.abs(masses[0] - 2) < 1e-6);\nassert.ok(Math.abs(masses[1] - 6) < 1e-6);\nassert.ok(Math.abs(masses[2] - 4) < 1e-6);\nconsole.log(masses.map(String).join(' '));",
+      "output": "2 6 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`setBodyType` to a non-dynamic type parks the mass at `Infinity`; the return trip to `dynamic` refits it from the colliders.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\nconst before = getMass(world, body);\nsetBodyType(world, body, 'kinematic-velocity');\nconst parked = getMass(world, body);\nsetBodyType(world, body, 'dynamic');\nconst refit = getMass(world, body);\nassert.ok(Math.abs(before - 2) < 1e-6);\nassert.equal(parked, Infinity);\nassert.ok(Math.abs(refit - 2) < 1e-6);\nconsole.log([before, parked, refit].map(String).join(' '));",
+      "output": "2 Infinity 2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `mass` given on a body that is not dynamic is checked but silently ignored, with no error.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst mover = addBody(world, { type: 'kinematic-velocity', mass: 5, linearVelocity: [1, 0] });\nassert.equal(getMass(world, mover), Infinity);\nconsole.log([getBodyType(world, mover), String(getMass(world, mover))].join(' '));",
+      "output": "kinematic-velocity Infinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A dynamic body with no mass source keeps `Infinity`, and an impulse on it changes no velocity: `getMass` is the warning sign.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ball = addBody(world, { type: 'dynamic' });\napplyImpulse(world, ball, [10, 0]);\nconst velocity = getLinearVelocity(world, ball);\nassert.equal(getMass(world, ball), Infinity);\nassert.ok(velocity.every((x) => Math.abs(x) < 1e-6));\nconsole.log([String(getMass(world, ball)), JSON.stringify(velocity)].join(' '));",
+      "output": "Infinity [0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removal of the last collider does not always return the mass to `Infinity`. A scalar additional mass of 2.25 kg stays on the body until you clear it with 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst part = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\nsetAdditionalMass(world, body, 2.25);\nconst masses = [getMass(world, body)];\nremoveColliders(world, [part]);\nmasses.push(getMass(world, body));\nsetAdditionalMass(world, body, 0);\nmasses.push(getMass(world, body));\nassert.ok(Math.abs(masses[0] - (2 + 2.25)) < 1e-6);\nassert.ok(Math.abs(masses[1] - 2.25) < 1e-6);\nassert.equal(masses[2], Infinity);\nconsole.log(masses.map(String).join('\\n'));",
+      "output": "4.25\n2.25\nInfinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider that was added with `updateMass: false` does not change the mass. It stays 1 kg until `applyMassFromShapes` computes 3 kg from the collider.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst part = { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 3 };\naddCollider(world, body, part, { updateMass: false });\nconst masses = [getMass(world, body)];\napplyMassFromShapes(world, body);\nmasses.push(getMass(world, body));\nassert.deepEqual(masses, [1, 3]);\nconsole.log(masses);",
+      "output": "[1,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle from another world is not always rejected. The first body of every new world has the same handle number, so a read from world `b` returns the 7 kg of the unrelated body there, and not the 1 kg of the intended body. The read throws only when no live body in the world has that number, as in the empty world `c`.",
+      "input": "const [a, b, c] = [1, 2, 3].map(() => createWorld({ dims: 2, gravity: [0, 0] }));\nconst intended = addBody(a, { type: 'dynamic', mass: 1 });\nconst unrelated = addBody(b, { type: 'dynamic', mass: 7 });\nassert.equal(intended, unrelated);\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst wrongMass = getMass(b, intended);\nconst message = errorOf(() => getMass(c, intended));\nassert.equal(getMass(a, intended), 1);\nassert.equal(wrongMass, 7);\nassert.equal(message, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(String(wrongMass));\nconsole.log(message);",
+      "output": "7\nRangeError: body handle 0 is not a live body in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md) for the full mass and inertia response, [`setAdditionalMass`](setAdditionalMass.md) and [`getAdditionalMass`](getAdditionalMass.md) for extra loads on top of the collider aggregate, [`addCollider`](addCollider.md), [`setColliderMass`](setColliderMass.md), [`setDensity`](setDensity.md) and [`setMassProperties`](setMassProperties.md) for the mass sources, [`setBodyType`](setBodyType.md) for the mobility changes that park and refit the mass, and [`removeBody`](removeBody.md) for stale handles.",
+  "seeAlso": [
+    {
+      "name": "getBodyMassProperties"
+    },
+    {
+      "name": "setAdditionalMass"
+    },
+    {
+      "name": "getAdditionalMass"
+    },
+    {
+      "name": "addCollider"
+    },
+    {
+      "name": "setColliderMass"
+    },
+    {
+      "name": "setDensity"
+    },
+    {
+      "name": "setMassProperties"
+    },
+    {
+      "name": "setBodyType"
+    },
+    {
+      "name": "removeBody"
+    }
+  ]
+}

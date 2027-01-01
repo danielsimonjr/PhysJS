@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L205)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:205`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-idler.ts#L205)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Set the signed axial spring force at the assembled length, preserving the curren
 import { setTrackIdlerPreload } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setTrackIdlerPreload(w: World, idler: TrackIdler, preload: number): void
@@ -37,6 +39,6 @@ function setTrackIdlerPreload(w: World, idler: TrackIdler, preload: number): voi
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-idler.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L205)
+- Source [`functions/src/track-idler.ts#L205`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-idler.ts#L205)
 
 <!-- END GENERATED -->

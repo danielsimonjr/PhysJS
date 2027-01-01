@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:987`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L987)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:987`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L987)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Evaluate the shell response without advancing history. Plastic panels allow the 
 import { spatialShellResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialShellResponse(s: SpatialShell, displacement?: Float64Array<ArrayBufferLike>, rotation?: Float64Array<ArrayBufferLike>, r?: number, t?: number, contactStep?: number): SpatialShellResponse
@@ -37,6 +39,6 @@ function spatialShellResponse(s: SpatialShell, displacement?: Float64Array<Array
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L987`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L987)
+- Source [`functions/src/continuum/spatial-shell.ts#L987`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L987)
 
 <!-- END GENERATED -->

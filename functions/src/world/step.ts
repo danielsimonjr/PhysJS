@@ -6,6 +6,7 @@
 
 import { hasIslandSubsteps, integrateIslands } from './island-step';
 import { disabledSlot, packHandle } from './handles';
+import { pruneUserData } from './user-data';
 import {
   BODY_FIELDS,
   BODY_TYPES,
@@ -151,6 +152,7 @@ export function stepWithPhases(
   if (transactional) {
     delete world.targets;
     Object.assign(world, trial);
+    pruneUserData(world);
   }
   report();
 }

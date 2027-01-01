@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spline-inertia.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spline-inertia.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spline-inertia.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spline-inertia.ts#L293)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Assemble the current inertia operator in world axes. The optional gravity argume
 import { spatialBeamMass } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialBeamMass(s: SpatialBeam, gravity?: readonly number[]): SpatialBeamMass<number[][]>
@@ -39,6 +41,6 @@ function spatialBeamMass(s: Model, gravity?: readonly number[]): SpatialBeamMass
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spline-inertia.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spline-inertia.ts#L293)
+- Source [`functions/src/continuum/spline-inertia.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spline-inertia.ts#L293)
 
 <!-- END GENERATED -->

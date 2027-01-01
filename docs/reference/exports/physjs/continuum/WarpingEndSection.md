@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-taper.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-taper.ts#L4)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-taper.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-taper.ts#L4)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Physical properties at end B of a tapered sectorial mode.
 import type { WarpingEndSection } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface WarpingEndSection
@@ -48,6 +50,6 @@ interface WarpingEndSection
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-taper.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-taper.ts#L4)
+- Source [`functions/src/continuum/warping-taper.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/warping-taper.ts#L4)
 
 <!-- END GENERATED -->

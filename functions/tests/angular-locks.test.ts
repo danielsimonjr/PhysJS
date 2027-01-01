@@ -348,3 +348,36 @@ it('inherits or replaces scenario locks and replays later changes exactly', () =
     })
   ).toThrow();
 });
+
+it('preserves motion locks across setBodyType with preserveLocks and allows prescribed locks when opted in', () => {
+  const w = createWorld({ dims: 3, gravity });
+  const b = addBody(w, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });
+  addCollider(w, b, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+  setAxisLocks(w, b, { translation: [true, false, false], rotation: yLocked });
+
+  // Preserving locks across dynamic -> static -> dynamic keeps locks active immediately.
+  setBodyType(w, b, 'static', { preserveLocks: true });
+  expect(getAxisLocks(w, b)).toEqual({ translation: [true, false, false], rotation: yLocked });
+  setBodyType(w, b, 'kinematic-velocity', { preserveLocks: true });
+  setLinearVelocity(w, b, [5, 2, 0]);
+  setAngularVelocity(w, b, [1, 4, 2]);
+  setBodyType(w, b, 'dynamic', { preserveLocks: true });
+  expect(getAxisLocks(w, b)).toEqual({ translation: [true, false, false], rotation: yLocked });
+  expect(getLinearVelocity(w, b)).toEqual([0, 2, 0]);
+  expect(getAngularVelocity(w, b)).toEqual([1, 0, 2]);
+
+  // Setting locks directly on a prescribed body requires allowPrescribed: true.
+  const s = addBody(w, { type: 'static' });
+  addCollider(w, s, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+  expect(() => setAxisLocks(w, s, { rotation: yLocked })).toThrow(/dynamic/);
+  setAxisLocks(w, s, { rotation: yLocked }, { allowPrescribed: true });
+  expect(getAxisLocks(w, s).rotation).toEqual(yLocked);
+  setBodyType(w, s, 'dynamic', { preserveLocks: true });
+  applyTorque(w, s, [0, 10, 0]);
+  step(w, 0.1);
+  expect(getAngularVelocity(w, s)).toEqual([0, 0, 0]);
+
+  // Invalid options throw atomically.
+  expect(() => setBodyType(w, s, 'static', { bad: true } as never)).toThrow();
+  expect(() => setAxisLocks(w, s, { rotation: yLocked }, { bad: true } as never)).toThrow();
+});

@@ -1,0 +1,59 @@
+{
+  "usage": "setColliderEnabled(world, handle, enabled)",
+  "definition": "`setColliderEnabled(world, handle, enabled)` includes or excludes one collider from contacts, overlap events and scene queries. The collider keeps its handle and its mass.",
+  "details": [
+    "A disabled collider still contributes its mass and inertia to the body. Use `contributesMass: false` or `removeCollider` to change the mass.",
+    "An enabled solid collider wakes its body, and the bodies in contact with it, when it is disabled. When it is enabled again, its body wakes. A sensor wakes no body.",
+    "The stored contact impulses of the collider are cleared, so an enabled collider starts a contact without a warm start.",
+    "A pair that had a begin event gets its `contactEnd` or `sensorEnd` event from the next `step`.",
+    "`setBodyEnabled` pauses the complete body. This function changes one collider only.",
+    "A value that is not a boolean throws a `TypeError`.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, findContacts, getCollider, getLinearVelocity, getMass, raycast, setColliderEnabled, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A disabled collider has no contacts. The number of contacts changes from 1 to 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst before = findContacts(world).length;\nsetColliderEnabled(world, b, false);\nconst after = findContacts(world).length;\nassert.deepEqual([before, after], [1, 0]);\nconsole.log([before, after]);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A ray passes through a disabled collider. After it is enabled again, the ray hits it at 4 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static', position: [5, 0] }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderEnabled(world, h, false);\nconst missed = raycast(world, [0, 0], [1, 0]);\nsetColliderEnabled(world, h, true);\nconst { distance } = raycast(world, [0, 0], [1, 0]);\nassert.equal(missed, undefined);\nassert.ok(Math.abs(distance - 4) < 1e-9);\nconsole.log(missed === undefined, distance.toFixed(6));",
+      "executed": true,
+      "output": "true 4.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The mass stays 1 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetColliderEnabled(world, h, false);\nconst mass = getMass(world, body);\nassert.equal(mass, 1);\nconsole.log(mass);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body whose floor is disabled falls. After 1 step of 0.1 s with gravity 10 m/s^2 its speed is 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst floor = addCollider(world, addBody(world, { type: 'static', position: [0, -1] }), { shape: { type: 'rectangle', halfExtents: [5, 0.5] }, density: 1 });\nconst crate = addBody(world, { type: 'dynamic' });\naddCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetColliderEnabled(world, floor, false);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, crate)[1];\nassert.ok(Math.abs(v + 1) < 1e-12);\nconsole.log(v.toFixed(6));",
+      "executed": true,
+      "output": "-1.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` disables the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderEnabled(b, ca, false);\nconst states = [getCollider(a, ca).enabled, getCollider(b, cb).enabled];\nassert.deepEqual(states, [undefined, false]);\nconsole.log(String(states[0]), states[1]);",
+      "executed": true,
+      "output": "undefined false"
+    }
+  ],
+  "seeAlsoText": "See [`removeCollider`](removeCollider.md) to remove it, [`setBodyEnabled`](setBodyEnabled.md) for a complete body, [`setSensor`](setSensor.md) for overlap events only, and [`setCollisionGroups`](setCollisionGroups.md) for selective contacts.",
+  "seeAlso": [
+    "removeCollider",
+    "setBodyEnabled",
+    "setSensor",
+    "setCollisionGroups"
+  ]
+}

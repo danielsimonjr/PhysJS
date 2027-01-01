@@ -1,0 +1,82 @@
+{
+  "usage": "roundedPolygon(vertices, borderRadius)",
+  "definition": "`roundedPolygon(vertices, borderRadius)` takes a convex, counter-clockwise 2-D polygon core, sweeps a disc of radius `borderRadius` in metres over it, and returns the `roundedPolygon` descriptor with `vertices` translated so the centre of area of the swept region sits at the local origin.",
+  "details": [
+    "`vertices` is a plain array of at least three points of two finite numbers each (m); each row may be a `number[]` or a typed array such as `Float64Array`. `borderRadius` is a positive finite number (m): the radius of the disc swept over the core.",
+    "The return value is `{ type: 'roundedPolygon', borderRadius, vertices }`. Each output vertex is a new `number[]` equal to `v - vertices[0] - centroid`, where `centroid` is measured from `vertices[0]`. The translation keeps the offsets between vertices, to within rounding, and the centre of area of the swept region becomes the local origin. Because the work is relative to a vertex, a polygon far from the origin keeps its local precision.",
+    "The swept area is the core polygon, plus an edge strip of width `borderRadius` along each edge, plus a circular sector at each corner. For core area `A` and perimeter `P` it is `A + P*r + pi*r^2`.",
+    "The input is copied: mutating the source rows (typed arrays included) after the call does not change the returned vertices.",
+    "The kernel check runs after the parameter checks and rejects a non-convex or clockwise order: every consecutive turn must be strictly to the left (collinear consecutive points are rejected) and the turns must add up to one revolution. Both failures throw `RangeError: polygon.vertices must be a convex polygon in counter-clockwise order`. The message says `polygon`, not `roundedPolygon`.",
+    "Parameter checks throw a `TypeError` that names the parameter for a wrong type or length (fewer than three points, a row that is not two numbers), and a `RangeError` for a non-finite component or a `borderRadius` that is not `a finite number > 0`. A core so large that its centroid integral overflows throws `RangeError: invalid rounded polygon centroid`.",
+    "The returned vertices satisfy the centring rule that `addCollider` applies to a `roundedPolygon` by default. Raw input vertices throw `RangeError: roundedPolygon must be centred on its centroid; it is at [...]` unless the raw polygon is already centred. `massModel: 'core'` skips this check. `massModel: 'firstVertex'` also skips it, but it accepts only a polygon with three vertices.",
+    "A core that is already centred on the centre of area of its swept region returns vertices equal to the input values, to within rounding.",
+    "The function is 2-D. `addCollider` integrates the swept area by default, and `massModel: 'core'` measures the unswept core polygon. The queries `raycast`, `projectPoint`, `pointQuery` and `overlap` measure the curved border. For a 3-D solid use `roundedTriangle` (exactly three points) or `roundedConvexHull` (at least four points); both centre their vertices in the same way."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, raycast, roundedPolygon } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A rectangle core that is centred on the local origin keeps its vertices, and the descriptor carries the border radius of 0.5 m.",
+      "input": "const shape = roundedPolygon([[-1, -2], [1, -2], [1, 2], [-1, 2]], 0.5);\nconst json = JSON.stringify([shape.type, shape.borderRadius, shape.vertices.map((v) => v.map((x) => Number(x.toFixed(3))))]);\nassert.deepEqual(JSON.parse(json), ['roundedPolygon', 0.5, [[-1, -2], [1, -2], [1, 2], [-1, 2]]]);\nconsole.log(json);",
+      "output": "[\"roundedPolygon\",0.5,[[-1,-2],[1,-2],[1,2],[-1,2]]]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "An asymmetric right-triangle core moves so the centre of area of the swept region sits at the origin. The corner at the right angle moves to about (-1.004, -1.427), not to (-1, -4/3), because the border changes the centroid.",
+      "input": "const tri = roundedPolygon([[0, 0], [3, 0], [0, 4]], 0.5);\nconst area = 12 + Math.PI / 4;\nconst cx = (12 + (3 * (Math.PI - Math.atan2(4, 3))) / 8) / area;\nconst cy = (17 + (4 * (Math.PI - Math.atan2(3, 4))) / 8) / area;\nassert.ok(Math.abs(tri.vertices[0][0] + cx) < 1e-9);\nassert.ok(Math.abs(tri.vertices[0][1] + cy) < 1e-9);\nconst json = JSON.stringify(tri.vertices.map((v) => v.map((x) => Number(x.toFixed(3)))));\nassert.deepEqual(JSON.parse(json), [[-1.004, -1.427], [1.996, -1.427], [-1.004, 2.573]]);\nconsole.log(json);",
+      "output": "[[-1.004,-1.427],[1.996,-1.427],[-1.004,2.573]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The solid is the core plus a border of width r: a rounded rectangle and the equivalent rounded polygon have the same mass, 14 + pi/4 at density 1.",
+      "input": "const poly = roundedPolygon([[-1, -2], [1, -2], [1, 2], [-1, 2]], 0.5);\nconst rect = { type: 'roundedRectangle', halfExtents: [1, 2], borderRadius: 0.5 };\nconst mass = (shape) => {\n  const w = createWorld({ dims: 2 });\n  const h = addCollider(w, addBody(w, { type: 'static' }), { shape, density: 1 });\n  return getCollider(w, h).mass;\n};\nassert.ok(Math.abs(mass(poly) - (14 + Math.PI / 4)) < 1e-9);\nassert.ok(Math.abs(mass(poly) - mass(rect)) < 1e-9);\nconsole.log(JSON.stringify([poly.type, Number(mass(poly).toFixed(4)), Math.abs(mass(poly) - mass(rect)) < 1e-9]));",
+      "output": "[\"roundedPolygon\",14.7854,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Typed-array rows are valid input, and the output rows are new plain arrays detached from the source.",
+      "input": "const source = [[0, 0], [3, 0], [0, 4]].map((v) => Float64Array.from(v));\nconst shape = roundedPolygon(source, 0.5);\nsource[0].fill(10);\nconst detached = shape.vertices.every((v) => Array.isArray(v) && v.every(Number.isFinite));\nconst x = Number(shape.vertices[0][0].toFixed(3));\nassert.equal(detached, true);\nassert.equal(x, -1.004);\nassert.equal(source[0][1], 10);\nconsole.log(JSON.stringify([detached, x, source[0][1]]));",
+      "output": "[true,-1.004,10]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The centring rule: addCollider rejects the raw input vertices and accepts the returned vertices.",
+      "input": "const shape = roundedPolygon([[0, 0], [3, 0], [0, 4]], 0.5);\nconst w = createWorld({ dims: 2 });\nconst b = addBody(w, { type: 'static' });\nlet rejected = '';\ntry {\n  addCollider(w, b, { shape: { ...shape, vertices: [[0, 0], [3, 0], [0, 4]] }, density: 1 });\n} catch (e) {\n  rejected = e.name + ': ' + e.message;\n}\nconst h = addCollider(w, b, { shape, density: 1 });\nconst offCentre = rejected.startsWith('RangeError: roundedPolygon must be centred on its centroid');\nconst { mass } = getCollider(w, h);\nassert.equal(offCentre, true);\nassert.ok(Math.abs(mass - (12 + Math.PI / 4)) < 1e-9);\nconsole.log(JSON.stringify([offCentre, mass > 0]));",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Queries measure the swept border, not the core: a ray at the corner hits the rounded surface after 1.6 m and reports its radial normal (0.8, 0.6).",
+      "input": "const shape = roundedPolygon([[-1, -2], [1, -2], [1, 2], [-1, 2]], 0.5);\nconst w = createWorld({ dims: 2 });\naddCollider(w, addBody(w, { type: 'static' }), { shape, density: 1 });\nconst hit = raycast(w, [3, 2.3], [-1, 0]);\nassert.ok(Math.abs(hit.distance - 1.6) < 1e-9);\nconst json = JSON.stringify([Number(hit.distance.toFixed(2)), hit.point.map((x) => Number(x.toFixed(2))), hit.normal.map((x) => Number(x.toFixed(1)))]);\nassert.deepEqual(JSON.parse(json), [1.6, [1.4, 2.3, 0], [0.8, 0.6, 0]]);\nconsole.log(json);",
+      "output": "[1.6,[1.4,2.3,0],[0.8,0.6,0]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Clockwise order and a concave core each fail the kernel check with the same error.",
+      "input": "const messages = [];\nconst attempt = (vertices) => {\n  try {\n    roundedPolygon(vertices, 0.5);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0], [0, 4], [3, 0]]);\nattempt([[0, 0], [4, 0], [4, 4], [2, 2], [0, 4]]);\nconst expected = 'RangeError: polygon.vertices must be a convex polygon in counter-clockwise order';\nassert.deepEqual(messages, [expected, expected]);\nconsole.log(messages.join('\\n'));",
+      "output": "RangeError: polygon.vertices must be a convex polygon in counter-clockwise order\nRangeError: polygon.vertices must be a convex polygon in counter-clockwise order",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Parameter checks and the centroid finiteness check each report their own rule.",
+      "input": "const messages = [];\nconst attempt = (vertices, borderRadius) => {\n  try {\n    roundedPolygon(vertices, borderRadius);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0], [1, 0]], 0.5);\nattempt([[0, 0], [1e150, 0], [0, 1e150]], 0.5);\nattempt([[0, 0], [1, 0], [0, NaN]], 0.5);\nattempt([[0, 0], [3, 0], [0, 4]], 0);\nassert.deepEqual(messages, [\n  'TypeError: roundedPolygon.vertices must be an array of at least 3 points; got [0,0,1,0]',\n  'RangeError: invalid rounded polygon centroid',\n  'RangeError: roundedPolygon.vertices[2][1] must be a finite number; got NaN',\n  'RangeError: roundedPolygon.borderRadius must be a finite number > 0; got 0',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "TypeError: roundedPolygon.vertices must be an array of at least 3 points; got [0,0,1,0]\nRangeError: invalid rounded polygon centroid\nRangeError: roundedPolygon.vertices[2][1] must be a finite number; got NaN\nRangeError: roundedPolygon.borderRadius must be a finite number > 0; got 0",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`roundedTriangle`](roundedTriangle.md) for the 3-D solid triangle on exactly three points, [`roundedConvexHull`](roundedConvexHull.md) for the sphere-swept 3-D hull, [`validateShape`](validateShape.md) for standalone shape checks, [`addCollider`](addCollider.md) for insertion, and [`raycast`](raycast.md) for queries against the curved border.",
+  "seeAlso": [
+    "roundedTriangle",
+    "roundedConvexHull",
+    "validateShape",
+    "addCollider",
+    "raycast"
+  ]
+}

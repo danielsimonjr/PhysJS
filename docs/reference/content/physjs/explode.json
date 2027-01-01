@@ -1,0 +1,65 @@
+{
+  "usage": "explode(world, center, radius, peakImpulse, occlusion?)",
+  "definition": "`explode(world, center, radius, peakImpulse, occlusion?)` applies an outward impulse to each enabled dynamic body whose centre of mass is nearer than `radius` to `center`. It returns the handles of the bodies that got an impulse, in slot order.",
+  "details": [
+    "For a distance `d` in metres, the impulse is `peakImpulse * (1 - d / radius)`, in N s, along the line from `center` to the centre of mass. It decreases linearly to zero at `radius`.",
+    "The impulse acts at the centre of mass, so it does not change the spin. The velocity changes at the call.",
+    "With `occlusion` true, which is the default, a solid collider of a static body between `center` and the centre of mass stops the impulse. Sensors, disabled colliders, disabled bodies and bodies of other types do not stop it.",
+    "A body whose centre of mass is exactly at `center` gets no impulse, because the direction is not defined. A body at a distance equal to `radius` gets no impulse.",
+    "A negative `peakImpulse` pulls the bodies toward `center`.",
+    "Static, kinematic and disabled bodies are skipped. A sleeping body gets the impulse and wakes.",
+    "`center` has 3 components in a 3-D world and 2 components in a 2-D world. Only the centre of mass counts; the size and shape of the body do not change the impulse.",
+    "A `radius` that is not finite and positive, or a `peakImpulse` that is not finite, throws a `RangeError` (`invalid explosion parameters`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, explode, getLinearVelocity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body at 1 m from the centre, with a radius of 2 m, gets half of the peak impulse: 5 N s on 1 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });\nconst hit = explode(world, [0, 0], 2, 10);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(hit, [body]);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A negative peak pulls the body: the velocity is -5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });\nexplode(world, [0, 0], 2, -10);\nconst v = getLinearVelocity(world, body).map((x) => x + 0);\nassert.deepEqual(v, [-5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[-5,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A static wall protects the body behind it. With `occlusion` false the body gets the impulse, so 0 and then 1 bodies are affected.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.1, 1] }, density: 1 });\naddBody(world, { type: 'dynamic', mass: 1, position: [4, 0] });\nconst counts = [explode(world, [0, 0], 10, 1).length, explode(world, [0, 0], 10, 1, false).length];\nassert.deepEqual(counts, [0, 1]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Bodies at equal distances get opposite impulses, so the total momentum along x is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0] });\nconst right = addBody(world, { type: 'dynamic', mass: 2, position: [1, 0] });\nexplode(world, [0, 0], 4, 8);\nconst momentum = 1 * getLinearVelocity(world, left)[0] + 2 * getLinearVelocity(world, right)[0];\nassert.equal(momentum, 0);\nconsole.log(momentum);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A dynamic crate does not stop the impulse. Both bodies on the line are affected: 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst crate = addBody(world, { type: 'dynamic', position: [1, 0] });\naddCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.2, 0.2] }, density: 1 });\naddBody(world, { type: 'dynamic', mass: 1, position: [3, 0] });\nconst count = explode(world, [0, 0], 5, 1).length;\nassert.equal(count, 2);\nconsole.log(count);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body with its centre of mass at the blast centre gets nothing: 0 bodies are affected.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst count = explode(world, [0, 0], 5, 100).length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    }
+  ],
+  "seeAlsoText": "See [`applyImpulse`](applyImpulse.md) for one body, [`raycast`](raycast.md) for the occlusion test, and [`bodyHandles`](bodyHandles.md) for all bodies.",
+  "seeAlso": [
+    "applyImpulse",
+    "raycast",
+    "bodyHandles"
+  ]
+}

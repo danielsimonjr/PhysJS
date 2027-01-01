@@ -102,7 +102,13 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
   it('rejects a cavitation interval below pressure resolution', () => {
     const vaporPressure = 2000;
     const law = mixtureLaw(
-      { vaporPressure, atmosphericPressure: 101325, airFraction: 0, polytropic: 1.4, minBulk: 1e-26 },
+      {
+        vaporPressure,
+        atmosphericPressure: 101325,
+        airFraction: 0,
+        polytropic: 1.4,
+        minBulk: 1e-26,
+      },
       1.5e9
     );
     const hypot = Math.hypot;

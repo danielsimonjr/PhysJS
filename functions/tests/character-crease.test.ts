@@ -355,7 +355,9 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     const [slopeFirst, wallFirst] = [
       [slope, wall],
       [wall, slope],
-    ].map((order) => moveCharacter(halfSpaces(3, ...order.map(at)), ball, [0, 0, 0], input, options));
+    ].map((order) =>
+      moveCharacter(halfSpaces(3, ...order.map(at)), ball, [0, 0, 0], input, options)
+    );
     // The wall closes the only level direction along the slope.
     expect(Math.hypot(...slopeFirst!.translation)).toBeLessThan(1e-6);
     expect(wallFirst!.translation).toEqual(slopeFirst!.translation);

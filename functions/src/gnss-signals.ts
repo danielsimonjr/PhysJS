@@ -420,6 +420,19 @@ export function propagateSatelliteEcef(
   };
 }
 
+/**
+ * Smallest accepted elimination pivot, relative to the largest diagonal entry of the normal matrix.
+ * The rows are unit line-of-sight vectors and a clock column of ones, so rounding leaves a
+ * rank-deficient matrix with pivots near 1e-14 (hundreds of epsilons), not exact zeros. A ratio of
+ * 1e-10 rejects that noise and geometry whose dilution of precision is about 1e5 or more, where
+ * 1 m of pseudorange error moves the fix by about 100 km.
+ */
+const MIN_PIVOT_RATIO = 1e-10;
+
+const minPivot = (a: readonly number[]) =>
+  MIN_PIVOT_RATIO *
+  Math.max(Math.abs(a[0]!), Math.abs(a[5]!), Math.abs(a[10]!), Math.abs(a[15]!));
+
 /** Solve 4x4 linear system A * x = b via Gaussian elimination with partial pivoting. */
 function solve4x4(aIn: readonly number[], bIn: readonly number[]): number[] | undefined {
   const m = [
@@ -428,6 +441,7 @@ function solve4x4(aIn: readonly number[], bIn: readonly number[]): number[] | un
     [aIn[8]!, aIn[9]!, aIn[10]!, aIn[11]!, bIn[2]!],
     [aIn[12]!, aIn[13]!, aIn[14]!, aIn[15]!, bIn[3]!],
   ];
+  const floor = minPivot(aIn);
   for (let col = 0; col < 4; col++) {
     let pivotRow = col;
     let pivotAbs = Math.abs(m[col]![col]!);
@@ -438,7 +452,7 @@ function solve4x4(aIn: readonly number[], bIn: readonly number[]): number[] | un
         pivotRow = r;
       }
     }
-    if (!Number.isFinite(pivotAbs) || pivotAbs <= 1e-18) return undefined;
+    if (!Number.isFinite(pivotAbs) || pivotAbs <= floor) return undefined;
     if (pivotRow !== col) {
       const tmp = m[col]!;
       m[col] = m[pivotRow]!;
@@ -468,6 +482,7 @@ function invert4x4(aIn: readonly number[]): number[] | undefined {
     [aIn[8]!, aIn[9]!, aIn[10]!, aIn[11]!, 0, 0, 1, 0],
     [aIn[12]!, aIn[13]!, aIn[14]!, aIn[15]!, 0, 0, 0, 1],
   ];
+  const floor = minPivot(aIn);
   for (let col = 0; col < 4; col++) {
     let pivotRow = col;
     let pivotAbs = Math.abs(m[col]![col]!);
@@ -478,7 +493,7 @@ function invert4x4(aIn: readonly number[]): number[] | undefined {
         pivotRow = r;
       }
     }
-    if (!Number.isFinite(pivotAbs) || pivotAbs <= 1e-18) return undefined;
+    if (!Number.isFinite(pivotAbs) || pivotAbs <= floor) return undefined;
     if (pivotRow !== col) {
       const tmp = m[col]!;
       m[col] = m[pivotRow]!;
@@ -783,6 +798,8 @@ export function readGnssSignal(
   const qN = quad(nVec);
   const qU = quad(uVec);
   const qT = qEcef[15]!;
+  // A covariance diagonal is positive; anything else means the inversion lost all precision.
+  if (![qE, qN, qU, qT].every((q) => q > 0)) return invalidSample();
   const hdop = Math.sqrt(Math.max(0, qE + qN));
   const vdop = Math.sqrt(Math.max(0, qU));
   const pdop = Math.sqrt(Math.max(0, qEcef[0]! + qEcef[5]! + qEcef[10]!));

@@ -77,6 +77,7 @@ export const SEGMENT3D_KERNEL: ShapeKernel<SegmentShape> = {
   halfExtents: (shape) => extent(endpoints3d(shape)),
   ends: endpoints3d,
   support: (shape, d) => support(endpoints3d(shape), d),
+  /** Select the supported segment endpoints for a direction. */
   feature(shape, d) {
     const [a, b] = endpoints3d(shape);
     const e = unit(sub(b, a))!;

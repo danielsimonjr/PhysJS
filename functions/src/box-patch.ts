@@ -584,8 +584,7 @@ function samples(
   supportExtent?: Vec,
   admitted = faces,
   persistMovingPatches = false,
-  splitResponse: SplitResponseMode = 'merged',
-  groupHandles?: readonly ColliderHandle[]
+  splitResponse: SplitResponseMode = 'merged'
 ) {
   if (order && cache && !supportExtent) {
     const previous = recycle(world, faces, cache);
@@ -626,12 +625,7 @@ function samples(
         dot(g.winding, winding) <= 0.996
       )
         return false;
-      if (splitResponse !== 'material') return true;
-      const rep = g.points[0]!.face;
-      const repCol = world.colliders.byHandle.get(rep.mesh)!;
-      return (
-        sameMaterial(rep, face) && (repCol.userMaterialId ?? 0) === (collider.userMaterialId ?? 0)
-      );
+      return splitResponse !== 'material' || sameZone(world, g.points[0]!.face, face);
     });
     if (!cluster) {
       cluster = {
@@ -658,6 +652,7 @@ function samples(
       });
     }
   }
+  let kept: (NonNullable<ReturnType<typeof recycle>>[0] | undefined)[] = [];
   if (supportExtent && cache) {
     // An admitted face can lose a corner to its coplanar neighbor during
     // the current clip. A short transport keeps the previous owner until
@@ -667,12 +662,11 @@ function samples(
       (face) => !activeSet.has(face) && cache.has(pairKey(face.contact))
     );
     const claimed = new Set<Face>();
-    const claimedHandles = new Set<ColliderHandle>();
     const retained = clusters.map((g) => {
       const members = [...new Set(g.points.map((p) => p.face))];
-      const memberHandles = new Set(members.map((m) => m.mesh));
       for (const face of extras) {
         if (face.sign !== g.sign) continue;
+        if (splitResponse === 'material' && !sameZone(world, members[0]!, face)) continue;
         const c = world.colliders.byHandle.get(face.mesh)!;
         if (c.shape.type !== 'triangle') continue;
         const [a, b, d] = c.shape.vertices.map((v) => Array.from(v));
@@ -681,60 +675,6 @@ function samples(
           if (claimed.has(face)) return;
           claimed.add(face);
           members.push(face);
-          memberHandles.add(face.mesh);
-        }
-      }
-      if (persistMovingPatches && groupHandles) {
-        const rep = members[0]!;
-        const solidHandle = rep.sign === 1 ? rep.contact.colliderB : rep.contact.colliderA;
-        const solidBody = rep.sign === 1 ? rep.contact.bodyB : rep.contact.bodyA;
-        const meshBody = rep.sign === 1 ? rep.contact.bodyA : rep.contact.bodyB;
-        const repCol = world.colliders.byHandle.get(rep.mesh)!;
-        for (const h of groupHandles) {
-          if (memberHandles.has(h) || claimedHandles.has(h)) continue;
-          const triSign: 1 | -1 = h < solidHandle ? 1 : -1;
-          if (triSign !== g.sign) continue;
-          const colliderA = triSign === 1 ? h : solidHandle;
-          const colliderB = triSign === 1 ? solidHandle : h;
-          const cachedEntries = cache.get(pairKey({ colliderA, colliderB }));
-          if (!cachedEntries?.length) continue;
-          const c = world.colliders.byHandle.get(h);
-          if (!c || c.enabled === false || c.sensor || c.shape.type !== 'triangle') continue;
-          const [a, b, d] = c.shape.vertices.map((v) => Array.from(v));
-          const n = directionToWorld(
-            colliderPose(world, c),
-            unit(cross(sub(b!, a!), sub(d!, a!)))!
-          );
-          if (dot(n, g.winding) <= 0.9962) continue;
-          const bodyA = triSign === 1 ? meshBody : solidBody;
-          const bodyB = triSign === 1 ? solidBody : meshBody;
-          const syntheticContact: ContactManifold = {
-            bodyA,
-            bodyB,
-            colliderA,
-            colliderB,
-            normal: [n[0]! * triSign, n[1]! * triSign, n[2]! * triSign],
-            points: [],
-          };
-          const localBelt = live ? conveyor(world, syntheticContact) : undefined;
-          const synthFace: Face = {
-            contact: syntheticContact,
-            sign: triSign,
-            mesh: h,
-            friction: contactCoefficient(world, syntheticContact, 'friction'),
-            restitution: contactCoefficient(world, syntheticContact, 'restitution'),
-            belt: localBelt ?? stationary,
-            ...(localBelt && { localBelt }),
-          };
-          if (
-            splitResponse === 'material' &&
-            (!sameMaterial(rep, synthFace) ||
-              (repCol.userMaterialId ?? 0) !== (c.userMaterialId ?? 0))
-          )
-            continue;
-          claimedHandles.add(h);
-          memberHandles.add(h);
-          members.push(synthFace);
         }
       }
       return recycle(
@@ -746,17 +686,11 @@ function samples(
         persistMovingPatches
       )?.[0];
     });
-    if (persistMovingPatches) {
-      return clusters.map((g, i) => {
-        if (retained[i]) return retained[i]!;
-        const n = scale(g.normal, g.sign);
-        const normal: ContactManifold['normal'] = [n[0]!, n[1]!, n[2]!];
-        return { normal, points: footprint(g.points) };
-      });
-    }
-    if (retained.every((p) => p !== undefined)) return retained;
+    // Box3D refreshes a whole mesh patch together unless the host opts in.
+    if (persistMovingPatches || retained.every((p) => p !== undefined)) kept = retained;
   }
-  return clusters.map((g) => {
+  return clusters.map((g, i) => {
+    if (kept[i]) return kept[i];
     const n = scale(g.normal, g.sign);
     const normal: ContactManifold['normal'] = [n[0]!, n[1]!, n[2]!];
     return { normal, points: footprint(g.points) };
@@ -776,14 +710,8 @@ function retain(
   pointFriction = false
 ) {
   for (const { contact } of group) overrides.get(contact)![retainedContactPatch] = false;
-  const usedOriginals = new Set<ContactManifold>();
-  for (const [clusterIndex, { normal, points }] of clusters.entries()) {
-    const original =
-      points.find((p) => overrides.has(p.face.contact) && !usedOriginals.has(p.face.contact))?.face
-        .contact ??
-      points.find((p) => overrides.has(p.face.contact))?.face.contact ??
-      points[0]!.face.contact;
-    usedOriginals.add(original);
+  for (const { normal, points } of clusters) {
+    const original = points[0]!.face.contact;
     const sources = new Map<Face, ContactManifold>();
     for (const { face } of points) {
       if (!sources.has(face))
@@ -796,10 +724,8 @@ function retain(
             .sort((a, b) => b.depth - a.depth),
         });
     }
-    const targetOverride = overrides.get(original);
-    if (!targetOverride) continue;
-    targetOverride[retainedContactPatch] = {
-      graphKey: clusters.length > 1 ? graphKey + ':' + clusterIndex : graphKey,
+    overrides.get(original)![retainedContactPatch] = {
+      graphKey,
       ...(pointFriction && clusters.length > 1 && { pointFriction: true as const }),
       ...(movingSupports && { moving: true as const }),
       ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
@@ -831,6 +757,11 @@ function sameMaterial(a: Face, b: Face) {
     a.restitution === b.restitution &&
     a.belt.every((x, i) => x * a.sign === b.belt[i]! * b.sign)
   );
+}
+
+function sameZone(world: World, a: Face, b: Face) {
+  const id = (face: Face) => world.colliders.byHandle.get(face.mesh)!.userMaterialId ?? 0;
+  return sameMaterial(a, b) && id(a) === id(b);
 }
 
 function meshOwner(
@@ -1221,7 +1152,6 @@ function patchMixer(
         }
         extent = bounds.get(key);
       }
-      const groupOwnerKey = active.length ? owner(active[0]!.mesh) : undefined;
       const clusters = active.length
         ? samples(
             world,
@@ -1232,8 +1162,7 @@ function patchMixer(
             extent,
             admitted,
             persistMovingPatches,
-            splitResponse,
-            groupOwnerKey !== undefined ? movingGroups?.get(groupOwnerKey) : undefined
+            splitResponse
           )
         : [];
       if (solve)
@@ -1273,13 +1202,11 @@ function patchMixer(
           }
           const clusterFaces = new Set(cl.points.map((p) => p.face));
           for (const { contact, sign, localBelt } of clusterFaces) {
-            const material = overrides.get(contact);
-            if (!material) continue;
-            material.friction = friction;
-            material.restitution = restitution;
             const average = scale(belt, sign);
             overrides.set(contact, {
-              ...material,
+              ...overrides.get(contact)!,
+              friction,
+              restitution,
               relativeSurfaceVelocity: localBelt ? sub(average, localBelt) : average,
             });
           }
@@ -1482,9 +1409,9 @@ export interface Box3DContactOptions {
   /** Use Box3D's moving-support compliance and allow rotating and multi-patch
    * anchor reuse within the world contact recycling distance. Default false. */
   readonly movingSupports?: boolean;
-  /** Co-rotate cached mesh normals with rotating supports, recycle clusters
-   * independently, and retain cache-backed triangles across transient narrowphase
-   * drops within the recycling distance. Requires `movingSupports: true`. Default false. */
+  /** Co-rotate cached mesh normals with rotating supports and recycle clusters
+   * independently. A triangle that leaves the admitted contacts, or that a filter
+   * or preSolve rejects, forces a fresh clip of its cluster. Requires `movingSupports: true`. Default false. */
   readonly persistMovingPatches?: boolean;
   /** Control how multi-slope or multi-material mesh patches average contact materials:
    * `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal),

@@ -203,12 +203,41 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
         splitResponse,
         oneSided: true,
       });
-      for (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);
-      return { vz: getLinearVelocity(world, ball)[2]!, pos: getPosition(world, ball) };
+      // The reported impulses must account for the whole change in momentum:
+      // m dv = sum J + m g dt and I dw = sum (r x J + angular impulse).
+      const mass = (4 / 3) * Math.PI * 0.5 ** 3;
+      const inertia = 0.4 * mass * 0.5 ** 2;
+      const momentum = [0, 0, 2 * mass];
+      const spin = [0, 0, 0];
+      for (let i = 0; i < 30; i++) {
+        const c = getPosition(world, ball);
+        step(world, 1 / 60, {
+          ...hooks,
+          postSolve({ contact, position, impulse, angularImpulse }) {
+            const sign = contact.bodyB === ball ? 1 : -1;
+            const r = position.map((x, k) => x - c[k]!);
+            for (let k = 0; k < 3; k++) {
+              const p = (k + 1) % 3,
+                q = (k + 2) % 3;
+              momentum[k]! += sign * impulse[k]!;
+              spin[k]! +=
+                sign * (r[p]! * impulse[q]! - r[q]! * impulse[p]! + (angularImpulse?.[k] ?? 0));
+            }
+          },
+        });
+        momentum[1]! -= (mass * 10) / 60;
+      }
+      const velocity = getLinearVelocity(world, ball);
+      const angular = getAngularVelocity(world, ball);
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(velocity[k]! - momentum[k]! / mass)).toBeLessThan(1e-9);
+        expect(Math.abs(angular[k]! - spin[k]! / inertia)).toBeLessThan(1e-9);
+      }
+      return { vz: velocity[2]!, pos: getPosition(world, ball) };
     };
 
     // With asymmetric friction (ice left = 0, sticky right = 0.9), splitResponse: 'cluster'
-    // keeps independent slope responses (distinct graphKeys & non-clobbered overrides).
+    // keeps the friction of each slope.
     const splitAsym = runTrough('cluster', 0, 0.9);
     const splitZero = runTrough('cluster', 0, 0);
     const splitHigh = runTrough('cluster', 0.9, 0.9);
@@ -220,10 +249,14 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     // One slope: one impulse J at (r sin(theta), -r cos(theta)) drives the slip to zero, with
     //   slip change = J/m (1 + r^2 m / I) = 3.5 J/m, so vz = 2 - 2/3.5 = 10/7.
     expect(Math.abs(splitZero.vz - 2)).toBeLessThan(1e-9);
-    // The discrete contact lever arm differs from r by the start gap (about 0.2 % of r) and the
-    // contact softness. The bound is 0.5 % of the closed-form value.
-    expect(Math.abs(splitAsym.vz / (10 / 7) - 1)).toBeLessThan(0.005);
-    expect(Math.abs(splitHigh.vz / (4 / 3) - 1)).toBeLessThan(0.005);
+    // The solver puts a mesh contact up to half of its 5 mm rest offset outside the sphere, so the
+    // lever arm is longer than r and the ball keeps slightly more speed than the ideal value. A
+    // lever arm of r + 0.0025 gives +0.29 % for one slope and +0.34 % for two.
+    const excess = (vz: number, ideal: number) => vz / ideal - 1;
+    for (const e of [excess(splitAsym.vz, 10 / 7), excess(splitHigh.vz, 4 / 3)]) {
+      expect(e).toBeGreaterThan(0);
+      expect(e).toBeLessThan(0.0035);
+    }
     expect(splitZero.vz).toBeGreaterThan(splitAsym.vz);
     expect(splitAsym.vz).toBeGreaterThan(splitHigh.vz);
   });
@@ -521,5 +554,89 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     expect(() => box3DContactHooks(w, { splitResponse: 'unknown' as unknown as 'merged' })).toThrow(
       RangeError
     );
+  });
+
+  it('does not revive a triangle that a filter or preSolve rejects while its patch is cached', () => {
+    for (const reject of ['filter', 'preSolve'] as const) {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      setContactRecycleDistance(world, 0.05);
+      const deck = addBody(world, { type: 'kinematic-position', position: [0, 0, 0] });
+      const mesh = addFlatQuadMesh(world, deck, 3);
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+        density: 1,
+        friction: 0.7,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [mesh.handles],
+        movingSupports: true,
+        persistMovingPatches: true,
+        oneSided: true,
+      });
+      const banned = mesh.handles[1]!;
+      const touched = (active: boolean) => {
+        const seen = new Set<number>();
+        step(world, 0.01, {
+          ...hooks,
+          ...(active && {
+            [reject]: (c: { colliderA: number; colliderB: number }) =>
+              c.colliderA === banned || c.colliderB === banned
+                ? false
+                : reject === 'filter' || undefined,
+          }),
+          postSolve: ({ contact }) => seen.add(contact.colliderA).add(contact.colliderB),
+        });
+        return seen;
+      };
+      for (let i = 0; i < 5; i++) touched(false);
+      expect(touched(false).has(banned)).toBe(true);
+      const after = touched(true);
+      expect(after.has(banned)).toBe(false);
+      expect(after.has(mesh.handles[0]!)).toBe(true);
+    }
+  });
+
+  it('keeps one contact graph entry for a mesh pair with several patches', () => {
+    for (const splitResponse of ['merged', 'cluster', 'material'] as const) {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      const ground = addBody(world, { type: 'static', position: [0, 0, 0] });
+      const mesh = addTriangleMesh(
+        world,
+        ground,
+        [
+          [-2, 1, -4],
+          [-2, 1, 4],
+          [0, 0, 4],
+          [0, 0, -4],
+          [2, 1, 4],
+          [2, 1, -4],
+        ],
+        [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]
+      );
+      const ball = addBody(world, { type: 'dynamic', position: [0, 0.56, 0] });
+      addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+      const hooks = box3DContactHooks(world, {
+        meshes: [mesh.handles],
+        orderedJoints: true,
+        oneSided: true,
+        splitResponse,
+      });
+      const normals = new Set<string>();
+      for (let i = 0; i < 10; i++)
+        step(world, 1 / 60, {
+          ...hooks,
+          postSolve: ({ contact }) => normals.add(Math.sign(contact.normal[0]!).toString()),
+        });
+      expect(normals.size).toBe(2);
+      const entries = [...world.solver.box3D!.colors.keys()].filter((k) => k.startsWith('mesh:'));
+      expect(entries).toHaveLength(1);
+
+      // The graph state of every mode survives a snapshot.
+      const copy = createWorld({ dims: 3 });
+      restore(copy, snapshot(world));
+      for (const w of [world, copy]) for (let i = 0; i < 5; i++) step(w, 1 / 60, hooks);
+      expect(checksum(copy)).toBe(checksum(world));
+    }
   });
 });

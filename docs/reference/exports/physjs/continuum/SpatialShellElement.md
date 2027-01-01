@@ -37,7 +37,22 @@ type SpatialShellElement = (
   readonly torqueFactor?: number;
   /** Optional Chrono 10 orthotropic curvature and transverse shear conventions.
    * Available on elastic Reissner laminates. */
-  readonly section...
+  readonly sectionConvention?: 'standard' | 'chrono-orthotropic';
+  /** Tie shear in covariant coordinates (default) or local material coordinates. Reissner only. */
+  readonly shearInterpolation?: 'covariant' | 'material';
+  /** Reissner section axes aligned to the first edge (default) or
+   * the first local isoparametric tangent at each station. Use tangent for warped panels. */
+  readonly sectionAxes?: 'edge' | 'tangent';
+  /** Reissner rotation field. Normalized quaternion blending is the
+   * default. The chrono-10 comparison uses nonconservative virtual work. */
+  readonly rotationInterpolation?: 'normalized' | 'logarithmic' | 'chrono-10';
+  /** Reissner nodal masses or rotating cells with skew or orthogonal spans. */
+  readonly inertia?: 'point' | 'panel' | 'panel-orthogonal';
+  /** Weight pressure by shape functions (default) or share each resultant equally between corners. */
+  readonly pressureDistribution?: 'consistent' | 'equal';
+  /** Optional stress-free through-thickness directions in global components, in corner order. */
+  readonly directors?: readonly (readonly number[])[];
+};
 ```
 
 ## See Also

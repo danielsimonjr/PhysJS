@@ -61,7 +61,10 @@ type Continuum =
   | SparseFinitePlastic
   | SpatialShell
   | SparseSpatialShell
-  | SpatialBea...
+  | SpatialBeam
+  | SparseSpatialBeam
+  | PlanarBeam
+  | SparsePlanarBeam;
 ```
 
 ## See Also

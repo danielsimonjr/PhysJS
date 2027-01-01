@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference includes full types and working links between categories.
+- The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.
 - Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.
 - `moveCharacter` applies `maxSlope` and `minSlideSlope` to motion along several touching planes. A character that is pushed into a steep face beside a wall still slides down, and a corner that turns the slide against the input no longer stops it. A wall that turns an uphill push no longer starts a downhill step. A character that `minSlideSlope` holds on a slope does not rise beside a wall.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.

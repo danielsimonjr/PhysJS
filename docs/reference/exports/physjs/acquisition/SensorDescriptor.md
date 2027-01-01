@@ -48,7 +48,25 @@ type SensorDescriptor = Timing &
     | {
         readonly type: 'magnetometer';
         readonly fieldWorld?: never;
-        readonly geoma...
+        readonly geomagnetic: GeographicMagneticField;
+        readonly noise?: SensorNoise;
+      }
+    | {
+        readonly type: 'lidar';
+        readonly options: ScanOptions;
+        readonly rangeNoise?: SensorNoise<number>;
+      }
+    | {
+        readonly type: 'radar';
+        readonly options: RadarOptions;
+        readonly rangeNoise?: SensorNoise<number>;
+      }
+    | {
+        readonly type: 'depth';
+        readonly options: DepthOptions;
+        readonly depthNoise?: SensorNoise<number>;
+      }
+  );
 ```
 
 ## See Also

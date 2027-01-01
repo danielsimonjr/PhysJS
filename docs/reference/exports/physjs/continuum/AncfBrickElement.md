@@ -39,7 +39,12 @@ type AncfBrickElement = {
   readonly formulation?: 'chrono-10' | 'section';
   /** Additional rotation of the material basis as a unit [w,x,y,z] quaternion. */
   readonly materialRotation?: readonly number[];
-  /** Either 4³ (Chrono sta...
+  /** Either 4³ (Chrono standard) or 7³ material stations. */
+  readonly integration?: 'standard' | 'full';
+} & (
+  | { readonly young: number; readonly poisson: number; readonly orthotropic?: never }
+  | { readonly orthotropic: AncfBeamOrthotropy; readonly young?: never; readonly poisson?: never }
+);
 ```
 
 ## See Also

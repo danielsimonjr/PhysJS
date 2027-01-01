@@ -42,7 +42,12 @@ type SoftClusterJointOptions = AnchorOptions &
     | { readonly type: 'rope'; readonly maxLength: number }
     | {
         readonly type: 'spring';
-        r...
+        readonly correction?: never;
+        readonly restLength: number;
+        readonly stiffness: number;
+        readonly damping?: number;
+      }
+  );
 ```
 
 ## See Also

@@ -41,7 +41,12 @@ type FluidMarkerShape =
       readonly type: 'sphere';
       readonly radius: number;
       readonly exterior?: boolean;
-      /** Emulate fused subtraction in r² ...
+      /** Emulate fused subtraction in r² − z², including the sign at the poles. */
+      readonly fusedSections?: boolean;
+      /** Retain both copies of the equator. */
+      readonly preserveDuplicates?: boolean;
+    })
+  | (Lattice & { readonly type: 'cylinder'; readonly radius: number; readonly height: number });
 ```
 
 ## See Also

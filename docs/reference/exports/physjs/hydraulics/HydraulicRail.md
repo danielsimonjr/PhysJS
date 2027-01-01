@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-rail.ts#L54)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-rail.ts#L54)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Configuration and initial state of a common supply line.
 import type { HydraulicRail } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HydraulicRail
@@ -44,6 +46,6 @@ interface HydraulicRail
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-rail.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-rail.ts#L54)
+- Source [`functions/src/hydraulic-rail.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-rail.ts#L54)
 
 <!-- END GENERATED -->

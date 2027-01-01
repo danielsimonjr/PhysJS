@@ -22,14 +22,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
+- Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity. Checkpoints saved before this change still load, with zero angular loop reactions.
+- Tests cover `splitResponse: 'cluster'` and `'material'` with `substeps` above 1 in `box3DContactHooks`.
+- V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
+- `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
+- The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.
+- The V-trough patch test compares the split velocities with their closed-form values, and a new test compares TypeScript and WASM checksums for `splitResponse: material`. It passes `bun run typecheck`.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 - The live material mix options and their tests pass `bun run typecheck` and Prettier with the declared types.
 - The 2D chain `tangentSpeeds` drive test uses the ball setup of the upstream Box2D `TangentSpeed` sample (`rollingResistance` 0.3) and checks rolling without slip.
 
 - 0.1 milestone, bodies and integration. `@danielsimonjr/physjs-core` has the data tables the engine runs on: `BODY_TYPES` (fourJS's `static`, `dynamic`, `kinematic-position`, `kinematic-velocity`), `BODY_FIELDS` (one struct-of-arrays column per body field, with its default, value rule and role), `INTEGRATOR_CATALOG`, `SHAPES` (`sphere`, `box`, `capsule` with fourJS parameter names), `VALUE_RULES` and `WORLD_DEFAULTS`, plus the `BodyDescriptor`, `World`, `WorldOptions` and shape types. `@danielsimonjr/physjs` has `createWorld` (3D; default gravity is MathTS standard gravity along -Y), `addBody`, `removeBody`, `hasBody`, `bodyCount`, generation-tagged handles (at most `MAX_BODIES` per world), `getPosition`/`getRotation`/`getLinearVelocity`/`getAngularVelocity` with an optional `out`, the matching setters, `getBodyType`, `getMass`, `applyForce`, `applyTorque`, `validateShape` and `step` with semi-implicit Euler (implicit damping, exponential-map orientation update through MathTS quaternions). A dynamic body takes an explicit `mass` and principal `inertia`: mass from shape and density waits on MathTS #378, a full inertia tensor on MathTS #377, and allocation-free stepping on MathTS #375.
+- The URDF transmission network test imports the robot with `importUrdf`.
 - 0.0.0 skeleton of the physics engine: `@danielsimonjr/physjs-core` (`core/`) and `@danielsimonjr/physjs` (`functions/`), Bun + turbo, changesets, CI, oxlint, prettier, `bun test` plus vitest. See `docs/design/PHYSICS_ENGINE_PLAN.md`.
 
 ### Changed

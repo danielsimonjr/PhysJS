@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:212`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/mcap.ts#L212)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:212`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/mcap.ts#L212)
 
 **Usage**
 
@@ -22,7 +22,9 @@ ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional inde
 import { encodeRos2Mcap } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array
@@ -37,6 +39,6 @@ function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/mcap.ts#L212`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/mcap.ts#L212)
+- Source [`functions/src/ros2/mcap.ts#L212`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/mcap.ts#L212)
 
 <!-- END GENERATED -->

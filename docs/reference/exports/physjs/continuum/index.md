@@ -4,13 +4,13 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-750 public exports in category **Continuum**.
+781 public exports in category **Continuum**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
 | [`AdaptiveMethod`](AdaptiveMethod.md) | type | Integration method for an adaptive step. |
 | [`AdaptiveModel`](AdaptiveModel.md) | type | Model that supports adaptive time steps. |
-| [`AdaptiveStepError`](AdaptiveStepError.md) | class | Failure to satisfy the adaptive step controls. |
+| [`AdaptiveStepError`](AdaptiveStepError.md) | class | `new AdaptiveStepError(report, cause?)` is the error that `stepAdaptive` throws when it cannot cover the time interval within its limits. It |
 | [`AdaptiveStepOptions`](AdaptiveStepOptions.md) | interface | Error and step controls for adaptive integration. |
 | [`AdaptiveStepReport`](AdaptiveStepReport.md) | interface | Outcome of an adaptive integration step. |
 | [`addSoftBody`](addSoftBody.md) | function | Validate the complete lattice before inserting any particle into the world. |
@@ -104,7 +104,7 @@
 | [`AncfShellCouplingReport`](AncfShellCouplingReport.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellElement`](AncfShellElement.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellGeometry`](AncfShellGeometry.md) | type | *Unverified: no doc comment* |
-| [`AncfShellImpactError`](AncfShellImpactError.md) | class | RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their or |
+| [`AncfShellImpactError`](AncfShellImpactError.md) | class | `new AncfShellImpactError(reason, accepted, rejected, elapsed, cause?)` is the error that `stepAdaptiveCoupledAncfShell` throws when it cann |
 | [`AncfShellImpactEvent`](AncfShellImpactEvent.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellImpactOptions`](AncfShellImpactOptions.md) | interface | Fixed-step coupling settings plus bounds for adaptive impact localization. |
 | [`AncfShellImpactReport`](AncfShellImpactReport.md) | interface | *Unverified: no doc comment* |
@@ -181,6 +181,7 @@
 | [`CosseratResponse`](CosseratResponse.md) | interface | Section response. Energies and dissipation are per undeformed length. |
 | [`cosseratSectionResponse`](cosseratSectionResponse.md) | function | Update an independent section. Pass the previous response as history to continue a path. |
 | [`coupleFluid`](coupleFluid.md) | function | Resolve discrete no-penetration contact between fluid particles and rigid colliders. Momentum exchange uses the rigid body's full point velo |
+| [`coupleGranular`](coupleGranular.md) | function | Two-way contact coupling between granular DEM particles and rigid-body colliders. Exchanges equal-and-opposite normal, Coulomb friction and  |
 | [`createAncfBeam`](createAncfBeam.md) | function | Create a dense Hermite or quadratic ANCF beam. |
 | [`createAncfBrick`](createAncfBrick.md) | function | Prepare a dense fully parameterized volume mesh with automatically exposed faces. |
 | [`createAncfCable`](createAncfCable.md) | function | Construct a dense nonlinear ANCF cable. |
@@ -215,6 +216,7 @@
 | [`createSparseSpatialShell`](createSparseSpatialShell.md) | function | Initialize a sparse spatial shell from mesh and material data. |
 | [`createSparseStructure`](createSparseStructure.md) | function | Assemble trusses, tetrahedra and bricks directly into a compressed sparse row matrix. |
 | [`createSparseThermal`](createSparseThermal.md) | function | Assemble capacity and conductance directly into CSR matrices. |
+| [`createSparseThermoelastic`](createSparseThermoelastic.md) | function | Construct a validated sparse coupled thermoelastic model. |
 | [`createSparseTriangleShell`](createSparseTriangleShell.md) | function | Build a sparse rotation-free triangular shell. |
 | [`createSparseWagnerFrame`](createSparseWagnerFrame.md) | function | *Unverified: no doc comment* |
 | [`createSparseWarpingFrame`](createSparseWarpingFrame.md) | function | *Unverified: no doc comment* |
@@ -222,8 +224,9 @@
 | [`createSpatialShell`](createSpatialShell.md) | function | Build the spatial shell and its nodal state. |
 | [`createStructure`](createStructure.md) | function | Assemble the small-strain dense stiffness matrix and inertia once. |
 | [`createThermal`](createThermal.md) | function | Assemble dense capacity and conductance matrices. |
+| [`createThermoelastic`](createThermoelastic.md) | function | Construct a validated dense coupled thermoelastic model. |
 | [`createTriangleShell`](createTriangleShell.md) | function | Build a dense rotation-free triangular shell. |
-| [`createWagnerFrame`](createWagnerFrame.md) | function | *Unverified: no doc comment* |
+| [`createWagnerFrame`](createWagnerFrame.md) | function | `createWagnerFrame(options)` creates a beam frame that includes warping of the sections and the coupling between twist and axial stretch (th |
 | [`createWarpingFrame`](createWarpingFrame.md) | function | *Unverified: no doc comment* |
 | [`createWasmSoftStepper`](createWasmSoftStepper.md) | function | Compile the AssemblyScript integrator once and reuse it for coupled steps. |
 | [`createWebGPUCoupledFluidStepper`](createWebGPUCoupledFluidStepper.md) | function | Compile an asynchronous two-way SPH stepper. The device computes marker reactions and fluid motion, the supplied synchronous stepper advance |
@@ -235,6 +238,7 @@
 | [`DistributedInertia`](DistributedInertia.md) | interface | *Unverified: no doc comment* |
 | [`DruckerPragerOptions`](DruckerPragerOptions.md) | interface | *Unverified: no doc comment* |
 | [`DruckerPragerResponse`](DruckerPragerResponse.md) | interface | *Unverified: no doc comment* |
+| [`EffectiveGranularContact`](EffectiveGranularContact.md) | interface | Effective pair material parameters between two grains, or a grain and a rigid wall (`b === undefined`). |
 | [`electrodeCapacitance`](electrodeCapacitance.md) | function | Maxwell capacitance matrix in F for the driven electrodes, with all floating electrode charges and external sources held fixed. Leaves the f |
 | [`Electrostatic`](Electrostatic.md) | interface | Constrained finite-element system. Only the source and drive arrays should be edited between solves. |
 | [`ElectrostaticElectrode`](ElectrostaticElectrode.md) | type | Ideal equipotential group. Specify voltage (V), or total conductor charge (C) for a floating group. |
@@ -288,8 +292,18 @@
 | [`getSoftClusterJointState`](getSoftClusterJointState.md) | function | Read an independent copy alongside a world snapshot. |
 | [`getSoftClusterProxy`](getSoftClusterProxy.md) | function | The world handle for attaching ordinary colliders and joints, if present. |
 | [`getSoftClusterShapeMatching`](getSoftClusterShapeMatching.md) | function | Read the coefficients of the local shape target. |
+| [`grainMaterial`](grainMaterial.md) | function | Return the material parameters of grain `i`. |
 | [`Granular`](Granular.md) | interface | State of a granular particle system. |
+| [`GranularBoundaryLoad`](GranularBoundaryLoad.md) | interface | Reaction force and torque applied to a rigid body over a coupled granular step. |
+| [`GranularCohesionModel`](GranularCohesionModel.md) | type | Adhesive pull-off model for granular DEM interactions. |
+| [`GranularContactModel`](GranularContactModel.md) | type | Normal contact law for granular DEM interactions. |
+| [`GranularCouplingOptions`](GranularCouplingOptions.md) | interface | Options for two-way rigid-body granular DEM coupling. |
+| [`GranularCouplingReport`](GranularCouplingReport.md) | interface | Summary of a synchronized granular-rigid coupled step. |
+| [`GranularMaterial`](GranularMaterial.md) | interface | Material parameters for a granular species or default granular phase. |
+| [`granularNormalForce`](granularNormalForce.md) | function | Evaluate normal repulsive + adhesive forces (N) for a granular contact. `penetration > 0` indicates overlap; `-cohesionRange < penetration < |
 | [`GranularOptions`](GranularOptions.md) | interface | Initial conditions and controls for granular particles. |
+| [`granularResistanceTorque`](granularResistanceTorque.md) | function | Evaluate rolling and spinning resistance torque (N m) opposing `relativeSpin` (capped by the one-step stopping torque for `inverseInertia`). |
+| [`granularTimeStep`](granularTimeStep.md) | function | Conservative explicit time step estimate (s) for a granular system. |
 | [`hexaCurvature`](hexaCurvature.md) | function | Live views into the three curvature vectors, each containing the world xyz components of a local second derivative (1/m), its rate, and the  |
 | [`HexaCurvature`](HexaCurvature-interface-2.md) | interface | Optional constraints and generalized loads on a brick's three local second derivatives, in rr, ss, tt order with world xyz components. |
 | [`HexaElement`](HexaElement.md) | interface | Eight-node trilinear brick. Use the four corners of the lower face counterclockwise as seen from the upper face, then their upper partners. |
@@ -309,12 +323,14 @@
 | [`isSoftParticleDamaged`](isSoftParticleDamaged.md) | function | Whether an accepted tear damaged this particle or its source. |
 | [`isSoftParticleOnSurface`](isSoftParticleOnSurface.md) | function | Whether the particle belongs to a current boundary facet. |
 | [`isSoftVolumePreservationEnabled`](isSoftVolumePreservationEnabled.md) | function | Read the current global area or volume preservation mode. |
+| [`isUniformHookeGranular`](isUniformHookeGranular.md) | function | Whether the granular system uses only uniform Hooke parameters supported by the WebGPU kernel. |
 | [`LayeredShellElement`](LayeredShellElement.md) | interface | Shell element with a stack of material layers. |
 | [`loadContinuum`](loadContinuum.md) | function | Parse a JSON or YAML scenario and construct the model. |
 | [`LumpedInertia`](LumpedInertia.md) | interface | *Unverified: no doc comment* |
 | [`mooneyRivlin`](mooneyRivlin.md) | function | Convert C10, C01 and bulk modulus in Pa to element fields for material: 'mooney-rivlin'. The default bulk modulus follows Chrono 10. |
 | [`MooneyRivlinMaterial`](MooneyRivlinMaterial.md) | interface | Mooney–Rivlin material coefficients in Pa. |
 | [`MooneyRivlinResponse`](MooneyRivlinResponse.md) | interface | Point quantities for the material metric, including any enhanced strain. |
+| [`pairGranularMaterial`](pairGranularMaterial.md) | function | Combine two granular materials (or one granular material against a rigid surface). |
 | [`ParticleDevice`](ParticleDevice.md) | interface | Device contract for the WebGPU particle stepper. |
 | [`PeridynamicBond`](PeridynamicBond.md) | interface | Interaction between two peridynamic nodes. |
 | [`PeridynamicNode`](PeridynamicNode.md) | interface | Node of a nonlocal bond model. |
@@ -350,6 +366,7 @@
 | [`removeSoftClusterProxy`](removeSoftClusterProxy.md) | function | Remove an owned handle with all attachments. Named scenario instances stay in the world. |
 | [`resetSoftForces`](resetSoftForces.md) | function | Clear the persistent force on free particles, leaving torque and one-step loads intact. |
 | [`resetSoftPlasticity`](resetSoftPlasticity.md) | function | Restore the original rest geometry of the constraints. |
+| [`ResolvedGranularMaterial`](ResolvedGranularMaterial.md) | interface | Resolved per-species material parameters. |
 | [`ResolvedPlasticMaterial`](ResolvedPlasticMaterial.md) | type | *Unverified: no doc comment* |
 | [`restoreAncfCableCoupling`](restoreAncfCableCoupling.md) | function | Restore a trusted local checkpoint atomically on a compatible World and reference cable. Switching dense/sparse storage is supported. |
 | [`restoreAncfShellCoupling`](restoreAncfShellCoupling.md) | function | Restore a trusted local snapshot into a compatible World and ANCF shell. Return the restored bindings, preserving offsets exactly across res |
@@ -577,6 +594,7 @@
 | [`SparseStructure`](SparseStructure.md) | interface | Sparse structural system and its state. |
 | [`sparseStructureModes`](sparseStructureModes.md) | function | Lowest undamped modes of K φ = ω² M φ by locally optimal block preconditioned conjugate gradients. |
 | [`SparseThermal`](SparseThermal.md) | interface | CSR heat-conduction system. |
+| [`SparseThermoelastic`](SparseThermoelastic.md) | interface | Coupled sparse thermoelastic model. |
 | [`SparseTriangleShell`](SparseTriangleShell.md) | interface | *Unverified: no doc comment* |
 | [`sparseTriangleShellLoadResponse`](sparseTriangleShellLoadResponse.md) | function | Additional pressures and line loads, with the sparse derivative of their nodal force. |
 | [`sparseTriangleShellModes`](sparseTriangleShellModes.md) | function | Lowest modes of the symmetric sparse shell tangent. |
@@ -655,6 +673,7 @@
 | [`stepCoupledAncfCable`](stepCoupledAncfCable.md) | function | Advance both models atomically, iterating link and contact loads on dynamic bodies. |
 | [`stepCoupledAncfShell`](stepCoupledAncfShell.md) | function | Solve one coupled step. All passes start from the same state and only the converged pair consumes applied loads, targets or solver history. |
 | [`stepCoupledFluid`](stepCoupledFluid.md) | function | Advance fluid and rigid bodies once using two-way no-slip boundary forces. Pass a synchronous WASM stepper to integrate the rigid part in As |
+| [`stepCoupledGranular`](stepCoupledGranular.md) | function | Advance a coupled rigid-body + granular DEM system synchronously over `dt` using penalty DEM forces and equal-and-opposite rigid impulses. |
 | [`stepCoupledShell`](stepCoupledShell.md) | function | Solve world loads and shell motion together over one step. Only a converged pair of trials updates the two states and their clocks. |
 | [`stepFinitePlastic`](stepFinitePlastic.md) | function | Advance a finite plasticity model by one time step. |
 | [`stepFluid`](stepFluid.md) | function | Advance equal substeps and publish pressure and density at the final positions. |
@@ -684,7 +703,7 @@
 | [`stepSpatialShell`](stepSpatialShell.md) | function | Advance the spatial shell over a time step. |
 | [`stepStructure`](stepStructure.md) | function | Advance M u'' + damping M u' + K u = load, assuming constant loading over dt. |
 | [`stepThermal`](stepThermal.md) | function | Advance heat conduction by dt seconds. |
-| [`stepThermoelastic`](stepThermoelastic.md) | function | One-way backward Euler step. Commit both states only after both solves converge. |
+| [`stepThermoelastic`](stepThermoelastic.md) | function | Advance coupled thermoelasticity by `dt` seconds. Accepts either a bundled `Thermoelastic` / `SparseThermoelastic` model (reading its stored |
 | [`stepTriangleShell`](stepTriangleShell.md) | function | Advance a triangle shell using implicit Euler. |
 | [`stepWagnerFrame`](stepWagnerFrame.md) | function | Implicit backward Euler with consistent inertia. |
 | [`stepWarpingFrame`](stepWarpingFrame.md) | function | *Unverified: no doc comment* |
@@ -707,18 +726,30 @@
 | [`tetraStressAt`](tetraStressAt.md) | function | Small strain and stress at the barycentric coordinates of B,C,D. |
 | [`tetraVolume`](tetraVolume.md) | function | Physical volume in m³ for the current or trial displacement, integrating the complete determinant and rejecting folded configurations. |
 | [`Thermal`](Thermal.md) | interface | Dense heat-conduction system. Geometry, matrices and topology stay fixed. |
-| [`ThermalBoundary`](ThermalBoundary.md) | interface | One exterior triangle, with inward-positive heat flux and optional heat transfer to a fluid. |
-| [`ThermalElement`](ThermalElement.md) | interface | Four-node tetrahedron with constant properties in the reference configuration. |
+| [`ThermalBoundary`](ThermalBoundary.md) | interface | One exterior face (3/6-node triangle, 4/8-node quad) or 1-node truss end cap. |
+| [`ThermalElement`](ThermalElement.md) | type | Tetrahedral, hexahedral or axial bar thermal element. Omitting `type` selects a 4-node tetrahedron. |
 | [`thermalEnergy`](thermalEnergy.md) | function | Sensible heat in J relative to the given uniform datum, including point capacities. |
 | [`ThermalExpansion`](ThermalExpansion.md) | interface | Isotropic coefficients and stress-free temperatures. Arrays follow element order. |
 | [`thermalExpansionLoad`](thermalExpansionLoad.md) | function | Equivalent nodal expansion forces in N. Leaves the structural load vector untouched. |
+| [`ThermalHexaElement`](ThermalHexaElement.md) | interface | Eight- or twenty-node brick with constant material properties in the reference configuration. |
 | [`ThermalIntegrator`](ThermalIntegrator.md) | type | First-order backward Euler or second-order Crank–Nicolson. |
-| [`ThermalNode`](ThermalNode.md) | interface | Temperature in K or °C. Use one scale consistently throughout the simulation. |
+| [`ThermalNode`](ThermalNode.md) | interface | Temperature in K or °C. Use one scale consistently throughout the simulation; two-way thermoelastic coupling requires `absoluteTemperature`  |
 | [`ThermalOptions`](ThermalOptions.md) | interface | Initial and boundary data for linear heat conduction. |
 | [`thermalPower`](thermalPower.md) | function | Nodal heat input (W) before storage and temperature constraints. |
 | [`ThermalReport`](ThermalReport.md) | interface | Global heat balance. Positive power adds heat to the domain. |
-| [`thermalResponse`](thermalResponse.md) | function | Constant temperature gradient and Fourier heat flux in the element, in world axes. |
-| [`thermoelasticStress`](thermoelasticStress.md) | function | Total strain, elastic strain and stress with local thermal eigenstrain removed. |
+| [`thermalResponse`](thermalResponse.md) | function | Temperature, gradient and Fourier heat flux in the element at parametric coordinates (centroid by default). |
+| [`ThermalTetraElement`](ThermalTetraElement.md) | interface | Four- or ten-node tetrahedron with constant material properties in the reference configuration. |
+| [`ThermalTrussElement`](ThermalTrussElement.md) | interface | Two-node axial conducting bar. |
+| [`Thermoelastic`](Thermoelastic.md) | interface | Coupled dense thermoelastic model. |
+| [`ThermoelasticContinuumStress`](ThermoelasticContinuumStress.md) | interface | Total strain, elastic strain and Cauchy stress with local thermal eigenstrain removed for a 3D continuum element. |
+| [`thermoelasticDissipation`](thermoelasticDissipation.md) | function | Gough–Joule nodal thermal power in W: q_GJ = -T0 * L^T * v. Extension (positive volumetric/axial strain rate) cools materials with α > 0; co |
+| [`thermoelasticElementStress`](thermoelasticElementStress.md) | function | Total strain, elastic strain and stress with local thermal eigenstrain removed across any element family (`truss`, `tetra` order 1/2, or `he |
+| [`ThermoelasticElementStress`](ThermoelasticElementStress-type-2.md) | type | Discriminated thermoelastic stress result across truss, tetrahedron and hexahedron elements. |
+| [`ThermoelasticOptions`](ThermoelasticOptions.md) | interface | Bundled options for scenario-backed dense or sparse thermoelastic models. |
+| [`ThermoelasticStepOptions`](ThermoelasticStepOptions.md) | interface | One-way or two-way (Gough–Joule) thermoelastic step options. |
+| [`ThermoelasticStepReport`](ThermoelasticStepReport.md) | interface | Return payload of `stepThermoelastic`. |
+| [`thermoelasticStress`](thermoelasticStress.md) | function | Total strain, elastic strain and stress with local thermal eigenstrain removed for a 3D solid element. |
+| [`ThermoelasticTrussStress`](ThermoelasticTrussStress.md) | interface | Axial strain, thermal strain, elastic strain, stress and force for a thermoelastic truss bar. |
 | [`TimoshenkoMassInterpolation`](TimoshenkoMassInterpolation.md) | interface | Consistent mass interpolation in the measured, aligned Chrono convention. The elastic section fields and their shear parameters remain uncha |
 | [`TriangleShell`](TriangleShell.md) | interface | Assembled triangle shell, with Cartesian displacement, velocity and reaction buffers. |
 | [`TriangleShellEdgeLoad`](TriangleShellEdgeLoad.md) | interface | N/m at the two ends of a boundary edge, interpolated linearly along it. |

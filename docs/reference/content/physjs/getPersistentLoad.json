@@ -1,0 +1,56 @@
+{
+  "usage": "getPersistentLoad(world, body)",
+  "definition": "`getPersistentLoad(world, body)` returns `{ force, torque }`: copies of the persistent world-frame force, in N, and torque, in N m, of `body`.",
+  "details": [
+    "In a 3-D world both arrays have 3 components. In a 2-D world `force` is `[fx, fy]` and `torque` is `[tz]`, the moment about +z.",
+    "A body without a persistent load gives zeros. This includes static and kinematic bodies.",
+    "The result does not include gravity, or loads from `applyForce` and `applyTorque`.",
+    "The torque includes the moment of a force that was set with `point`. The point itself is not stored.",
+    "The arrays are copies. A change of them does not change the world.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyForce, createWorld, getPersistentLoad, setPersistentLoad, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a load of 3 N and 4 N m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [3, 0], torque: [4] });\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [3, 0], torque: [4] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[3,0],\"torque\":[4]}"
+    },
+    {
+      "section": "Scope",
+      "description": "A body without a load gives zeros. In 3-D each part has 3 components.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0, 0], torque: [0, 0, 0] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0,0],\"torque\":[0,0,0]}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The load stays after a step. A one-step force of 5 N does not show in the result, which stays 1 N.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [1, 0] });\napplyForce(world, body, [5, 0]);\nstep(world, 1);\nconst { force } = getPersistentLoad(world, body);\nassert.deepEqual(force, [1, 0]);\nconsole.log(force);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The result is a copy. A write to it does not change the stored force of 1 N.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [1, 0] });\nconst copy = getPersistentLoad(world, body);\ncopy.force[0] = 99;\nconst { force } = getPersistentLoad(world, body);\nassert.deepEqual(force, [1, 0]);\nconsole.log(force);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` reads the load of 9 N of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(b, other, { force: [9, 0] });\nconst { force } = getPersistentLoad(b, fromA);\nassert.deepEqual(force, [9, 0]);\nconsole.log(force);",
+      "executed": true,
+      "output": "[9,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setPersistentLoad`](setPersistentLoad.md), [`addPersistentLoad`](addPersistentLoad.md) and [`clearPersistentLoad`](clearPersistentLoad.md) to change the load.",
+  "seeAlso": [
+    "setPersistentLoad",
+    "addPersistentLoad",
+    "clearPersistentLoad"
+  ]
+}

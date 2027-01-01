@@ -1,6 +1,6 @@
 # Three-dimensional ANCF cables
 
-The absolute nodal coordinate formulation (ANCF) describes a slender elastic cable by its centerline and material slope. This model resolves large bending rotations, extension, compression and inertia on a cubic curve. Use it for a flexible wire or a slender cantilever in space. For section twist, use a spatial beam or a [fully parameterized ANCF beam](ANCF_BEAMS.md). A rope model supports tension-only constraints.
+The absolute nodal coordinate formulation (ANCF) describes a slender elastic cable by its centerline and material slope, with an optional seventh nodal twist coordinate for Saint-Venant torsion. This model resolves large bending rotations, extension, compression, torsion and consistent inertia on a cubic curve. Use it for a flexible wire, tether, or slender cantilever in space. For coupled asymmetric cross-section warping or transverse shear, use a spatial beam or a [fully parameterized ANCF beam](ANCF_BEAMS.md). A rope model supports tension-only constraints.
 
 Run [the example](../../examples/ancf-cable.ts) with `bun examples/ancf-cable.ts` after building. Its [two-element YAML input](../../examples/ancf-cable.yaml) describes a 1 m cantilever with a (1, −8, 4) N end load. The static tip is approximately (0.960281, −0.241514, 0.120757) m. The example releases the tip, repeats a controlled 20 ms pulse and then applies a point load between nodes.
 
@@ -43,7 +43,21 @@ Static `steps` ramp loads from `previousLoad` to `load`. Successful equilibrium 
 
 The dense path allows 256 nodes and uses MathTS LU. The sparse path assembles only free coordinates in each Newton correction and checks the residual of MathTS MINRES with Jacobi scaling by default. Sparse response queries assemble the full CSR tangent. Refine both time and mesh, especially for large stiffness ratios or high curvature. Provide sufficient static supports. The solver can encounter singular tangents near buckling. Curvature is undefined where r′ vanishes. Subdivision of quadratic derivative bounds rejects unresolved or vanishing tangents anywhere in an evaluated element, including between quadrature points. It tests individual configurations only.
 
-Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding loads, impact, two-way reactions with rigid bodies and self-contact between selected folds. Use [distributed line contact](ANCF_LINES.md) to discover contacting spans automatically and resolve extended or parallel overlaps. This formulation omits transverse shear, torsion, section rotary inertia, permanent set and follower loads. Gravity and point masses are supported.
+Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding loads, impact, two-way reactions with rigid bodies and self-contact between selected folds. Use [distributed line contact](ANCF_LINES.md) to discover contacting spans automatically and resolve extended or parallel overlaps.
+
+## Optional cable torsion (7-DOF mode)
+
+Supplying a positive shear modulus `shear` (Pa) on every element activates a seventh nodal twist angle coordinate θ (rad) per node (`model.dofsPerNode === 7`, 14 DOFs per element) while keeping 6-DOF cables bit-for-bit unchanged when omitted. Optional element fields are `torsion` (Saint-Venant constant J in m⁴, default `2 * inertia`), `polarInertia` (I_p in m⁴, default `2 * inertia`), `torsionDamp` (Kelvin–Voigt torsional time constant in s, default `alphaDamp`), and `lineTorque` (distributed axial torque in N m/m). Optional node fields are `twist` (initial θ in rad, default 0) and `rotaryInertia` (lumped torsional inertia in kg m²); nodal `fixed`, `prescribed`, `load`, and `velocity` take seven entries (index 6 is twist).
+
+The twist is an independent torsional bar along the centerline. Linear interpolation θ(t) = (1 − t)θ_A + t θ_B contributes ½ GJ L (τ − τ₀)² to `strainEnergy` (reported separately as `torsion`), consistent rotary inertia (ρ I_p L / 6) [[2, 1], [1, 2]] to `massMatrix`, and Kelvin–Voigt damping β_t GJ L τ̇² to `materialPower`. Use `ancfCablePointTorque(model, elementIndex, t, torque)` for concentrated axial torques between nodes, `ancfCableSection` for `twist`, `twistRate`, `torsionStrain`, `torsionalMoment`, and `viscousTorsionalMoment`, and optional `twist` targets on `AncfCableFrame` (`twistTorque` reaction). This formulation omits transverse shear, cross-section warping, permanent set and follower loads. Gravity and point masses are supported.
+
+The torsional bar has these limits:
+
+- Torsion and bending do not couple. On a curved cable, the twist adds no centerline force and no bending moment, and the curvature and its rotation in space add no twist. The end torques of a curved element act about different tangents, and no bending couple balances that difference.
+- The rotary inertia includes only the twist rate. It omits the section spin that a turning centerline causes.
+- Contact does not read the twist. [Sphere, pair](ANCF_CONTACT.md) and [line](ANCF_LINES.md) contact ignore the twist rate in the slip velocity, and contact friction applies no torque to the twist coordinate.
+
+Use a spatial beam or a [fully parameterized ANCF beam](ANCF_BEAMS.md) when these effects are important.
 
 ## Choosing the elastic reference
 

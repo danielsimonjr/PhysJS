@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:198`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-surface.ts#L198)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:198`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L198)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Change one surface multiplier at the next static or dynamic solve.
 import { setSpatialShellSurfaceScale } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setSpatialShellSurfaceScale(s: Model, index: number, scale: number): void
@@ -37,6 +39,6 @@ function setSpatialShellSurfaceScale(s: Model, index: number, scale: number): vo
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-surface.ts#L198`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-surface.ts#L198)
+- Source [`functions/src/continuum/spatial-surface.ts#L198`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L198)
 
 <!-- END GENERATED -->

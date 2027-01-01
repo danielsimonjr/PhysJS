@@ -354,6 +354,11 @@ function meshExtent(world: World, handles: readonly ColliderHandle[]) {
   return extent;
 }
 
+function normalizeQuat(q: readonly number[]): [number, number, number, number] {
+  const len = Math.hypot(q[0]!, q[1]!, q[2]!, q[3]!);
+  return len > 0 ? [q[0]! / len, q[1]! / len, q[2]! / len, q[3]! / len] : [1, 0, 0, 0];
+}
+
 /**
  * Transport an entire Box3D footprint while the solid moves less than the
  * world recycling distance, measured from the last fresh clip. Keep the
@@ -366,7 +371,8 @@ function recycle(
   faces: Face[],
   cache: Footprints,
   supportExtent?: Vec,
-  cluster?: Vec
+  cluster?: Vec,
+  coRotate = false
 ) {
   const distance = getContactRecycleDistance(world);
   if (!(distance > 0)) return;
@@ -395,22 +401,40 @@ function recycle(
     }
   }
   const first = cached[0]?.entry;
-  if (!first?.direction) return;
-  const direction = first.direction;
+  if (!first?.direction || !first.meshAnchor) return;
+  let direction = first.direction;
+  if (coRotate && supportExtent) {
+    const floor = bodyPose(world, mesh);
+    const fixed = sign === 1 ? first.meshAnchor.rotationA : first.meshAnchor.rotationB;
+    const supportDelta = normalizeQuat(
+      quaternionMultiply([...floor.rotation], quaternionConjugate([...fixed]))
+    );
+    direction = quaternionRotate(supportDelta, [...direction]);
+  }
   if (faces.some((f) => f.sign !== sign || dot(cluster ?? f.contact.normal, direction) < 0.996))
     return;
   const extent = supportExtent ? [...supportExtent] : [0, 0, 0];
   extendSolid(extent, solid);
-  const patch = transportPatch(world, cached, mesh, body, sign, extent, !!supportExtent, distance);
+  const patch = transportPatch(
+    world,
+    cached,
+    mesh,
+    body,
+    sign,
+    extent,
+    !!supportExtent,
+    distance,
+    coRotate && !!supportExtent
+  );
   if (!patch) return;
-  const points = patch.points.map(({ point, source: { face, entry } }) => ({
+  const points = patch.points.map(({ point, recycledEntry, source: { face, entry } }) => ({
     point,
     face,
     vertex: false,
     x: 0,
     y: 0,
     depth: point.depth,
-    recycled: entry,
+    recycled: recycledEntry ?? entry,
   }));
   return [{ normal: patch.normal, points }];
 }
@@ -433,6 +457,15 @@ function extendSolid(extent: number[], solid: ColliderRecord) {
   return true;
 }
 
+/** Express a friction impulse in the basis of a turned normal, as the solver does for a
+ * fresh clip. The basis can switch axes, so the two coordinates cannot be copied. */
+function projectTangent(entry: CachedImpulse, normal: Vec): CachedImpulse['tangent'] {
+  const [u, v] = tangents(entry.direction!);
+  const impulse = add(scale(u, entry.tangent[0]), scale(v, entry.tangent[1]));
+  const [t1, t2] = tangents(normal);
+  return [dot(impulse, t1), dot(impulse, t2)];
+}
+
 /** Test and transport a complete set in its original solver order. Motion
  * accumulates from the last fresh clip, including across substeps. */
 function transportPatch<T extends { entry: CachedImpulse }>(
@@ -443,7 +476,8 @@ function transportPatch<T extends { entry: CachedImpulse }>(
   sign: 1 | -1,
   extent: Vec,
   rotating: boolean,
-  distance: number
+  distance: number,
+  coRotate = false
 ) {
   const first = cached[0]?.entry;
   if (!first?.meshAnchor || !first.direction || first.meshAnchor.count !== cached.length) return;
@@ -453,17 +487,27 @@ function transportPatch<T extends { entry: CachedImpulse }>(
   const { rotationA, rotationB } = first.meshAnchor;
   const fixed = sign === 1 ? rotationA : rotationB;
   const reference = sign === 1 ? rotationB : rotationA;
-  // A fixed normal is valid for up to ten degrees of rotation per body.
-  if (
-    (rotating
-      ? dot(floor.rotation, fixed) ** 2 <= 0.99240388
-      : Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12) ||
-    dot(pose.rotation, reference) ** 2 <= 0.99240388
-  )
-    return;
   const inverse = (q: Vec) => quaternionConjugate([...q]);
   const oldRelative = quaternionMultiply(inverse(fixed), [...reference]);
   const newRelative = quaternionMultiply(inverse(floor.rotation), [...pose.rotation]);
+  if (coRotate) {
+    // Co-rotating mode bounds relative rotation between solid and moving support
+    // rather than capping the support's absolute world rotation at 10 degrees.
+    if (dot(oldRelative, newRelative) ** 2 <= 0.99240388) return;
+  } else {
+    // A fixed normal is valid for up to ten degrees of rotation per body.
+    if (
+      (rotating
+        ? dot(floor.rotation, fixed) ** 2 <= 0.99240388
+        : Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12) ||
+      dot(pose.rotation, reference) ** 2 <= 0.99240388
+    )
+      return;
+  }
+  const supportDelta = coRotate
+    ? normalizeQuat(quaternionMultiply([...floor.rotation], inverse(fixed)))
+    : undefined;
+  const activeDirection = supportDelta ? quaternionRotate(supportDelta, [...direction]) : direction;
   const relative = rotating
     ? quaternionMultiply(inverse(oldRelative), newRelative)
     : quaternionMultiply(inverse(reference), [...pose.rotation]);
@@ -477,7 +521,7 @@ function transportPatch<T extends { entry: CachedImpulse }>(
       })
     );
   if (arc >= distance) return;
-  const points: { point: ContactPoint; source: T }[] = [];
+  const points: { point: ContactPoint; recycledEntry?: CachedImpulse; source: T }[] = [];
   for (const source of cached) {
     const { entry } = source;
     const base = entry.meshAnchor;
@@ -497,7 +541,10 @@ function transportPatch<T extends { entry: CachedImpulse }>(
       return;
     const localSolid = sign === 1 ? entry.localB : entry.localA;
     const localFloor = sign === 1 ? entry.localA : entry.localB;
-    const arm = quaternionRotate([...reference], [...localSolid]);
+    const activeReference = supportDelta
+      ? normalizeQuat(quaternionMultiply(supportDelta, [...reference]))
+      : reference;
+    const arm = quaternionRotate([...activeReference], [...localSolid]);
     const anchor = pointToWorld(floor, localFloor);
     const position = add(pose.position, arm);
     // The two local anchors coincided at the last clip. Their difference
@@ -510,15 +557,33 @@ function transportPatch<T extends { entry: CachedImpulse }>(
       : sub(anchor, position);
     if (length(delta) + arc >= distance) return;
     const displacement = sub(pointToWorld(pose, localSolid), anchor);
-    const depth = base.depth - sign * dot(displacement, direction);
+    const depth = base.depth - sign * dot(displacement, activeDirection);
     const point: ContactPoint = { position: [position[0]!, position[1]!, position[2]!], depth };
-    points[base.index] = { point, source };
+    const recycledEntry = supportDelta
+      ? {
+          ...entry,
+          direction: [activeDirection[0]!, activeDirection[1]!, activeDirection[2]!],
+          tangent: projectTangent(entry, activeDirection),
+          meshAnchor: {
+            ...base,
+            rotationA: normalizeQuat(quaternionMultiply(supportDelta, [...base.rotationA])),
+            rotationB: normalizeQuat(quaternionMultiply(supportDelta, [...base.rotationB])),
+          },
+        }
+      : undefined;
+    points[base.index] = recycledEntry ? { point, recycledEntry, source } : { point, source };
   }
-  const normal: ContactManifold['normal'] = [direction[0]!, direction[1]!, direction[2]!];
+  const normal: ContactManifold['normal'] = [
+    activeDirection[0]!,
+    activeDirection[1]!,
+    activeDirection[2]!,
+  ];
   return { normal, points };
 }
 
 type Footprints = ReadonlyMap<string, readonly CachedImpulse[]>;
+
+type SplitResponseMode = 'merged' | 'cluster' | 'material';
 
 function samples(
   world: World,
@@ -527,9 +592,17 @@ function samples(
   live: boolean,
   cache: Footprints | undefined,
   supportExtent?: Vec,
-  admitted = faces
+  admitted = faces,
+  persistMovingPatches = false,
+  sameZone?: (a: Face, b: Face) => boolean
 ) {
-  if (order && cache && !supportExtent) {
+  // One cached footprint cannot hold zones that now differ in material.
+  if (
+    order &&
+    cache &&
+    !supportExtent &&
+    (!sameZone || faces.every((face) => sameZone(faces[0]!, face)))
+  ) {
     const previous = recycle(world, faces, cache);
     if (previous) return previous;
   }
@@ -561,10 +634,15 @@ function samples(
       candidates === face.contact.points || (isHull(owner.shape) && dot(source, winding) < 0.996)
         ? source
         : winding;
-    let cluster = clusters.find(
-      (g) =>
-        g.sign === face.sign && dot(g.normal, normal) > 0.996 && dot(g.winding, winding) > 0.996
-    );
+    let cluster = clusters.find((g) => {
+      if (
+        g.sign !== face.sign ||
+        dot(g.normal, normal) <= 0.996 ||
+        dot(g.winding, winding) <= 0.996
+      )
+        return false;
+      return !sameZone || sameZone(g.points[0]!.face, face);
+    });
     if (!cluster) {
       cluster = {
         sign: face.sign,
@@ -590,6 +668,7 @@ function samples(
       });
     }
   }
+  let kept: (NonNullable<ReturnType<typeof recycle>>[0] | undefined)[] = [];
   if (supportExtent && cache) {
     // An admitted face can lose a corner to its coplanar neighbor during
     // the current clip. A short transport keeps the previous owner until
@@ -603,6 +682,7 @@ function samples(
       const members = [...new Set(g.points.map((p) => p.face))];
       for (const face of extras) {
         if (face.sign !== g.sign) continue;
+        if (sameZone && !sameZone(members[0]!, face)) continue;
         const c = world.colliders.byHandle.get(face.mesh)!;
         if (c.shape.type !== 'triangle') continue;
         const [a, b, d] = c.shape.vertices.map((v) => Array.from(v));
@@ -613,11 +693,20 @@ function samples(
           members.push(face);
         }
       }
-      return recycle(world, members, cache, supportExtent, scale(g.normal, g.sign))?.[0];
+      return recycle(
+        world,
+        members,
+        cache,
+        supportExtent,
+        scale(g.normal, g.sign),
+        persistMovingPatches
+      )?.[0];
     });
-    if (retained.every((p) => p !== undefined)) return retained;
+    // Box3D refreshes a whole mesh patch together unless the host opts in.
+    if (persistMovingPatches || retained.every((p) => p !== undefined)) kept = retained;
   }
-  return clusters.map((g) => {
+  return clusters.map((g, i) => {
+    if (kept[i]) return kept[i];
     const n = scale(g.normal, g.sign);
     const normal: ContactManifold['normal'] = [n[0]!, n[1]!, n[2]!];
     return { normal, points: footprint(g.points) };
@@ -633,7 +722,8 @@ function retain(
   overrides: Map<ContactManifold, ContactMaterial>,
   interleave: boolean,
   movingSupports: boolean,
-  graphKey: string
+  graphKey: string,
+  pointFriction = false
 ) {
   for (const { contact } of group) overrides.get(contact)![retainedContactPatch] = false;
   for (const { normal, points } of clusters) {
@@ -652,6 +742,7 @@ function retain(
     }
     overrides.get(original)![retainedContactPatch] = {
       graphKey,
+      ...(pointFriction && clusters.length > 1 && { pointFriction: true as const }),
       ...(movingSupports && { moving: true as const }),
       ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
       vertexFrames: points.map(({ vertex, face }) =>
@@ -676,10 +767,15 @@ function mean(previous: number, value: number, count: number) {
     : previous * (1 - 1 / count) + value / count;
 }
 
-function sameMaterial(a: Face, b: Face) {
+interface Surface {
+  readonly friction: number;
+  readonly restitution: number;
+}
+
+function sameMaterial(a: Face, b: Face, left: Surface = a, right: Surface = b) {
   return (
-    a.friction === b.friction &&
-    a.restitution === b.restitution &&
+    left.friction === right.friction &&
+    left.restitution === right.restitution &&
     a.belt.every((x, i) => x * a.sign === b.belt[i]! * b.sign)
   );
 }
@@ -845,7 +941,9 @@ function patchMixer(
   liveMix?: {
     readonly friction?: Box3DMixCallback;
     readonly restitution?: Box3DMixCallback;
-  }
+  },
+  persistMovingPatches = false,
+  splitResponse: SplitResponseMode = 'merged'
 ) {
   const sampleLiveMix = (
     left: ColliderRecord,
@@ -1070,11 +1168,82 @@ function patchMixer(
         }
         extent = bounds.get(key);
       }
+      // Mix each face once. The zones and the averages must see the same coefficients.
+      const mixed = new Map<Face, Surface>();
+      const surfaceOf = (face: Face): Surface => {
+        let surface = mixed.get(face);
+        if (!surface) {
+          surface = meshMix
+            ? meshMix.sample(world, face)
+            : liveMix
+              ? sampleLiveMix(
+                  world.colliders.byHandle.get(face.mesh)!,
+                  world.colliders.byHandle.get(
+                    face.sign === 1 ? face.contact.colliderB : face.contact.colliderA
+                  )!,
+                  face.friction,
+                  face.restitution,
+                  overrides.get(face.contact)
+                )
+              : face;
+          mixed.set(face, surface);
+        }
+        return surface;
+      };
+      const materialId = (face: Face) =>
+        world.colliders.byHandle.get(face.mesh)!.userMaterialId ?? 0;
       const clusters = active.length
-        ? samples(world, active, solve, live, eligible ? cache : undefined, extent, admitted)
+        ? samples(
+            world,
+            active,
+            solve,
+            live,
+            eligible ? cache : undefined,
+            extent,
+            admitted,
+            persistMovingPatches,
+            splitResponse === 'material'
+              ? (a, b) =>
+                  materialId(a) === materialId(b) && sameMaterial(a, b, surfaceOf(a), surfaceOf(b))
+              : undefined
+          )
         : [];
-      if (solve) retain(group, clusters, overrides, live, !!(movingGroups || slot), 'mesh:' + key);
+      if (solve)
+        retain(
+          group,
+          clusters,
+          overrides,
+          live,
+          !!(movingGroups || slot),
+          'mesh:' + key,
+          splitResponse === 'material'
+        );
       if ((uniform && !meshMix && !liveMix && !slot) || !clusters.length) continue;
+      if (splitResponse !== 'merged') {
+        for (const cl of clusters) {
+          let friction = 0,
+            restitution = 0;
+          const belt = [0, 0, 0];
+          for (const [index, { face }] of cl.points.entries()) {
+            const count = index + 1;
+            const surface = surfaceOf(face);
+            friction = mean(friction, surface.friction, count);
+            restitution = mean(restitution, surface.restitution, count);
+            for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
+          }
+          const clusterFaces = new Set(cl.points.map((p) => p.face));
+          for (const { contact, sign, localBelt } of clusterFaces) {
+            const average = scale(belt, sign);
+            overrides.set(contact, {
+              ...overrides.get(contact)!,
+              friction,
+              restitution,
+              relativeSurfaceVelocity: localBelt ? sub(average, localBelt) : average,
+            });
+          }
+        }
+        continue;
+      }
       const points = clusters.flatMap((group) => group.points);
       // Box3D 0.1.0 b3CollideTask transports the complete patch without
       // re-sampling either material until a new clip is necessary.
@@ -1271,6 +1440,14 @@ export interface Box3DContactOptions {
   /** Use Box3D's moving-support compliance and allow rotating and multi-patch
    * anchor reuse within the world contact recycling distance. Default false. */
   readonly movingSupports?: boolean;
+  /** Co-rotate cached mesh normals with rotating supports and recycle clusters
+   * independently. A triangle that leaves the admitted contacts, or that a filter
+   * or preSolve rejects, forces a fresh clip of its cluster. Requires `movingSupports: true`. Default false. */
+  readonly persistMovingPatches?: boolean;
+  /** Control how multi-slope or multi-material mesh patches average contact materials:
+   * `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal),
+   * or `'material'` (independent per material/belt/userMaterialId zone). */
+  readonly splitResponse?: 'merged' | 'cluster' | 'material';
   /** Use bounded two-body contact patches for pairs of hulls, spheres or
    * capsules. Distance and per-body recycling controls still apply. Default false. */
   readonly recycleSolids?: boolean;
@@ -1338,6 +1515,20 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new TypeError('expected a boolean edge setting');
   if (options.movingSupports !== undefined && typeof options.movingSupports !== 'boolean')
     throw new TypeError('expected a boolean moving support setting');
+  if (
+    options.persistMovingPatches !== undefined &&
+    typeof options.persistMovingPatches !== 'boolean'
+  )
+    throw new TypeError('expected a boolean persistMovingPatches setting');
+  if (options.persistMovingPatches && !options.movingSupports)
+    throw new RangeError('persistMovingPatches requires movingSupports');
+  if (
+    options.splitResponse !== undefined &&
+    options.splitResponse !== 'merged' &&
+    options.splitResponse !== 'cluster' &&
+    options.splitResponse !== 'material'
+  )
+    throw new RangeError('invalid splitResponse mode');
   if (options.recycleSolids !== undefined && typeof options.recycleSolids !== 'boolean')
     throw new TypeError('expected a boolean solid recycling setting');
   if (options.oneSided !== undefined && typeof options.oneSided !== 'boolean')
@@ -1373,7 +1564,9 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
       options.orderedJoints,
       undefined,
       undefined,
-      liveMix
+      liveMix,
+      options.persistMovingPatches ?? false,
+      options.splitResponse ?? 'merged'
     ),
   };
 }

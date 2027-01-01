@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L62)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/rover-drive.ts#L62)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Wheel torques in N m at the given forward speeds (rad/s).
 import { ros2ViperTorques } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2ViperTorques(state: Ros2ViperState, speeds: readonly number[]): number[]
@@ -37,6 +39,6 @@ function ros2ViperTorques(state: Ros2ViperState, speeds: readonly number[]): num
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/rover-drive.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L62)
+- Source [`functions/src/ros2/rover-drive.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/rover-drive.ts#L62)
 
 <!-- END GENERATED -->

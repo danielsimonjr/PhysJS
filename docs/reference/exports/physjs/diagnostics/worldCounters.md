@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:138`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L138)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:166`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L166)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Current storage and previous step counters. Does not run collision detection.
 import { worldCounters } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function worldCounters(world: World): { time: number; steps: number; bodies: number; bodyCapacity: number; dynamic: number; sleeping: number; colliders: number; enabled: number; sensors: number; joints: number; touchingPairs: number; sensorPairs: number; cachedPoints: number; queuedEvents: number; }
+function worldCounters(world: World): WorldCounters
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function worldCounters(world: World): { time: number; steps: number; bodies: num
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L138`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L138)
+- Source [`functions/src/diagnostics.ts#L166`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/diagnostics.ts#L166)
 
 <!-- END GENERATED -->

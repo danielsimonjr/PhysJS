@@ -1,0 +1,73 @@
+{
+  "usage": "visitRayHits(world, origin, translation, visitor, filter?)",
+  "definition": "`visitRayHits(world, origin, translation, visitor, filter?)` calls `visitor` for each collider that the segment from `origin` to `origin + translation` hits. The visitor controls how the search continues.",
+  "details": [
+    "The calls are in collider order, not in distance order. Use the fraction to keep the nearest hit, or use `raycast`.",
+    "Each hit has `collider`, `body`, `distance` (m), `fraction` of the translation, `point` and the `normal`. The normal faces the ray and has unit length, except for a ray that starts inside a solid with `rayConvention: \"rapier\"`.",
+    "The visitor returns a number. -1 ignores the hit, 0 stops the search, 1 continues, and a value between 0 and 1 limits the rest of the search to that fraction of the full translation. Another value throws a `RangeError`.",
+    "The result is `{ visited, accepted, maxFraction, stopped }`. `accepted` counts the calls that did not return -1. `maxFraction` is the last limit.",
+    "A ray that starts inside a solid gives a hit at distance 0. `skipInitial: true` skips it, and `solid: false` finds the exit instead.",
+    "The length of `translation` is the length of the segment. A zero vector throws a `RangeError`.",
+    "`filter` can exclude a body, a collider, sensors, or body types, and can hold `flags`, `groups` and a `predicate`. Disabled colliders are never found.",
+    "Do not change the world in the visitor.",
+    "The hits and the visitor calls give collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, raycast, visitRayHits } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Visit all hits on a segment of 20 m. The distances are 4, 9 and 14 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst distances = [];\nvisitRayHits(world, [0, 0], [20, 0], (hit) => {\n  distances.push(hit.distance);\n  return 1;\n});\nassert.ok([4, 9, 14].every((x, i) => Math.abs(distances[i] - x) < 1e-9));\nassert.equal(distances.length, 3);\nconsole.log(distances.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"4.000000\",\"9.000000\",\"14.000000\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Return the fraction to keep only nearer hits. The hits behind the first circle are then not visited: the count is 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst stats = visitRayHits(world, [0, 0], [20, 0], (hit) => hit.fraction);\nassert.equal(stats.visited, 1);\nassert.ok(Math.abs(stats.maxFraction - 0.2) < 1e-9);\nconsole.log(stats.visited, stats.maxFraction.toFixed(6));",
+      "executed": true,
+      "output": "1 0.200000"
+    },
+    {
+      "section": "Scope",
+      "description": "Return -1 to ignore a hit. All 3 hits are visited and 2 are accepted.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst stats = visitRayHits(world, [0, 0], [20, 0], (hit) => (hit.collider === mid ? -1 : 1));\nassert.deepEqual([stats.visited, stats.accepted], [3, 2]);\nconsole.log(stats.visited, stats.accepted);",
+      "executed": true,
+      "output": "3 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The nearest visited hit is the result of `raycast` for the same length: 4 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet nearest;\nvisitRayHits(world, [0, 0], [20, 0], (hit) => {\n  nearest = hit;\n  return hit.fraction;\n});\nconst direct = raycast(world, [0, 0], [1, 0], 20);\nassert.equal(nearest.collider, direct.collider);\nassert.ok(Math.abs(nearest.distance - 4) < 1e-9 && Math.abs(direct.distance - 4) < 1e-9);\nconsole.log(nearest.collider === direct.collider, direct.distance.toFixed(6));",
+      "executed": true,
+      "output": "true 4.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The first call is not always the nearest hit. The collider at 14 m was added first here, so it is visited first.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nfor (const x of [15, 5]) addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 });\nconst distances = [];\nvisitRayHits(world, [0, 0], [20, 0], (hit) => {\n  distances.push(hit.distance);\n  return 1;\n});\nassert.ok([14, 4].every((x, i) => Math.abs(distances[i] - x) < 1e-9));\nconsole.log(distances.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"14.000000\",\"4.000000\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A boolean is not a valid response.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet message = '';\ntry {\n  visitRayHits(world, [0, 0], [20, 0], () => true);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: visitor must return -1 or a fraction in [0, 1]');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: visitor must return -1 or a fraction in [0, 1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A hit handle carries no world identity. The handle 1 of this world also names the unrelated first collider of another world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst other = createWorld({ dims: 2 });\nconst h = addCollider(other, addBody(other, { type: 'static' }), { shape: { type: 'circle', radius: 9 }, density: 1 });\nlet hitHandle;\nvisitRayHits(world, [0, 0], [20, 0], (hit) => {\n  hitHandle = hit.collider;\n  return 0;\n});\nconst { radius } = getCollider(other, hitHandle).shape;\nassert.deepEqual([h, hitHandle, radius], [1, 1, 9]);\nconsole.log(hitHandle, radius);",
+      "executed": true,
+      "output": "1 9"
+    }
+  ],
+  "seeAlsoText": "See [`raycast`](raycast.md) for the nearest hit, [`raycastAll`](raycastAll.md) for a sorted list, and [`visitShapeHits`](visitShapeHits.md) for a moving shape.",
+  "seeAlso": [
+    "raycast",
+    "raycastAll",
+    "visitShapeHits"
+  ]
+}

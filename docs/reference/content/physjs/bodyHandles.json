@@ -1,0 +1,57 @@
+{
+  "usage": "bodyHandles(world)",
+  "definition": "`bodyHandles(world)` returns a new array with the handle of each live body of `world`, in slot order.",
+  "details": [
+    "The list includes disabled bodies and sleeping bodies. Only removal takes a body out of the list.",
+    "Slot order is not always creation order. `addBody` uses a released slot again before it takes a new slot, so a new body can come before an older body.",
+    "A handle packs the slot index and the generation of the slot: `generation * 2^24 + index`. The handle of a body in a reused slot is different from the handle of the removed body.",
+    "The array is a copy. A change of the array does not change the world, and a later change of the world does not change the array.",
+    "The number of handles is equal to `bodyCount(world)`.",
+    "A handle holds no world identity. Use each handle only with the world that made it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, bodyHandles, createWorld, getBodyType, getMass, removeBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List the handles of 2 bodies.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nconst handles = bodyHandles(world);\nassert.deepEqual(handles, [a, b]);\nassert.deepEqual(handles, [0, 1]);\nconsole.log(handles);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "Use the list to visit all bodies. The total mass of the dynamic bodies is 5 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 2 });\naddBody(world, { type: 'dynamic', mass: 3 });\naddBody(world, { type: 'static' });\nconst total = bodyHandles(world)\n  .filter((h) => getBodyType(world, h) === 'dynamic')\n  .reduce((sum, h) => sum + getMass(world, h), 0);\nassert.equal(total, 5);\nconsole.log(total);",
+      "executed": true,
+      "output": "5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A disabled body stays in the list. The count is equal to `bodyCount`: 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1, enabled: false });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst counts = [bodyHandles(world).length, bodyCount(world)];\nassert.deepEqual(counts, [2, 2]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,2]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A new body can take the slot of a removed body. The new handle 16777216 = 2^24 comes before the older handle 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = addBody(world, { type: 'static' });\naddBody(world, { type: 'static' });\nremoveBody(world, first);\naddBody(world, { type: 'static' });\nconst handles = bodyHandles(world);\nassert.deepEqual(handles, [2 ** 24, 1]);\nconsole.log(handles);",
+      "executed": true,
+      "output": "[16777216,1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The first body of each new world has the handle 0, so the lists of 2 worlds can be equal.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\naddBody(a, { type: 'static' });\naddBody(b, { type: 'dynamic', mass: 1 });\nconst lists = [bodyHandles(a), bodyHandles(b)];\nassert.deepEqual(lists, [[0], [0]]);\nconsole.log(lists);",
+      "executed": true,
+      "output": "[[0],[0]]"
+    }
+  ],
+  "seeAlsoText": "See [`bodyCount`](bodyCount.md) for the number of bodies, [`hasBody`](hasBody.md) to test one handle, [`addBody`](addBody.md) and [`removeBody`](removeBody.md) to change the list.",
+  "seeAlso": [
+    "bodyCount",
+    "hasBody",
+    "addBody",
+    "removeBody"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L186)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/description.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/description.ts#L186)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Extract the FMI 3 co-simulation declaration, without loading code or reading fil
 import { parseFmi3Description } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function parseFmi3Description(root: FmiXmlNode): Fmi3Description
@@ -37,6 +39,6 @@ function parseFmi3Description(root: FmiXmlNode): Fmi3Description
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/description.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/description.ts#L186)
+- Source [`functions/src/fmi/description.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/description.ts#L186)
 
 <!-- END GENERATED -->

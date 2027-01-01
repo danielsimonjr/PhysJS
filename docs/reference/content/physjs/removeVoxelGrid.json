@@ -1,0 +1,67 @@
+{
+  "usage": "removeVoxelGrid(world, id)",
+  "definition": "`removeVoxelGrid(world, id)` removes a voxel grid and all its colliders from the world. The body stays.",
+  "details": [
+    "The handle of the grid and the handles of its colliders are no longer valid. The world does not use these handle values again.",
+    "The links to other grids are removed. The faces of these grids at the seam are open again.",
+    "When the grid carries mass, the mass and the inertia of a dynamic body are calculated again from the remaining colliders and the additional mass. When both are absent, the mass is `Infinity`. The removal of a grid with `contributesMass: false` does not change the mass.",
+    "Without an automatic mass frame, a removal that moves the centre of mass away from the body origin throws a `RangeError`, and the grid stays.",
+    "The removal can wake the owner body, the bodies that touched the grid and, for an automatic mass frame, the bodies that are joined to the owner.",
+    "`removeBody` also removes the grids of the body. A separate call is not necessary.",
+    "To keep an empty grid for later cells, use `setVoxels` to empty it.",
+    "A grid handle is a counter value of one world. It holds no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addVoxelGrid, combineVoxelStates, createWorld, getBodyVoxelGrids, getMass, getVoxelGrid, hasBody, removeVoxelGrid } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The grid is removed, and its body stays. The body then has 0 grids.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst id = addVoxelGrid(world, body, [[0, 0], [5, 0]], [1, 1]);\nremoveVoxelGrid(world, id);\nconst count = getBodyVoxelGrids(world, body).length;\nassert.equal(count, 0);\nassert.equal(hasBody(world, body), true);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Scope",
+      "description": "A linked grid is repaired. The remaining grid has 0 neighbors.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'static', position: [-1, 0] });\nconst right = addBody(world, { type: 'static' });\nconst a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);\nconst b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);\ncombineVoxelStates(world, a, b);\nremoveVoxelGrid(world, a);\nconst count = getVoxelGrid(world, b).neighbors.length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`getVoxelGrid` gives `undefined` for the old handle, and a new grid gets a different handle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst old = addVoxelGrid(world, body, [[0, 0]], [1, 1]);\nremoveVoxelGrid(world, old);\nconst record = getVoxelGrid(world, old);\nconst next = addVoxelGrid(world, body, [[0, 0]], [1, 1]);\nassert.equal(record, undefined);\nassert.notEqual(next, old);\nconsole.log(record, next !== old);",
+      "executed": true,
+      "output": "undefined true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A second removal throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nremoveVoxelGrid(world, id);\nlet message = '';\ntry {\n  removeVoxelGrid(world, id);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: voxel grid handle is not live in this world');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: voxel grid handle is not live in this world"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The mass from the body descriptor does not come back. A body with `mass: 7` has 6 kg with the grid and an infinite mass after the removal.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 7 });\nconst id = addVoxelGrid(world, body, [[-1, 0], [0, 0]], [1, 1], { origin: [0, -0.5], density: 3 });\nconst before = getMass(world, body);\nremoveVoxelGrid(world, id);\nconst after = getMass(world, body);\nassert.deepEqual([before, after], [6, Infinity]);\nconsole.log(before, String(after));",
+      "executed": true,
+      "output": "6 Infinity"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A grid handle carries no world identity. A handle from world `a` removes an unrelated grid of world `b`, and the grid of world `a` stays.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addVoxelGrid(a, addBody(a, { type: 'static' }), [[0, 0]], [1, 1]);\nconst other = addVoxelGrid(b, addBody(b, { type: 'static' }), [[0, 0]], [1, 1]);\nremoveVoxelGrid(b, fromA);\nconst left = [getVoxelGrid(a, fromA), getVoxelGrid(b, other)].map((grid) => grid !== undefined);\nassert.deepEqual(left, [true, false]);\nconsole.log(left);",
+      "executed": true,
+      "output": "[true,false]"
+    }
+  ],
+  "seeAlsoText": "See [`addVoxelGrid`](addVoxelGrid.md) to make a grid, [`setVoxels`](setVoxels.md) to empty cells, [`separateVoxelStates`](separateVoxelStates.md) to remove a link only, [`removeBody`](removeBody.md), and [`setMassProperties`](setMassProperties.md) to set a mass again.",
+  "seeAlso": [
+    "addVoxelGrid",
+    "setVoxels",
+    "separateVoxelStates",
+    "removeBody",
+    "setMassProperties"
+  ]
+}

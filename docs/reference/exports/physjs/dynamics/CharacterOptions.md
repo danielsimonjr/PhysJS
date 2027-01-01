@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L38)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L38)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Settings for character motion and obstacle handling.
 import type { CharacterOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface CharacterOptions
@@ -34,6 +36,8 @@ interface CharacterOptions
 - `readonly autostep?: CharacterAutostep` — *Unverified: no doc comment*
 <a id="member-platformdt"></a>
 - `readonly platformDt?: number` — Seconds of kinematic point velocity to transfer after a blocking hit. Default zero.
+<a id="member-carrystanding"></a>
+- `readonly carryStanding?: boolean` — Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`. Default false (preserves Rapier 0.21 blocking-hit-only behavior).
 <a id="member-groundprediction"></a>
 - `readonly groundPrediction?: number` — Extra distance beyond skin used for support, without snapping the character. Default zero.
 <a id="member-maxrecovery"></a>
@@ -70,6 +74,8 @@ interface CharacterOptions
 - `readonly types?: readonly ("static" | "dynamic" | "kinematic-position" | "kinematic-velocity")[]` — *Unverified: no doc comment*
 <a id="member-predicate"></a>
 - `readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean` — *Unverified: no doc comment*
+<a id="member-stopatpenetration"></a>
+- `readonly stopAtPenetration?: boolean` — Return an initial touch or penetration even when stationary or separating. Default true.
 <a id="member-trajectory"></a>
 - `readonly trajectory?: MotionTrajectory` — Prescribed offsets from the constant-rate path. Exclusive with tangents and endRotation.
 <a id="member-tangents"></a>
@@ -92,6 +98,6 @@ interface CharacterOptions
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L38)
+- Source [`functions/src/dynamics/controller.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L38)
 
 <!-- END GENERATED -->

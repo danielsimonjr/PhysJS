@@ -1,0 +1,59 @@
+{
+  "usage": "setBodySolverOptions(world, body, options)",
+  "definition": "`setBodySolverOptions(world, body, options)` changes solver options of a dynamic body. An option that you omit keeps its value.",
+  "details": [
+    "`dominanceGroup` is an integer from -127 to 127. In a contact of two bodies with different groups, the body with the higher group acts as if it has infinite mass. `dominanceMotion: \"stationary\"` makes it also act as if it is at rest.",
+    "`additionalPgsIterations` adds solver sweeps for the island of the body. `additionalSolverIterations` adds substeps for it. The highest value in the island is used.",
+    "`ccdEnabled` selects the body for the time-of-impact sweeps of `stepContinuous` when its `onlyEnabled` option is on. Without that option, `stepContinuous` sweeps all pairs. `softCcdPrediction` is a contact range in metres. It replaces the contact margin of the world (0.02 m by default) when it is larger, and it does not apply to sensors.",
+    "`canSleep: false` keeps the body awake. `sleepLinearSpeed` (m/s), `sleepAngularSpeed` (rad/s) and `sleepTime` (s) set its own sleep limits.",
+    "The body wakes when a value changes. A call that changes nothing has no effect.",
+    "`setBodyType` removes the options.",
+    "A value outside its range throws a `RangeError`. A `canSleep` or `ccdEnabled` that is not a boolean, or an unknown option, throws a `TypeError`. A body that is not dynamic throws a `RangeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodySolverOptions, getLinearVelocity, isSleeping, setBodySolverOptions, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Keep a body awake. After 1 s at rest it is not asleep.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { canSleep: false });\nfor (let i = 0; i < 10; i++) step(world, 0.1);\nconst asleep = isSleeping(world, body);\nassert.equal(asleep, false);\nassert.equal(world.steps, 10);\nconsole.log(asleep);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Scope",
+      "description": "A ball in group 1 pushes an equal ball in group 0 and keeps its speed of 1 m/s. Both then move at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst pusher = addBody(world, { type: 'dynamic', linearVelocity: [1, 0] });\nconst target = addBody(world, { type: 'dynamic', position: [1.1, 0] });\naddCollider(world, pusher, { shape, density: 1 });\naddCollider(world, target, { shape, density: 1 });\nsetBodySolverOptions(world, pusher, { dominanceGroup: 1 });\nfor (let i = 0; i < 60; i++) step(world, 1 / 60);\nconst v = [getLinearVelocity(world, pusher)[0], getLinearVelocity(world, target)[0]];\nassert.ok(v.every((x) => Math.abs(x - 1) < 1e-6));\nconsole.log(v.map((x) => x.toFixed(4)));",
+      "executed": true,
+      "output": "[\"1.0000\",\"1.0000\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The call is a patch. The second call keeps the group 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 2 });\nsetBodySolverOptions(world, body, { canSleep: false });\nconst { dominanceGroup, canSleep } = getBodySolverOptions(world, body);\nassert.deepEqual([dominanceGroup, canSleep], [2, false]);\nconsole.log(dominanceGroup, canSleep);",
+      "executed": true,
+      "output": "2 false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A group outside -127 to 127 throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nlet message = '';\ntry {\n  setBodySolverOptions(world, body, { dominanceGroup: 200 });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: dominanceGroup must be an integer in [-127, 127]');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: dominanceGroup must be an integer in [-127, 127]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` changes the unrelated first body of world `b` to group 4.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(b, fromA, { dominanceGroup: 4 });\nconst groups = [getBodySolverOptions(a, fromA).dominanceGroup, getBodySolverOptions(b, other).dominanceGroup];\nassert.deepEqual(groups, [0, 4]);\nconsole.log(groups);",
+      "executed": true,
+      "output": "[0,4]"
+    }
+  ],
+  "seeAlsoText": "See [`getBodySolverOptions`](getBodySolverOptions.md), [`stepContinuous`](stepContinuous.md) for continuous detection, [`createWorld`](createWorld.md) for the world options, and [`sleepBody`](sleepBody.md).",
+  "seeAlso": [
+    "getBodySolverOptions",
+    "stepContinuous",
+    "createWorld",
+    "sleepBody"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "usage": "clearPersistentLoad(world, body, component?, wake?)",
+  "definition": "`clearPersistentLoad(world, body, component?, wake?)` sets the persistent force, the persistent torque, or both to zero on a dynamic body.",
+  "details": [
+    "`component` is `\"force\"`, `\"torque\"` or `\"both\"`. The default is `\"both\"`.",
+    "The other component keeps its value. A torque that came from the `point` of a force is part of the torque, so `\"force\"` does not clear it.",
+    "One-step loads from `applyForce` and `applyTorque` stay. The call does not remove them.",
+    "The velocity of the body does not change.",
+    "`wake` is `true` by default and wakes a sleeping body.",
+    "A body that is not dynamic throws a `RangeError`. An unknown component name throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, clearPersistentLoad, createWorld, getLinearVelocity, getPersistentLoad, setPersistentLoad, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Clear both parts. The load becomes zero.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [3, 0], torque: [4] });\nclearPersistentLoad(world, body);\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [0] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[0]}"
+    },
+    {
+      "section": "Scope",
+      "description": "Clear only the force. The torque of 4 N m stays.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [3, 0], torque: [4] });\nclearPersistentLoad(world, body, 'force');\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [4] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[4]}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The velocity stays. After the load of 1 N ends, the body continues at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [1, 0] });\nstep(world, 1);\nclearPersistentLoad(world, body);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [1, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The moment of a force with a point is stored as torque. The clear of `force` leaves the 2 N m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [0, 1], point: [2, 0] });\nclearPersistentLoad(world, body, 'force');\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [2] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[2]}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` clears the load of the unrelated first body of world `b`, which becomes 0 N.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(b, other, { force: [9, 0] });\nclearPersistentLoad(b, fromA);\nconst { force } = getPersistentLoad(b, other);\nassert.deepEqual(force, [0, 0]);\nconsole.log(force);",
+      "executed": true,
+      "output": "[0,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setPersistentLoad`](setPersistentLoad.md), [`addPersistentLoad`](addPersistentLoad.md) and [`getPersistentLoad`](getPersistentLoad.md).",
+  "seeAlso": [
+    "setPersistentLoad",
+    "addPersistentLoad",
+    "getPersistentLoad"
+  ]
+}

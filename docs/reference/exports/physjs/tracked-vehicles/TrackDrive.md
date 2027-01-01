@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L100)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-drive.ts#L100)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Stable handles and IDs. The world owns all of the evolving state.
 import type { TrackDrive } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackDrive
@@ -60,6 +62,6 @@ interface TrackDrive
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-drive.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L100)
+- Source [`functions/src/track-drive.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-drive.ts#L100)
 
 <!-- END GENERATED -->

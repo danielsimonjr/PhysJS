@@ -111,8 +111,8 @@ export function exchangeTrees(
     // There is no projection impulse at initialization. Detect incompatible
     // initial conditions before integrating the acceleration-level equations.
     for (const loop of m.loops ?? []) {
-      const { error, speed } = closureState(loop, m, m);
-      if (Math.abs(error) > 1e-9 || Math.abs(speed) > 1e-9)
+      const { error, speed, angularError, angularSpeed } = closureState(loop, m, m);
+      if ([error, speed, angularError, angularSpeed].some((x) => Math.abs(x) > 1e-9))
         throw new RangeError('inconsistent initial closure ' + loop.id);
     }
     for (const p of m.planetaries ?? []) {

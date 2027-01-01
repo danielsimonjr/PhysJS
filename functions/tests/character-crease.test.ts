@@ -352,34 +352,33 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     const at = (normal: number[]) => ({ normal, position: normal.map((x) => -0.51 * x) });
     const options = { skin: 0.01, minSlideSlope: Math.PI / 4 };
     const input = [0.1, -0.05, -1];
-    for (const order of [
+    const [slopeFirst, wallFirst] = [
       [slope, wall],
       [wall, slope],
-    ]) {
-      const move = moveCharacter(halfSpaces(3, ...order.map(at)), ball, [0, 0, 0], input, options);
-      expect(move.translation[1]!).toBeLessThan(1e-6);
-      // The wall closes the only level direction along the slope.
-      if (order[0] === slope) expect(Math.hypot(...move.translation)).toBeLessThan(1e-6);
-    }
+    ].map((order) => moveCharacter(halfSpaces(3, ...order.map(at)), ball, [0, 0, 0], input, options));
+    // The wall closes the only level direction along the slope.
+    expect(Math.hypot(...slopeFirst!.translation)).toBeLessThan(1e-6);
+    expect(wallFirst!.translation).toEqual(slopeFirst!.translation);
     // Without the wall the push along X walks up the slope: input - (input . slope) slope.
     const alone = moveCharacter(halfSpaces(3, at(slope)), ball, [0, 0, 0], input, options);
     for (const [k, x] of [0.04, 0.03, -1].entries()) expect(alone.translation[k]).toBeCloseTo(x, 6);
   });
 
   it('gives the same motion on a steep face and an overhang in either order', () => {
-    const face = [-Math.sqrt(0.99), 0.1, 0],
-      overhang = [0, -Math.SQRT1_2, -Math.SQRT1_2];
+    const face = unitVec([-0.995, 0.1, 0]),
+      overhang = unitVec([0, -0.707, -0.707]);
     const planes = [face, overhang].map((normal) => ({
       normal,
       position: normal.map((x) => -0.51 * x),
     }));
-    // The crease direction is [-a, -1, 1] with a = 0.1 / sqrt(0.99).
-    const a = 0.1 / Math.sqrt(0.99);
+    // The crease direction is [-a, -1, 1] with a = 0.1 / 0.995.
+    const a = 0.1 / 0.995;
     const along = (1 - a) / (2 + a * a);
-    for (const order of [planes, planes.slice().reverse()]) {
-      const move = moveCharacter(halfSpaces(3, ...order), ball, [0, 0, 0], [1, 0, 1], {
-        skin: 0.01,
-      });
+    const moves = [planes, planes.slice().reverse()].map((order) =>
+      moveCharacter(halfSpaces(3, ...order), ball, [0, 0, 0], [1, 0, 1], { skin: 0.01 })
+    );
+    expect(moves[1]!.translation).toEqual(moves[0]!.translation);
+    for (const move of moves) {
       expect(move.translation[0]).toBeCloseTo(-a * along, 6);
       expect(move.translation[1]).toBeCloseTo(-along, 6);
       expect(move.translation[2]).toBeCloseTo(along, 6);

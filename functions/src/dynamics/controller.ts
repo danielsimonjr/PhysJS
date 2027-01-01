@@ -12,6 +12,7 @@ import {
   characterContacts,
   characterContactPatches,
   raycast,
+  visitShapeHits,
   type CastOptions,
   type ShapeHit,
   type ShapeCastHit,
@@ -311,6 +312,51 @@ function proposeCharacter(
     alignment > COLLISION_DEFAULTS.tolerance && alignment >= walkableLimit;
   const probe = (origin: number[], direction: number[]) =>
     shapeCast(world, shape, trim(origin), trim(direction), cast);
+  const blocksSteepClimb = (alignment: number) =>
+    !jumping && alignment > 0 && alignment < walkableLimit;
+  const slideLimit = Math.cos(slideSlope);
+  const canHoldOnSlope = (alignment: number, horizontal: number[]) =>
+    slideSlope > 0 && alignment > slideLimit && length(horizontal) > FLAT_NORMAL_EPS;
+
+  const probeSlide = (origin: number[], direction: number[]) => {
+    if (options.slide === false || ((jumping || slope === Math.PI / 2) && slideSlope === 0))
+      return probe(origin, direction);
+    const tolerance = COLLISION_DEFAULTS.tolerance / Math.max(1, length(direction));
+    const candidates: ShapeCastHit[] = [];
+    let fraction = 1;
+    visitShapeHits(
+      world,
+      shape,
+      trim(origin),
+      trim(direction),
+      (hit) => {
+        candidates.push(hit);
+        fraction = Math.min(fraction, hit.fraction);
+        return Math.min(1, fraction + tolerance);
+      },
+      cast
+    );
+    if (candidates.length < 2) return candidates[0];
+    candidates.sort((a, b) => a.fraction - b.fraction || a.collider - b.collider);
+    const first = candidates[0]!;
+    // A slide can separate from another touching face before the next sweep.
+    // Choose a slope face from the tied hits before projecting the motion.
+    const preferred = candidates
+      .filter((hit) => {
+        if (hit.fraction - first.fraction > tolerance) return false;
+        const alignment = dot(up, hit.normal);
+        const horizontal = sub(hit.normal, scale(up, alignment));
+        return (
+          blocksSteepClimb(alignment) ||
+          (canHoldOnSlope(alignment, horizontal) && dot(direction, horizontal) <= 0)
+        );
+      })
+      .sort(
+        (a, b) =>
+          a.normal[0] - b.normal[0] || a.normal[1] - b.normal[1] || a.normal[2] - b.normal[2]
+      )[0];
+    return preferred ? { ...preferred, fraction: first.fraction, distance: first.distance } : first;
+  };
 
   const supports = (gap: number) => characterContacts(world, shape, trim(p), cast, gap);
   if (recovery && length(delta) <= 1e-5) {
@@ -443,7 +489,7 @@ function proposeCharacter(
   // The motion still to make, before its projection on the active planes.
   let intent = delta;
   for (let i = 0; i < limit; i++) {
-    const hit = probe(p, delta);
+    const hit = probeSlide(p, delta);
     if (!hit) {
       p = add(p, delta);
       break;
@@ -474,10 +520,7 @@ function proposeCharacter(
     const planeNormal = hit.normal.slice();
     const horizontal = sub(hit.normal, scale(up, alignment));
     // Steep faces must not turn a horizontal push into uphill motion.
-    const wall =
-      alignment > 0 && alignment < walkableLimit && !jumping
-        ? unit(horizontal, FLAT_NORMAL_EPS)
-        : undefined;
+    const wall = blocksSteepClimb(alignment) ? unit(horizontal, FLAT_NORMAL_EPS) : undefined;
     const steepHorizontal = dot(single, up) > COLLISION_DEFAULTS.tolerance ? wall : undefined;
     const appliedLen = length(applied);
     const planeCount = activePlanes.length;
@@ -503,10 +546,7 @@ function proposeCharacter(
     const several = activePlanes.length > (existing >= 0 ? 1 : 0);
     const pushes = several ? [intent, initialDelta] : [rest];
     const uphill =
-      slideSlope > 0 &&
-      alignment > Math.cos(slideSlope) &&
-      length(horizontal) > FLAT_NORMAL_EPS &&
-      pushes.some((push) => dot(push, horizontal) <= 0)
+      canHoldOnSlope(alignment, horizontal) && pushes.some((push) => dot(push, horizontal) <= 0)
         ? unit(sub(up, scale(hit.normal, alignment)), FLAT_NORMAL_EPS)
         : undefined;
     const plane = { normal: planeNormal, anchor: p, collider: hit.collider, wall, uphill };

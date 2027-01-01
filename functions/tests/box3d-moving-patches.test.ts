@@ -391,7 +391,11 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     const setup = () => {
       const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
       const floor = addBody(world, { type: 'static', position: [0, 0, 0] });
-      const belt = (vertices: number[][], speed: number, userMaterialId: number) =>
+      const belt = (
+        vertices: [number[], number[], number[]],
+        speed: number,
+        userMaterialId: number
+      ) =>
         addCollider(world, floor, {
           shape: { type: 'triangle', vertices },
           density: 1,

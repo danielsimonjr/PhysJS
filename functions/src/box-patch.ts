@@ -594,9 +594,15 @@ function samples(
   supportExtent?: Vec,
   admitted = faces,
   persistMovingPatches = false,
-  splitResponse: SplitResponseMode = 'merged'
+  sameZone?: (a: Face, b: Face) => boolean
 ) {
-  if (order && cache && !supportExtent) {
+  // One cached footprint cannot hold zones that now differ in material.
+  if (
+    order &&
+    cache &&
+    !supportExtent &&
+    (!sameZone || faces.every((face) => sameZone(faces[0]!, face)))
+  ) {
     const previous = recycle(world, faces, cache);
     if (previous) return previous;
   }
@@ -635,7 +641,7 @@ function samples(
         dot(g.winding, winding) <= 0.996
       )
         return false;
-      return splitResponse !== 'material' || sameZone(world, g.points[0]!.face, face);
+      return !sameZone || sameZone(g.points[0]!.face, face);
     });
     if (!cluster) {
       cluster = {
@@ -676,7 +682,7 @@ function samples(
       const members = [...new Set(g.points.map((p) => p.face))];
       for (const face of extras) {
         if (face.sign !== g.sign) continue;
-        if (splitResponse === 'material' && !sameZone(world, members[0]!, face)) continue;
+        if (sameZone && !sameZone(members[0]!, face)) continue;
         const c = world.colliders.byHandle.get(face.mesh)!;
         if (c.shape.type !== 'triangle') continue;
         const [a, b, d] = c.shape.vertices.map((v) => Array.from(v));
@@ -761,17 +767,17 @@ function mean(previous: number, value: number, count: number) {
     : previous * (1 - 1 / count) + value / count;
 }
 
-function sameMaterial(a: Face, b: Face) {
-  return (
-    a.friction === b.friction &&
-    a.restitution === b.restitution &&
-    a.belt.every((x, i) => x * a.sign === b.belt[i]! * b.sign)
-  );
+interface Surface {
+  readonly friction: number;
+  readonly restitution: number;
 }
 
-function sameZone(world: World, a: Face, b: Face) {
-  const id = (face: Face) => world.colliders.byHandle.get(face.mesh)!.userMaterialId ?? 0;
-  return sameMaterial(a, b) && id(a) === id(b);
+function sameMaterial(a: Face, b: Face, left: Surface = a, right: Surface = b) {
+  return (
+    left.friction === right.friction &&
+    left.restitution === right.restitution &&
+    a.belt.every((x, i) => x * a.sign === b.belt[i]! * b.sign)
+  );
 }
 
 function meshOwner(
@@ -1162,6 +1168,30 @@ function patchMixer(
         }
         extent = bounds.get(key);
       }
+      // Mix each face once. The zones and the averages must see the same coefficients.
+      const mixed = new Map<Face, Surface>();
+      const surfaceOf = (face: Face): Surface => {
+        let surface = mixed.get(face);
+        if (!surface) {
+          surface = meshMix
+            ? meshMix.sample(world, face)
+            : liveMix
+              ? sampleLiveMix(
+                  world.colliders.byHandle.get(face.mesh)!,
+                  world.colliders.byHandle.get(
+                    face.sign === 1 ? face.contact.colliderB : face.contact.colliderA
+                  )!,
+                  face.friction,
+                  face.restitution,
+                  overrides.get(face.contact)
+                )
+              : face;
+          mixed.set(face, surface);
+        }
+        return surface;
+      };
+      const materialId = (face: Face) =>
+        world.colliders.byHandle.get(face.mesh)!.userMaterialId ?? 0;
       const clusters = active.length
         ? samples(
             world,
@@ -1172,7 +1202,10 @@ function patchMixer(
             extent,
             admitted,
             persistMovingPatches,
-            splitResponse
+            splitResponse === 'material'
+              ? (a, b) =>
+                  materialId(a) === materialId(b) && sameMaterial(a, b, surfaceOf(a), surfaceOf(b))
+              : undefined
           )
         : [];
       if (solve)
@@ -1193,19 +1226,7 @@ function patchMixer(
           const belt = [0, 0, 0];
           for (const [index, { face }] of cl.points.entries()) {
             const count = index + 1;
-            const surface = meshMix
-              ? meshMix.sample(world, face)
-              : liveMix
-                ? sampleLiveMix(
-                    world.colliders.byHandle.get(face.mesh)!,
-                    world.colliders.byHandle.get(
-                      face.sign === 1 ? face.contact.colliderB : face.contact.colliderA
-                    )!,
-                    face.friction,
-                    face.restitution,
-                    overrides.get(face.contact)
-                  )
-                : face;
+            const surface = surfaceOf(face);
             friction = mean(friction, surface.friction, count);
             restitution = mean(restitution, surface.restitution, count);
             for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);

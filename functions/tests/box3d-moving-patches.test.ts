@@ -14,6 +14,7 @@ import {
   setBodyContactRecycling,
   setContactRecycleDistance,
   setKinematicTarget,
+  setLinearVelocity,
   snapshot,
   step,
   type BodyHandle,
@@ -419,6 +420,60 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     const spinY = Math.abs(getAngularVelocity(world, box)[1]!);
     expect(spinY).toBeGreaterThan(0.5);
   });
+
+  for (const source of ['frictionCallback', 'preSolve'] as const)
+    it('separates material zones that only differ through ' + source, () => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      setContactRecycleDistance(world, 0.05);
+      const floor = addBody(world, { type: 'static' });
+      // Two strips that meet at x = 0, with the same user material.
+      const strip = (x: number, friction: number) =>
+        addTriangleMesh(
+          world,
+          floor,
+          [
+            [x, 0, -4],
+            [x, 0, 4],
+            [x + 4, 0, 4],
+            [x + 4, 0, -4],
+          ],
+          [0, 1, 2, 0, 2, 3],
+          { friction }
+        ).handles;
+      const callback = source === 'frictionCallback';
+      const left = strip(-4, 0.8),
+        right = strip(0, callback ? 0.1 : 0.8);
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.6, 0.5, 0.6] },
+        density: 1,
+        // The default geometric mean of a frictionless box is 0 on both strips.
+        friction: callback ? 0 : 0.8,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [[...left, ...right]],
+        splitResponse: 'material',
+        oneSided: true,
+        ...(callback && { frictionCallback: (mesh: number) => mesh }),
+      });
+      for (let i = 0; i < 10; i++) step(world, 1 / 60, hooks);
+      expect(Math.abs(getAngularVelocity(world, box)[1]!)).toBeLessThan(1e-6);
+
+      setLinearVelocity(world, box, [0, 0, 3]);
+      const slippery = new Set<number>(right);
+      const sliding = callback
+        ? hooks
+        : {
+            ...hooks,
+            preSolve: (c: { colliderA: number; colliderB: number }) =>
+              slippery.has(c.colliderA) || slippery.has(c.colliderB)
+                ? { friction: 0.1 }
+                : undefined,
+          };
+      for (let i = 0; i < 6; i++) step(world, 1 / 60, sliding);
+      // The left strip brakes harder, so the box turns toward it.
+      expect(Math.abs(getAngularVelocity(world, box)[1]!)).toBeGreaterThan(0.1);
+    });
 
   it('matches TS and WASM checksums with splitResponse: material', () => {
     const setup = () => {

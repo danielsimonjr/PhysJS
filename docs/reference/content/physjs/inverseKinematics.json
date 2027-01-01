@@ -1,0 +1,46 @@
+{
+  "usage": "inverseKinematics(model, targets, options?)",
+  "definition": "`inverseKinematics(model, targets, options?)` solves a damped Gauss–Newton inverse kinematics problem over one or more simultaneous link pose/position `targets` keeping joint limits and spherical cone/twist bounds as hard limits and fitting loops, mimics and stabilized rigid planetaries as least-squares residuals, returning `{ position, converged, iterations, positionError, rotationError }` without mutating `model`.",
+  "details": [
+    "Each `MultibodyTarget` specifies `id`, desired world `position` (at link COM or local `offset`) and/or desired world scalar-first unit quaternion `rotation`, plus optional `positionWeight` and `rotationWeight` (default `1`).",
+    "`options` supports `damping` (default `1e-3`), `maxIterations` (default `64`), `maxStep` (default `0.35` m or rad), `tolerance` (default `1e-6` m/rad), and boolean `lockBase` (default `false`, freezes floating-base DOFs).",
+    "Never mutates `model.position`; assign `model.position.set(result.position)` to apply the solution."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, forwardKinematics, inverseKinematics } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Solve 2-link planar arm IK for a target end-effector position and verify the solved tip matches within tolerance.",
+      "input": "const arm2 = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'l1', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [0.1, 0.1, 0.1], coordinate: 0.2 },\n    { id: 'l2', parent: 'l1', type: 'hinge', axis: [0, 0, 1], origin: [1, 0, 0], center: [0.5, 0, 0], mass: 1, inertia: [0.1, 0.1, 0.1], coordinate: 0.4 }\n  ]\n});\nconst sol = inverseKinematics(arm2, [{ id: 'l2', offset: [0.5, 0, 0], position: [1, 1, 0] }]);\nassert.equal(sol.converged, true);\nassert.ok(sol.positionError < 1e-5);\nconsole.log(sol.converged, sol.positionError < 1e-5);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Solve pure orientation target using a scalar-first quaternion (`pi/2` about `+Z`).",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst s = Math.SQRT1_2;\nconst sol = inverseKinematics(arm, [{ id: 'link1', rotation: [s, 0, 0, s] }]);\nassert.equal(sol.converged, true);\nassert.ok(Math.abs(sol.position[0] - Math.PI / 2) < 1e-5);\nconsole.log(sol.converged, Number(sol.position[0].toFixed(4)));",
+      "executed": true,
+      "output": "true 1.5708"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`inverseKinematics` does not mutate `model.position` in place.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst before = arm.position[0];\nconst sol = inverseKinematics(arm, [{ id: 'link1', position: [0, 1, 0] }]);\nassert.equal(arm.position[0], before);\narm.position.set(sol.position);\nconst [f] = forwardKinematics(arm);\nassert.ok(Math.abs(f.position[1] - 1) < 1e-5);\nconsole.log(before, Number(f.position[1].toFixed(4)));",
+      "executed": true,
+      "output": "0 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Empty `targets`, unknown link ID, or non-positive `maxIterations` throws immediately.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const fn of [\n  () => inverseKinematics(arm, []),\n  () => inverseKinematics(arm, [{ id: 'missing', position: [0, 0, 0] }]),\n  () => inverseKinematics(arm, [{ id: 'link1', position: [1, 0, 0] }], { maxIterations: 0 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`forwardKinematics`](forwardKinematics.md) and [`multibodyJacobian`](multibodyJacobian.md) for forward pose/Jacobian queries.",
+  "seeAlso": [
+    "forwardKinematics",
+    "multibodyJacobian",
+    "createMultibody"
+  ]
+}

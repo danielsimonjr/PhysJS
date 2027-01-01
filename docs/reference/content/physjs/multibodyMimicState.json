@@ -1,0 +1,45 @@
+{
+  "usage": "multibodyMimicState(model, follower)",
+  "definition": "`multibodyMimicState(model, follower)` returns the signed coordinate residual, velocity residual, and last-step coupling impulse/efforts (`{ source, multiplier, offset, backlash?, error, speed, impulse, effort, sourceEffort }`) for a mimic follower link.",
+  "details": [
+    "Looks up `follower` by link ID in `model.mimics` (`RangeError(\"unknown mimic follower <follower>\")` otherwise).",
+    "Computes `error = q_follower - multiplier * q_source - offset`, `speed = qdot_follower - multiplier * qdot_source`, and `sourceEffort = -multiplier * effort`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyMimicState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read mimic error and coupling efforts between a driven source link and a `2x` follower link.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: 2, offset: 0.1 }, coordinate: 0.1 }\n  ]\n});\nstepMultibody(m, 0.1, [5, 0]);\nconst st = multibodyMimicState(m, 'b');\nassert.equal(st.source, 'a');\nassert.equal(st.multiplier, 2);\nassert.ok(Math.abs(st.error) < 1e-9);\nassert.ok(Math.abs(st.sourceEffort - (-2 * st.effort)) < 1e-12);\nconsole.log(st.source, st.multiplier, Math.abs(st.error) < 1e-9);",
+      "executed": true,
+      "output": "a 2 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Reports `backlash` when the mimic constraint includes a backlash half-width.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: 1, backlash: 0.05 } }\n  ]\n});\nconst st = multibodyMimicState(m, 'b');\nassert.equal(st.backlash, 0.05);\nconsole.log(st.backlash);",
+      "executed": true,
+      "output": "0.05"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Before stepping, `impulse`, `effort`, and `sourceEffort` are `0`.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: -1 } }\n  ]\n});\nconst st = multibodyMimicState(m, 'b');\nassert.equal(st.effort, 0);\nassert.equal(st.sourceEffort, 0);\nconsole.log(st.effort, st.sourceEffort);",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a source link (not a follower) or unknown link ID throws `RangeError`.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: 1 } }\n  ]\n});\nconst errs = [];\nfor (const id of ['a', 'missing']) {\n  try { multibodyMimicState(m, id); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyLoopState`](multibodyLoopState.md), [`multibodyPlanetaryState`](multibodyPlanetaryState.md), and [`multibodyFromUrdf`](multibodyFromUrdf.md).",
+  "seeAlso": [
+    "multibodyLoopState",
+    "multibodyPlanetaryState",
+    "multibodyFromUrdf"
+  ]
+}

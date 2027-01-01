@@ -1,0 +1,45 @@
+{
+  "usage": "setMultibodyClutch(model, id, settings)",
+  "definition": "`setMultibodyClutch(model, id, settings)` updates `torqueLimit` and/or `modulation` on a named clutch inside `model` for subsequent steps without altering shaft angles or speeds.",
+  "details": [
+    "Looks up `id` in `model.clutches` (`RangeError(\"unknown clutch <id>\")` otherwise) and delegates to `adjustClutch`, rejecting unknown keys and wrong types with `TypeError` and invalid torque bounds (a negative magnitude, or a `[min, max]` that excludes zero) with `RangeError`.",
+    "A finite `modulation` outside `[0, 1]` is clamped, not rejected. A change to the settings zeroes the recorded clutch impulses and torques."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyClutchState, setMultibodyClutch, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Engage a previously released multibody clutch and step to synchronize both shafts.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({ clutches: [{ id: 'c', ports: ['s1', 's2'], torqueLimit: 40, modulation: 0 }] });\nsetMultibodyClutch(m, 'c', { modulation: 1 });\nstepMultibody(m, 0.2);\nconst st = multibodyClutchState(m, 'c');\nassert.equal(st.status, 'locked');\nassert.ok(Math.abs(st.speeds[0] - 5) < 1e-6);\nconsole.log(st.status, Number(st.speeds[0].toFixed(2)));",
+      "executed": true,
+      "output": "locked 5"
+    },
+    {
+      "section": "Scope",
+      "description": "Update both `torqueLimit` (symmetric or asymmetric `[min, max]`) and `modulation`.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({ clutches: [{ id: 'c', ports: ['s1', 's2'], torqueLimit: 20 }] });\nsetMultibodyClutch(m, 'c', { torqueLimit: [0, 50], modulation: 0.5 });\nconst st = multibodyClutchState(m, 'c');\nassert.deepEqual(st.limits, [0, 50]);\nassert.equal(st.modulation, 0.5);\nconsole.log(JSON.stringify(st.limits), st.modulation);",
+      "executed": true,
+      "output": "[0,50] 0.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Leaves shaft velocities untouched until `stepMultibody` runs.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({ clutches: [{ id: 'c', ports: ['s1', 's2'], torqueLimit: 20, modulation: 0 }] });\nsetMultibodyClutch(m, 'c', { modulation: 1 });\nassert.equal(m.velocity[0], 10);\nassert.equal(m.velocity[1], 0);\nconsole.log(m.velocity[0], m.velocity[1]);",
+      "executed": true,
+      "output": "10 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown clutch ID throws `RangeError`, and unknown settings keys throw `TypeError`.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({ clutches: [{ id: 'c', ports: ['s1', 's2'], torqueLimit: 20 }] });\nconst errs = [];\nfor (const fn of [\n  () => setMultibodyClutch(m, 'missing', { modulation: 0 }),\n  () => setMultibodyClutch(m, 'c', { bad: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyClutchState`](multibodyClutchState.md) and [`setMultibodyShaftClutch`](setMultibodyShaftClutch.md) for cross-tree shaft networks.",
+  "seeAlso": [
+    "multibodyClutchState",
+    "setMultibodyShaftClutch",
+    "setClutch"
+  ]
+}

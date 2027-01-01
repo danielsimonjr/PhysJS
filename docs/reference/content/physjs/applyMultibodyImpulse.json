@@ -1,0 +1,45 @@
+{
+  "usage": "applyMultibodyImpulse(model, id, impulse, point?, angularImpulse?)",
+  "definition": "`applyMultibodyImpulse(model, id, impulse, point?, angularImpulse?)` applies an instantaneous world-space linear `impulse` (N s) at `point` (default COM) and optional pure `angularImpulse` (N m s) to link `id`, updating `model.velocity` in place via `H(q)^-1 J^T` (respecting loop constraints, mimics without backlash and planetaries without a `mesh`).",
+  "details": [
+    "Computes generalized impulse `rhs = multibodyGeneralizedForce(model, id, impulse, point, angularImpulse)`, solves `delta = H^-1 rhs`, projects through `loopProjection(...).mobility` if constraints exist, and adds `delta` to `model.velocity`.",
+    "Throws `RangeError` for unknown link `id` or non-finite impulse, and `TypeError` for invalid vector lengths."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, applyMultibodyImpulse } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply a `+Y` linear impulse of `6 N s` at `[1, 0, 0]` to a link with effective inertia `3 kg m^2` (`delta_qdot = 6 / 3 = 2 rad/s`).",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\napplyMultibodyImpulse(arm, 'link1', [0, 6, 0]);\nassert.ok(Math.abs(arm.velocity[0] - 2) < 1e-12);\nconsole.log(Number(arm.velocity[0].toFixed(4)));",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Scope",
+      "description": "Supply an explicit contact `point` and optional pure `angularImpulse`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\napplyMultibodyImpulse(arm, 'link1', [0, 3, 0], [2, 0, 0], [0, 0, 3]);\nassert.ok(Math.abs(arm.velocity[0] - 3) < 1e-12);\nconsole.log(Number(arm.velocity[0].toFixed(4)));",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Impulses accumulate additively on `model.velocity` and respect a mimic without backlash.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: 2 } }\n  ]\n});\napplyMultibodyImpulse(m, 'a', [0, 0, 0], undefined, [0, 0, 2.5]);\napplyMultibodyImpulse(m, 'a', [0, 0, 0], undefined, [0, 0, 2.5]);\nassert.ok(Math.abs(m.velocity[1] - 2 * m.velocity[0]) < 1e-12);\nconsole.log(Number(m.velocity[0].toFixed(2)), Number(m.velocity[1].toFixed(2)));",
+      "executed": true,
+      "output": "1 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown link ID throws `RangeError`, and a malformed impulse vector throws `TypeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const fn of [\n  () => applyMultibodyImpulse(arm, 'missing', [0, 1, 0]),\n  () => applyMultibodyImpulse(arm, 'link1', [0, 1])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyGeneralizedForce`](multibodyGeneralizedForce.md), [`multibodyContactFeedback`](multibodyContactFeedback.md), and [`forwardDynamics`](forwardDynamics.md).",
+  "seeAlso": [
+    "multibodyGeneralizedForce",
+    "multibodyContactFeedback",
+    "forwardDynamics"
+  ]
+}

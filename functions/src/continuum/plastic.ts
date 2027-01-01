@@ -6,7 +6,8 @@ import { Triplets } from './sparse-solver';
 import { initializeSites, integratePlastic, type PlasticAssembly } from './plastic-quadrature';
 import { solveSparseLU } from './sparse-lu';
 import {
-  nonAssociated,
+  hasNonsymmetricTangent,
+  initialDruckerPragerHistory,
   plasticDilation,
   plasticEnergy,
   readDruckerPrager,
@@ -74,6 +75,12 @@ export interface TetraPlasticHistory {
   equivalentPlasticStrain: number;
   /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
   readonly deviatoricPlasticWork?: number;
+  /** Accumulated compressive cap plastic volumetric compaction strain (>= 0). */
+  readonly capPlasticStrain?: number;
+  /** Accumulated elliptical cap plastic dissipation density in Pa. */
+  readonly capPlasticWork?: number;
+  /** Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0). */
+  readonly tensionPlasticStrain?: number;
 }
 
 export interface HexaPlasticHistory extends Omit<TetraPlasticHistory, 'type'> {
@@ -200,7 +207,7 @@ function initialize(
           type: e.type,
           plasticStrain: tensor(() => 0),
           equivalentPlasticStrain: 0,
-          ...(nonAssociated(materials[i]!) && { deviatoricPlasticWork: 0 }),
+          ...initialDruckerPragerHistory(materials[i]!),
         }))
   );
   return {
@@ -292,7 +299,14 @@ function cellResponse(
   if (old.type !== e.type) throw new RangeError('Mismatched plastic history');
   if (material.druckerPrager || e.quadratic || e.hexa) {
     const alpha = scalar('equivalentPlasticStrain', old.equivalentPlasticStrain, 'nonNegative');
-    const dilation = material.druckerPrager ? plasticDilation(material.druckerPrager, alpha) : 0;
+    const dilation = material.druckerPrager
+      ? plasticDilation(
+          material.druckerPrager,
+          alpha,
+          old.capPlasticStrain,
+          old.tensionPlasticStrain
+        )
+      : 0;
     const p = old.plasticStrain;
     if (
       !Array.isArray(p) ||
@@ -301,7 +315,8 @@ function cellResponse(
       p[0]![1] !== p[1]![0] ||
       p[0]![2] !== p[2]![0] ||
       p[1]![2] !== p[2]![1] ||
-      Math.abs(p[0]![0]! + p[1]![1]! + p[2]![2]! - dilation) > 1e-9 * Math.max(1, alpha, dilation)
+      Math.abs(p[0]![0]! + p[1]![1]! + p[2]![2]! - dilation) >
+        1e-9 * Math.max(1, alpha, Math.abs(dilation))
     )
       throw new RangeError('Expected symmetric plastic strain with consistent dilation');
   }
@@ -329,20 +344,23 @@ function cellResponse(
       bulk,
       q,
       bulk * trace,
-      old.deviatoricPlasticWork
+      old.deviatoricPlasticWork,
+      old.capPlasticStrain,
+      old.tensionPlasticStrain,
+      old.capPlasticWork
     );
   const increment = cone?.increment ?? plasticIncrement(q, radius, 3 * mu + h);
   const equivalentPlasticStrain = old.equivalentPlasticStrain + increment;
   const yieldStress = initial + h * equivalentPlasticStrain;
-  const apex = cone?.diagnostic.branch === 'apex';
-  const direction = tensor((i, j) => (increment && !apex ? deviator[i]![j]! / q : 0));
   const factor = cone?.factor ?? (increment ? yieldStress / q : 1);
-  const multiplier = cone?.multiplier ?? increment;
+  const zeroShear = cone ? cone.factor === 0 : false;
+  const activeShear = cone ? cone.diagnostic.branch !== 'elastic' && !zeroShear : increment > 0;
+  const direction = tensor((i, j) => (activeShear && q > 0 ? deviator[i]![j]! / q : 0));
   const dilation = cone?.dilation ?? 0;
   const plasticStrain = tensor(
     (i, j) =>
       old.plasticStrain[i]![j]! +
-      (apex ? deviator[i]![j]! / (2 * mu) : 1.5 * multiplier * direction[i]![j]!) +
+      ((1 - factor) * deviator[i]![j]!) / (2 * mu) +
       (i === j ? dilation / 3 : 0)
   );
   const elasticStrain = tensor((i, j) => strain[i]![j]! - plasticStrain[i]![j]!);
@@ -361,6 +379,11 @@ function cellResponse(
     vonMises: factor * q,
     ...(cone && { druckerPrager: cone.diagnostic }),
     ...(cone?.work !== undefined && { deviatoricPlasticWork: cone.work }),
+    ...(cone?.capPlasticStrain !== undefined && { capPlasticStrain: cone.capPlasticStrain }),
+    ...(cone?.capPlasticWork !== undefined && { capPlasticWork: cone.capPlasticWork }),
+    ...(cone?.tensionPlasticStrain !== undefined && {
+      tensionPlasticStrain: cone.tensionPlasticStrain,
+    }),
   };
   if (!out) return result;
 
@@ -514,6 +537,9 @@ function cellHistory(e: PointHistory): PointHistory {
     ...(e.deviatoricPlasticWork !== undefined && {
       deviatoricPlasticWork: e.deviatoricPlasticWork,
     }),
+    ...(e.capPlasticStrain !== undefined && { capPlasticStrain: e.capPlasticStrain }),
+    ...(e.capPlasticWork !== undefined && { capPlasticWork: e.capPlasticWork }),
+    ...(e.tensionPlasticStrain !== undefined && { tensionPlasticStrain: e.tensionPlasticStrain }),
     plasticStrain: e.plasticStrain,
     equivalentPlasticStrain: e.equivalentPlasticStrain,
   };
@@ -553,7 +579,7 @@ function solveSparse(
   options: SparsePlasticSolverOptions,
   dt?: number
 ): SparsePlasticSolveResult {
-  if (s.materials.some(nonAssociated)) {
+  if (s.materials.some(hasNonsymmetricTangent)) {
     const { report, history } = solveSparseLU(
       s,
       s.history,

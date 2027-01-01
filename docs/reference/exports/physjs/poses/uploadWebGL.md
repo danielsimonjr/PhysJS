@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L54)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L54)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The caller binds and allocates ARRAY_BUFFER before calling.
 import { uploadWebGL } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function uploadWebGL(gl: { ARRAY_BUFFER: number; bufferSubData(target: number, offset: number, data: PoseBuffer): void; }, poses: PoseBuffer): void
@@ -37,6 +39,6 @@ function uploadWebGL(gl: { ARRAY_BUFFER: number; bufferSubData(target: number, o
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L54)
+- Source [`functions/src/poses.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L54)
 
 <!-- END GENERATED -->

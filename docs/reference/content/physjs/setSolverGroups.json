@@ -1,0 +1,65 @@
+{
+  "usage": "setSolverGroups(world, handle, value)",
+  "definition": "`setSolverGroups(world, handle, value)` sets the `{ membership, filter, groupIndex? }` filter that decides which contacts of this collider get an impulse. The contacts are still detected.",
+  "details": [
+    "Without a shared `groupIndex`, a contact gets an impulse only when `(a.membership & b.filter) != 0` and `(b.membership & a.filter) != 0`. A collider without solver groups behaves as if all 64 bits are set in both masks.",
+    "`groupIndex` is an optional signed 32-bit integer. When both colliders have the same index and it is not 0, the index decides and the masks are not used: a positive index accepts the pair, and a negative index rejects it. With an index of 0, without an index, or with different indices, the masks decide. A value that is not a signed 32-bit integer throws a `RangeError`.",
+    "A contact without an impulse still gives `contactBegin` and `contactEnd` events, and `findContacts` still reports it.",
+    "The two colliders pass through each other when the filter rejects the pair. Other colliders of the same bodies can still collide.",
+    "Each mask is a number from 0 to 4294967295 (32 bits) or a `bigint` from `0n` to `0xffffffffffffffffn` (64 bits). The two kinds can be mixed, and a number has no bit above bit 31. Another value throws a `RangeError`. An unknown field throws a `TypeError`.",
+    "A solid, enabled collider wakes its body and the bodies in contact with it. A sensor or a disabled collider wakes no body. The stored contact impulses of the collider are cleared in each case.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, drainEvents, findContacts, getCollider, getLinearVelocity, setSolverGroups, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A ball passes through a wall. Its speed stays 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetSolverGroups(world, ballShape, { membership: 1, filter: 0 });\nfor (let i = 0; i < 30; i++) step(world, 1 / 60);\nconst v = getLinearVelocity(world, ball);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "With the default masks the wall stops the ball: 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nfor (let i = 0; i < 30; i++) step(world, 1 / 60);\nconst speed = Math.abs(getLinearVelocity(world, ball)[0]);\nassert.ok(speed < 1e-9);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "0.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "Set the filter on the ball and on the wall. The shared index -1 lets the ball pass at 5 m/s, although the masks match. Two 64-bit masks with the common group 40 stop it: 0 m/s.",
+      "input": "const speedWith = (groups) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const wall = addBody(world, { type: 'static', position: [2, 0] });\n  const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\n  const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n  for (const h of [wallShape, ballShape]) setSolverGroups(world, h, groups);\n  for (let i = 0; i < 30; i++) step(world, 1 / 60);\n  return getLinearVelocity(world, ball)[0];\n};\nconst passes = speedWith({ membership: 1, filter: 1, groupIndex: -1 });\nconst stops = speedWith({ membership: 1n << 40n, filter: 1n << 40n });\nassert.equal(passes, 5);\nassert.ok(Math.abs(stops) < 1e-9);\nconsole.log(passes, Math.abs(stops).toFixed(6));",
+      "executed": true,
+      "output": "5 0.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The events stay. The ball gives 1 `contactBegin` event while it passes.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetSolverGroups(world, ballShape, { membership: 1, filter: 0 });\nfor (let i = 0; i < 10; i++) step(world, 1 / 60);\nconst begins = drainEvents(world).filter((e) => e.type === 'contactBegin').length;\nassert.equal(begins, 1);\nconsole.log(begins);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Solver groups do not hide a collider from detection. `findContacts` still reports 1 contact.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetSolverGroups(world, a, { membership: 0, filter: 0 });\nconst count = findContacts(world).length;\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` changes the unrelated collider of world `b` to membership 2.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetSolverGroups(b, ca, { membership: 2, filter: 2 });\nconst { membership } = getCollider(b, cb).solverGroups;\nassert.equal(membership, 2);\nassert.equal(getCollider(a, ca).solverGroups, undefined);\nconsole.log(membership);",
+      "executed": true,
+      "output": "2"
+    }
+  ],
+  "seeAlsoText": "See [`setCollisionGroups`](setCollisionGroups.md) to remove the contact also, [`setActiveHooks`](setActiveHooks.md) for a filter function, and [`step`](step.md).",
+  "seeAlso": [
+    "setCollisionGroups",
+    "setActiveHooks",
+    "step"
+  ]
+}

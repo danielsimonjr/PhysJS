@@ -1,31 +1,55 @@
 {
-  "definition": "RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their original state.",
+  "usage": "new AncfShellImpactError(reason, accepted, rejected, elapsed, cause?)",
+  "definition": "`new AncfShellImpactError(reason, accepted, rejected, elapsed, cause?)` is the error that `stepAdaptiveCoupledAncfShell` throws when it cannot divide a shell impact into steps that succeed.",
   "details": [
-    "Inspect the readonly reason property ('minimum-step' | 'attempt-limit' | 'no-progress') to diagnose why subdivision stopped.",
-    "Exposes accepted and rejected substep counts plus elapsed time in seconds before the failure.",
-    "Preserves an optional underlying cause via the standard Error cause option."
+    "The class extends `RangeError`. Its `name` is `\"AncfShellImpactError\"`.",
+    "`reason` is `\"minimum-step\"` when a step at the smallest size still fails, `\"attempt-limit\"` when `maxAttempts` is used up, and `\"no-progress\"` when the time cannot advance.",
+    "The world and the shell keep their state from before the call. The results are written only after the full interval succeeds.",
+    "`cause` is the error of the last trial step, when that step failed in a solver or in a contact sweep. If not, it is `undefined`.",
+    "The message has the reason and the numbers of accepted and rejected steps."
   ],
+  "members": {
+    "reason": "`\"minimum-step\"`, `\"attempt-limit\"` or `\"no-progress\"`.",
+    "accepted": "Number of steps that succeeded before the error. Their results are discarded.",
+    "rejected": "Number of steps that were tried and rejected.",
+    "elapsed": "Time in seconds that the accepted steps covered.",
+    "name": "`\"AncfShellImpactError\"`."
+  },
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, AncfShellImpactError, createAncfShellCoupling, createSparseAncfShell, createWorld, getPosition, stepAdaptiveCoupledAncfShell } from '@danielsimonjr/physjs';",
   "examples": [
     {
-      "title": "Inspect Error Properties",
-      "description": "Construct an AncfShellImpactError and inspect its diagnostic fields.",
-      "input": "import { AncfShellImpactError } from '@danielsimonjr/physjs';\n\nconst err = new AncfShellImpactError('minimum-step', 4, 2, 0.005);\n({ name: err.name, reason: err.reason, accepted: err.accepted, rejected: err.rejected, elapsed: err.elapsed, message: err.message });",
-      "output": "{\"name\":\"AncfShellImpactError\",\"reason\":\"minimum-step\",\"accepted\":4,\"rejected\":2,\"elapsed\":0.005,\"message\":\"ANCF impact subdivision failed (minimum-step) after 4 accepted and 2 rejected steps\"}",
-      "executed": true
+      "section": "Basic Examples",
+      "description": "Make the error and read its fields.",
+      "input": "const error = new AncfShellImpactError('minimum-step', 4, 2, 0.005);\nconst { name, message, elapsed } = error;\nassert.equal(name, 'AncfShellImpactError');\nassert.equal(message, 'ANCF impact subdivision failed (minimum-step) after 4 accepted and 2 rejected steps');\nassert.equal(elapsed, 0.005);\nconsole.log(message, '|', elapsed);",
+      "executed": true,
+      "output": "ANCF impact subdivision failed (minimum-step) after 4 accepted and 2 rejected steps | 0.005"
+    },
+    {
+      "section": "Scope",
+      "description": "Catch the error of a ball that moves toward a shell. Only 3 attempts of 0.001 s are allowed, so the solver covers 0.003 s of the interval.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst corners = [[0, 0], [1, 0], [1, 1], [0, 1]];\nconst shell = createSparseAncfShell({\n  nodes: corners.map(([x, y]) => ({\n    position: [x - 0.32, y - 0.35, 0],\n    gradientX: [1, 0, 0],\n    gradientY: [0, 1, 0],\n    gradientZ: [0, 0, 1],\n    fixed: Array(12).fill(true),\n  })),\n  elements: [{\n    nodes: [0, 1, 2, 3],\n    lengthX: 1,\n    lengthY: 1,\n    formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6e6, poisson: 0.2 }],\n  }],\n  sphereContact: { surface: 'triangles', normalStiffness: 62500, spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }] },\n});\nconst ball = addBody(world, { type: 'dynamic', mass: 0.25, inertia: [6.25e-5, 6.25e-5, 6.25e-5], position: [0, 0, 0.08], linearVelocity: [0, 0, -6] });\nconst coupling = createAncfShellCoupling(world, shell, [{ body: ball, sphere: 0 }]);\nlet caught;\ntry {\n  stepAdaptiveCoupledAncfShell(coupling, 0.026, { maxStep: 0.001, maxAttempts: 3 });\n} catch (error) {\n  caught = error;\n}\nassert.ok(caught instanceof AncfShellImpactError);\nassert.equal(caught.reason, 'attempt-limit');\nassert.equal(caught.accepted, 3);\nassert.ok(Math.abs(caught.elapsed - 0.003) < 1e-12);\nconsole.log(caught.reason, caught.accepted, caught.elapsed.toFixed(6));",
+      "executed": true,
+      "output": "attempt-limit 3 0.003000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The ball and the time do not change after the error. The height stays 0.08 m and the time stays 0 s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst corners = [[0, 0], [1, 0], [1, 1], [0, 1]];\nconst shell = createSparseAncfShell({\n  nodes: corners.map(([x, y]) => ({\n    position: [x - 0.32, y - 0.35, 0],\n    gradientX: [1, 0, 0],\n    gradientY: [0, 1, 0],\n    gradientZ: [0, 0, 1],\n    fixed: Array(12).fill(true),\n  })),\n  elements: [{\n    nodes: [0, 1, 2, 3],\n    lengthX: 1,\n    lengthY: 1,\n    formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6e6, poisson: 0.2 }],\n  }],\n  sphereContact: { surface: 'triangles', normalStiffness: 62500, spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }] },\n});\nconst ball = addBody(world, { type: 'dynamic', mass: 0.25, inertia: [6.25e-5, 6.25e-5, 6.25e-5], position: [0, 0, 0.08], linearVelocity: [0, 0, -6] });\nconst coupling = createAncfShellCoupling(world, shell, [{ body: ball, sphere: 0 }]);\nlet threw = false;\ntry {\n  stepAdaptiveCoupledAncfShell(coupling, 0.026, { maxStep: 0.001, maxAttempts: 3 });\n} catch (error) {\n  threw = error instanceof AncfShellImpactError;\n}\nconst state = [getPosition(world, ball)[2], world.time, shell.time];\nassert.equal(threw, true);\nassert.deepEqual(state, [0.08, 0, 0]);\nconsole.log(threw, state);",
+      "executed": true,
+      "output": "true [0.08,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Step limits that are out of range throw a plain `RangeError`, not this class. Here `minStep` is greater than the interval.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst corners = [[0, 0], [1, 0], [1, 1], [0, 1]];\nconst shell = createSparseAncfShell({\n  nodes: corners.map(([x, y]) => ({\n    position: [x - 0.32, y - 0.35, 0],\n    gradientX: [1, 0, 0],\n    gradientY: [0, 1, 0],\n    gradientZ: [0, 0, 1],\n    fixed: Array(12).fill(true),\n  })),\n  elements: [{\n    nodes: [0, 1, 2, 3],\n    lengthX: 1,\n    lengthY: 1,\n    formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6e6, poisson: 0.2 }],\n  }],\n  sphereContact: { surface: 'triangles', normalStiffness: 62500, spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }] },\n});\nconst ball = addBody(world, { type: 'dynamic', mass: 0.25, inertia: [6.25e-5, 6.25e-5, 6.25e-5], position: [0, 0, 0.08], linearVelocity: [0, 0, -6] });\nconst coupling = createAncfShellCoupling(world, shell, [{ body: ball, sphere: 0 }]);\nlet caught;\ntry {\n  stepAdaptiveCoupledAncfShell(coupling, 0.026, { minStep: 1 });\n} catch (error) {\n  caught = error;\n}\nconst checks = [caught instanceof RangeError, caught instanceof AncfShellImpactError];\nassert.deepEqual(checks, [true, false]);\nconsole.log(checks, caught.message);",
+      "executed": true,
+      "output": "[true,false] Invalid ANCF shell impact step limits"
     }
   ],
+  "seeAlsoText": "See [`stepAdaptiveCoupledAncfShell`](stepAdaptiveCoupledAncfShell.md), which throws this error, [`createAncfShellCoupling`](createAncfShellCoupling.md), and [`AdaptiveStepError`](AdaptiveStepError.md) for continuum models without impacts.",
   "seeAlso": [
-    {
-      "name": "AdaptiveStepError",
-      "member": "report"
-    },
-    {
-      "name": "AncfShellImpactError",
-      "member": "reason"
-    },
-    {
-      "name": "AncfShellImpactError",
-      "member": "elapsed"
-    }
+    "stepAdaptiveCoupledAncfShell",
+    "createAncfShellCoupling",
+    "AdaptiveStepError"
   ]
 }

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1192`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-patch.ts#L1192)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1297`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-patch.ts#L1297)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Create step hooks for Box3D-style hull and terrain contact patches. Rebuild afte
 import { box3DContactHooks } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function box3DContactHooks(world: World, options?: Box3DContactOptions): StepHooks
@@ -30,13 +32,13 @@ function box3DContactHooks(world: World, options?: Box3DContactOptions): StepHoo
 
 ## See Also
 
-[`Box3DContactOptions`](Box3DContactOptions.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md) · [`BoxBodyHit`](BoxBodyHit.md)
+[`Box3DContactOptions`](Box3DContactOptions.md) · [`Box3DMixCallback`](Box3DMixCallback.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1192`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-patch.ts#L1192)
+- Source [`functions/src/box-patch.ts#L1297`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-patch.ts#L1297)
 
 <!-- END GENERATED -->

@@ -24,7 +24,12 @@ export interface AncfCableHingeReaction {
   readonly forceOnOther: number[];
 }
 
-export function hingeInput(rest: Float64Array, free: number[], input: readonly AncfCableHinge[]) {
+export function hingeInput(
+  rest: Float64Array,
+  free: number[],
+  input: readonly AncfCableHinge[],
+  dofsPerNode: 6 | 7 = 6
+) {
   if (!Array.isArray(input)) throw new TypeError('Expected cable hinges');
   const available = new Set(free);
   const seen = new Set<number>();
@@ -35,14 +40,14 @@ export function hingeInput(rest: Float64Array, free: number[], input: readonly A
         throw new RangeError('Expected at least two cable hinge nodes');
       const nodes = Array.from(h.nodes);
       for (const [j, i] of nodes.entries()) {
-        if (!Number.isSafeInteger(i) || i < 0 || 6 * i >= rest.length || seen.has(i))
+        if (!Number.isSafeInteger(i) || i < 0 || dofsPerNode * i >= rest.length || seen.has(i))
           throw new RangeError('Expected distinct cable hinge nodes');
         seen.add(i);
         if (j)
           for (let k = 0; k < 3; k++) {
-            if (!available.has(6 * i + k))
+            if (!available.has(dofsPerNode * i + k))
               throw new RangeError('Only the primary hinge node can have a position restraint');
-            if (rest[6 * i + k] !== rest[6 * nodes[0]! + k])
+            if (rest[dofsPerNode * i + k] !== rest[dofsPerNode * nodes[0]! + k])
               throw new RangeError('Cable hinge nodes must have coincident reference positions');
           }
       }
@@ -51,12 +56,13 @@ export function hingeInput(rest: Float64Array, free: number[], input: readonly A
   );
 }
 
-export function checkHinges(c: Pick<Cable, 'hinges' | 'displacement'>) {
+export function checkHinges(c: Pick<Cable, 'hinges' | 'displacement' | 'dofsPerNode'>) {
+  const stride = c.dofsPerNode;
   for (const { nodes } of c.hinges ?? []) {
-    const primary = 6 * nodes[0]!;
+    const primary = stride * nodes[0]!;
     for (let j = 1; j < nodes.length; j++)
       for (let k = 0; k < 3; k++)
-        if (c.displacement[primary + k] !== c.displacement[6 * nodes[j]! + k])
+        if (c.displacement[primary + k] !== c.displacement[stride * nodes[j]! + k])
           throw new RangeError('Inconsistent cable hinge position');
   }
 }
@@ -64,11 +70,12 @@ export function checkHinges(c: Pick<Cable, 'hinges' | 'displacement'>) {
 /** Read one row per branch pair after a converged step or static solve.
  * The joint has no intrinsic moment and permits independent rotations. */
 export function ancfCableHingeReactions(c: Cable): AncfCableHingeReaction[] {
+  const stride = c.dofsPerNode;
   return (c.hinges ?? []).flatMap(({ nodes }, hinge) => {
     const primary = nodes[0]!,
-      i = 6 * primary;
+      i = stride * primary;
     return nodes.slice(1).map((other) => {
-      const forceOnOther = Array.from(c.reaction.slice(6 * other, 6 * other + 3));
+      const forceOnOther = Array.from(c.reaction.slice(stride * other, stride * other + 3));
       return {
         hinge,
         primary,
@@ -88,15 +95,16 @@ export function ancfCableHingeReactions(c: Cable): AncfCableHingeReaction[] {
 // with T, loads with Tᵀ, and the consistent mass and tangent with Tᵀ A T.
 export function hingeCoordinates(c: Cable) {
   checkHinges(c);
+  const stride = c.dofsPerNode;
   const n = c.rest.length;
   const parent = new Map<number, number>();
   for (const { nodes } of c.hinges!)
     for (let j = 1; j < nodes.length; j++)
       for (let k = 0; k < 3; k++) {
-        const i = 6 * nodes[j]! + k;
+        const i = stride * nodes[j]! + k;
         if (c.prescribed[i] !== 0)
           throw new RangeError('Only the primary hinge node can have a position restraint');
-        parent.set(i, 6 * nodes[0]! + k);
+        parent.set(i, stride * nodes[0]! + k);
       }
   function move(a: Float64Array, sign: number) {
     const b = a.slice();

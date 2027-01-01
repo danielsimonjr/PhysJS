@@ -184,6 +184,8 @@ interface PointRows {
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
   centralPatch?: true;
+  /** Friction acts at this point instead of the patch centroid. */
+  pointFriction?: true;
   arms?: Arms;
   recycled?: true;
   readonly resistance: RollingBlock<Row>[];
@@ -524,6 +526,8 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly restOffset: number;
         readonly interleave: boolean;
         readonly moving?: true;
+        /** Solve Coulomb friction per point, without a separate twist limit. */
+        readonly pointFriction?: true;
       };
   /** Additional world surface velocity of A relative to B, in m/s. Only the
    * tangent component contributes, alongside collider-local conveyor speeds. */
@@ -829,12 +833,13 @@ export function prepareConstraints(
       (warmStart || coldStart) && patch && !patch.recycled && !(frame?.spatial && frame.index)
         ? new Map(Array.from(new Set(patch.sources), (source) => [source, previous(source)]))
         : undefined;
-    const center = patch
-      ? scale(
-          m.points.reduce((sum, p) => add(sum, p.position), ZERO3()),
-          1 / m.points.length
-        )
-      : undefined;
+    const center =
+      patch && !patch.pointFriction
+        ? scale(
+            m.points.reduce((sum, p) => add(sum, p.position), ZERO3()),
+            1 / m.points.length
+          )
+        : undefined;
     const arms =
       patch && frame?.spatial
         ? m.points.map((p) => frame.anchors.get(p.position)!.arms)
@@ -1046,7 +1051,7 @@ export function prepareConstraints(
         t1,
         center ?? point.position,
         () => smcTargetT1,
-        contactArms ?? held ?? centralArms ?? sample?.arms
+        contactArms ?? held ?? (center ? centralArms : arms?.[index]) ?? sample?.arms
       );
       const rawT2 = patchRow(
         a,
@@ -1054,7 +1059,7 @@ export function prepareConstraints(
         t2,
         center ?? point.position,
         () => smcTargetT2,
-        contactArms ?? held ?? centralArms ?? sample?.arms
+        contactArms ?? held ?? (center ? centralArms : arms?.[index]) ?? sample?.arms
       );
       const finishTangent = (row: Row): Row => {
         if (smcPair && !smcInfo) return { ...row, mass: 0, target: 0 };
@@ -1078,6 +1083,7 @@ export function prepareConstraints(
       if (patch) {
         p.centralPatch = true;
         p.rollingAfterMotion = true;
+        if (patch.pointFriction) p.pointFriction = true;
       }
       if (rebound !== undefined) p.rebound = rebound;
       if (nsc && witnesses) p.nsc = nscBlock(nsc, witnesses, p.normal, p.tangents);
@@ -1118,7 +1124,7 @@ export function prepareConstraints(
       }
       return p;
     });
-    if (priorByFace && !coldStart) {
+    if (priorByFace && !coldStart && !patch?.pointFriction) {
       // Tangent shares describe one central force. Carry the whole impulse
       // while an anchor survives, even if another corner changed triangles.
       const survivor = rows.find((p) => p.persisted);
@@ -1495,6 +1501,13 @@ const project = (row: Row, lo: number, hi: number, target = row.target) => {
  * the same force and torque in reports and warm starts. */
 function solvePatchFriction(points: PointRows[]) {
   const first = points[0]!;
+  if (first.pointFriction) {
+    for (const p of points) {
+      sweepResistance(p, rowSpeed, applyResistance);
+      solveTangents(p);
+    }
+    return;
+  }
   const [x, y] = first.tangents;
   // Every twist row has the same axis and angular response. Clip warm
   // shares first, then sweep to the total lever-arm-weighted limit.

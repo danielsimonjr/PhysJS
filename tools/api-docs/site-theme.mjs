@@ -25,5 +25,5 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 *:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 code, pre { font-family: Menlo, Monaco, Consolas, 'Courier New', monospace; }
-code { background: var(--code-bg); padding: 0.12em 0.35em; border-radius: 4px; font-size: 0.9em; }
+code { background: var(--code-bg); padding: 0.2em 0.4em; border-radius: 0.8em; font-size: 0.875rem; }
 `;

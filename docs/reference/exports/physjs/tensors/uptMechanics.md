@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L31)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tensor.ts#L31)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Bind the current body to UPT classical mechanics scalar ASTs, in axis order then
 import { uptMechanics } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function uptMechanics(world: World, body: BodyHandle): UptObservation[]
@@ -37,6 +39,6 @@ function uptMechanics(world: World, body: BodyHandle): UptObservation[]
 - [Public API index](../../../API.md)
 - [Tensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tensor.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L31)
+- Source [`functions/src/tensor.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tensor.ts#L31)
 
 <!-- END GENERATED -->

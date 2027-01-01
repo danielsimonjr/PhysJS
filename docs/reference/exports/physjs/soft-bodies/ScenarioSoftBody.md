@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L104)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario.ts#L104)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Soft body definition in a scenario.
 import type { ScenarioSoftBody } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftBody
@@ -86,6 +88,6 @@ interface ScenarioSoftBody
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L104)
+- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario.ts#L104)
 
 <!-- END GENERATED -->

@@ -1,0 +1,67 @@
+{
+  "usage": "visitOverlaps(world, shape, position, visitor, rotation?, filter?)",
+  "definition": "`visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a given pose, until the visitor returns `false`.",
+  "details": [
+    "`visitor` gets the collider handle and the body handle. It returns `true` to continue and `false` to stop. Another value throws a `TypeError`.",
+    "The result is `{ visited, stopped }`: the number of calls, and `true` when the visitor stopped the search.",
+    "The calls are in collider order. The search is lazy: colliders after a stop are not tested.",
+    "The test uses the exact shapes, not only the bounding boxes. A touch counts as an overlap.",
+    "`rotation` is a quaternion `[w, x, y, z]` in 3-D and `[angle]` about +z, in radians, in 2-D. The default is no rotation.",
+    "The shape must have the dimension of the world. It is not added to the world and gives no contacts or events.",
+    "`filter` can exclude a body, a collider, sensors, or body types, and can hold `flags`, `groups` and a `predicate`. Disabled colliders are never found.",
+    "Sensors are found, unless the filter excludes them.",
+    "The hits and the visitor calls give collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, overlap, visitOverlaps } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Collect the colliders that a circle of radius 5 m around `[7, 0]` overlaps.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst found = [];\nconst result = visitOverlaps(world, { type: 'circle', radius: 5 }, [7, 0], (collider) => {\n  found.push(collider);\n  return true;\n});\nassert.deepEqual(found, [near, mid]);\nassert.deepEqual(found, [1, 2]);\nassert.deepEqual(result, { visited: 2, stopped: false });\nconsole.log(found, result);",
+      "executed": true,
+      "output": "[1,2] {\"visited\":2,\"stopped\":false}"
+    },
+    {
+      "section": "Scope",
+      "description": "Stop at the first overlap. The visitor is called 1 time.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst result = visitOverlaps(world, { type: 'circle', radius: 50 }, [0, 0], () => false);\nassert.deepEqual(result, { visited: 1, stopped: true });\nconsole.log(result);",
+      "executed": true,
+      "output": "{\"visited\":1,\"stopped\":true}"
+    },
+    {
+      "section": "Scope",
+      "description": "A turned rectangle reaches a collider that the same rectangle without a turn does not reach. The counts are 0 and 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddCollider(world, addBody(world, { type: 'static', position: [0, 4] }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst bar = { type: 'rectangle', halfExtents: [4, 0.5] };\nconst flat = visitOverlaps(world, bar, [0, 0], () => true).visited;\nconst upright = visitOverlaps(world, bar, [0, 0], () => true, [Math.PI / 2]).visited;\nassert.deepEqual([flat, upright], [0, 1]);\nconsole.log([flat, upright]);",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`overlap` returns the same colliders as a list.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst probe = { type: 'circle', radius: 5 };\nconst found = [];\nvisitOverlaps(world, probe, [7, 0], (collider) => found.push(collider) > 0);\nconst list = overlap(world, probe, [7, 0]);\nassert.deepEqual(found, list);\nassert.equal(list.length, 2);\nconsole.log(list.length);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A visitor without a return value throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet message = '';\ntry {\n  visitOverlaps(world, { type: 'circle', radius: 50 }, [0, 0], () => {});\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'TypeError: overlap visitor must return a boolean');\nconsole.log(message);",
+      "executed": true,
+      "output": "TypeError: overlap visitor must return a boolean"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle 1 that the visitor gets also names the unrelated first collider of another world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst other = createWorld({ dims: 2 });\naddCollider(other, addBody(other, { type: 'static' }), { shape: { type: 'circle', radius: 9 }, density: 1 });\nlet handle;\nvisitOverlaps(world, { type: 'circle', radius: 50 }, [0, 0], (collider) => {\n  handle = collider;\n  return false;\n});\nconst { radius } = getCollider(other, handle).shape;\nassert.deepEqual([handle, radius], [1, 9]);\nconsole.log(handle, radius);",
+      "executed": true,
+      "output": "1 9"
+    }
+  ],
+  "seeAlsoText": "See [`overlap`](overlap.md) for a list, [`visitPointHits`](visitPointHits.md) for a point, [`visitAabb`](visitAabb.md) for bounding boxes, and [`shapeCast`](shapeCast.md) for a moving shape.",
+  "seeAlso": [
+    "overlap",
+    "visitPointHits",
+    "visitAabb",
+    "shapeCast"
+  ]
+}

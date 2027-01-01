@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/numeric.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/numeric.ts#L7)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/numeric.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/numeric.ts#L7)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A caller-supplied output buffer: an array or a typed array.
 import type { NumericOutput } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface NumericOutput
@@ -42,6 +44,6 @@ interface NumericOutput
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/numeric.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/numeric.ts#L7)
+- Source [`core/src/types/numeric.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/numeric.ts#L7)
 
 <!-- END GENERATED -->

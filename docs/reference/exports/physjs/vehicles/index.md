@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-109 public exports in category **Vehicles**.
+119 public exports in category **Vehicles**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -25,12 +25,14 @@
 | [`DifferentialLocks`](DifferentialLocks.md) | interface | Commanded clutch capacity fractions. Omitted commands release the lock for this step. |
 | [`DrivenAxleOptions`](DrivenAxleOptions.md) | interface | One driven axle with an ideal final reduction and a symmetric differential. |
 | [`getVehicleAntiRollState`](getVehicleAntiRollState.md) | function | Read the installed axle bars once each, with world reactions and energy. |
+| [`getVehicleRockerBogieState`](getVehicleRockerBogieState.md) | function | Read live rocker/bogie pitch angles, wheel centers, bearing reactions and differential bar torque. |
 | [`getVehicleState`](getVehicleState.md) | function | Read the initialized vehicle state. |
 | [`getVehicleSteeringState`](getVehicleSteeringState.md) | function | Read physical wheel headings, tie-rod reactions and equivalent pinion torque. |
 | [`getVehicleSuspensionState`](getVehicleSuspensionState.md) | function | Read four suspension states in the same order as applyVehicle(). |
 | [`HalfShaftOptions`](HalfShaftOptions.md) | interface | Transverse half-shaft from a differential side gear to the existing wheel. |
 | [`MappedPowertrain`](MappedPowertrain.md) | interface | Reusable controller. All evolving fields are contained in the serializable state. |
 | [`MappedPowertrainOptions`](MappedPowertrainOptions.md) | interface | Reduction ratios are input speed divided by output speed. |
+| [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) | interface | Multi-axle input where wheelbase, frontDrive and frontBrake derive automatically from axles. |
 | [`PowertrainInput`](PowertrainInput.md) | interface | *Unverified: no doc comment* |
 | [`PowertrainState`](PowertrainState.md) | interface | *Unverified: no doc comment* |
 | [`PowertrainTelemetry`](PowertrainTelemetry.md) | interface | *Unverified: no doc comment* |
@@ -63,6 +65,7 @@
 | [`VehicleAxleLink`](VehicleAxleLink.md) | interface | *Unverified: no doc comment* |
 | [`VehicleAxleLinkOptions`](VehicleAxleLinkOptions.md) | interface | *Unverified: no doc comment* |
 | [`VehicleAxleLinkState`](VehicleAxleLinkState.md) | interface | *Unverified: no doc comment* |
+| [`VehicleAxleOptions`](VehicleAxleOptions.md) | interface | Configuration of one left/right wheel axle in chassis coordinates (+Z forward, +Y up). |
 | [`VehicleAxles`](VehicleAxles.md) | interface | *Unverified: no doc comment* |
 | [`VehicleCardan`](VehicleCardan.md) | interface | *Unverified: no doc comment* |
 | [`VehicleCardanOptions`](VehicleCardanOptions.md) | interface | *Unverified: no doc comment* |
@@ -76,10 +79,16 @@
 | [`VehicleMacPherson`](VehicleMacPherson.md) | interface | *Unverified: no doc comment* |
 | [`VehicleMacPhersonOptions`](VehicleMacPhersonOptions.md) | interface | All points are [outboard, up, forward] in metres from the assembled hub. Inertias are principal moments in initial chassis axes at the speci |
 | [`VehicleMacPhersonState`](VehicleMacPhersonState.md) | interface | *Unverified: no doc comment* |
-| [`VehicleOptions`](VehicleOptions.md) | interface | Four equal tyres on a rectangular footprint, local forward +Z and up +Y. |
+| [`VehicleOptions`](VehicleOptions.md) | interface | Multi-axle wheeled vehicle configuration (2 or more axles), local forward +Z and up +Y. |
 | [`VehiclePitman`](VehiclePitman.md) | interface | *Unverified: no doc comment* |
 | [`VehiclePitmanOptions`](VehiclePitmanOptions.md) | interface | *Unverified: no doc comment* |
 | [`VehiclePitmanState`](VehiclePitmanState.md) | interface | *Unverified: no doc comment* |
+| [`VehicleRockerBogie`](VehicleRockerBogie.md) | interface | Installed physical rocker-bogie suspension handles and wheel-to-arm hub bindings. |
+| [`VehicleRockerBogieLinkOptions`](VehicleRockerBogieLinkOptions.md) | interface | Configuration of one rocker or bogie link arm (mirrored symmetrically across ±X). |
+| [`VehicleRockerBogieOptions`](VehicleRockerBogieOptions.md) | interface | Physical 6-wheel rocker-bogie linkage with a bilateral differential bar between left and right rockers. |
+| [`VehicleRockerBogieSideHandles`](VehicleRockerBogieSideHandles.md) | interface | Handles for one side (left or right) of the rocker-bogie linkage. |
+| [`VehicleRockerBogieSideState`](VehicleRockerBogieSideState.md) | interface | Live kinematic and bearing-reaction telemetry for one side of the rocker-bogie linkage. |
+| [`VehicleRockerBogieState`](VehicleRockerBogieState.md) | interface | Live state of the physical rocker-bogie linkage and differential bar. |
 | [`VehicleShaftDrive`](VehicleShaftDrive.md) | interface | Internal mechanism owned by a vehicle. Read and replace state via getVehicleState and setVehicleState. |
 | [`VehicleShaftDriveOptions`](VehicleShaftDriveOptions.md) | interface | Optional crank, turbine, stepped transmission and open differentials. All engine and transmission speeds below use rad/s. Vehicle torqueCurv |
 | [`VehicleShaftDriveState`](VehicleShaftDriveState.md) | interface | Complete integration memory except the four wheel states, held by VehicleState. |
@@ -90,6 +99,7 @@
 | [`VehicleSpinTransport`](VehicleSpinTransport.md) | interface | *Unverified: no doc comment* |
 | [`VehicleState`](VehicleState.md) | interface | A detached, JSON-serializable controller checkpoint. Save alongside the world snapshot. |
 | [`VehicleSteeringColumn`](VehicleSteeringColumn.md) | interface | *Unverified: no doc comment* |
+| [`VehicleSteeringMode`](VehicleSteeringMode.md) | type | Multi-axle steering kinematics mode. |
 | [`VehicleSteeringOptions`](VehicleSteeringOptions.md) | interface | Front geometry measured in chassis axes at the initial suspension pose. |
 | [`VehicleSteeringRack`](VehicleSteeringRack.md) | interface | *Unverified: no doc comment* |
 | [`VehicleSteeringRotor`](VehicleSteeringRotor.md) | interface | *Unverified: no doc comment* |

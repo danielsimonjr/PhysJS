@@ -38,7 +38,7 @@ For each candidate source element of nominal length L, divide it into n = ceil(L
 
 ### Friction for nearly parallel spans
 
-The nodal slope has no twist degree of freedom. The [point-contact spin fit](ANCF_CONTACT.md#geometry-and-angular-balance) observes rotation of the line of centers when the material tangents are nearly parallel. Here that observation is restricted to the missing common spin. This preserves axial slip even for exactly parallel cables. Let tᵢ be unit tangents, n the normal, d the centerline distance, Δ = d n, v the relative material velocity B minus A and P(x) = I − x xᵀ for a unit vector. Use
+The nodal slope has no twist degree of freedom, and line contact does not read the optional twist coordinate of a [7-DOF cable](ANCF_CABLES.md#optional-cable-torsion-7-dof-mode). The [point-contact spin fit](ANCF_CONTACT.md#geometry-and-angular-balance) observes rotation of the line of centers when the material tangents are nearly parallel. Here that observation is restricted to the missing common spin. This preserves axial slip even for exactly parallel cables. Let tᵢ be unit tangents, n the normal, d the centerline distance, Δ = d n, v the relative material velocity B minus A and P(x) = I − x xᵀ for a unit vector. Use
 
 ```text
 b = (t_A + sign(t_A · t_B) t_B) / 2

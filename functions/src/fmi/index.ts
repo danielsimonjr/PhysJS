@@ -42,8 +42,16 @@ export {
 export * from './frames';
 export {
   exportFmi3Scenario,
+  type Fmi3ControllerPort,
   type Fmi3ExportOptions,
   type Fmi3ExportPort,
+  type Fmi3FluidPort,
+  type Fmi3HydraulicPort,
+  type Fmi3HydraulicRailPort,
   type Fmi3LinkPort,
+  type Fmi3SoftBodyPort,
+  type Fmi3SoilPort,
+  type Fmi3SoilProbe,
+  type Fmi3SubsystemPort,
 } from './export';
 export { exportFmi3ModelExchange } from './export-exchange';

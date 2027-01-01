@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L80)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/adaptive.ts#L80)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Error and step controls for adaptive integration.
 import type { AdaptiveStepOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AdaptiveStepOptions
@@ -70,6 +72,6 @@ interface AdaptiveStepOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L80)
+- Source [`functions/src/continuum/adaptive.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/adaptive.ts#L80)
 
 <!-- END GENERATED -->

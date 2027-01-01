@@ -2,7 +2,7 @@
 import { add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
 import { finite, scalar, vector } from './common';
 import { InvalidDeformation } from './nonlinear';
-import type { Structure, StructuralElement } from './structure';
+import type { Structure } from './structure';
 
 export const edges = [
   [0, 1],
@@ -42,12 +42,13 @@ export interface TetraGeometry {
   }[];
 }
 
-function values(l: Vec, quadratic: boolean) {
+export function tetraWeights(l: Vec, quadratic: boolean) {
   if (!quadratic) return [...l];
   return [...l.map((x) => x * (2 * x - 1)), ...edges.map(([i, j]) => 4 * l[i]! * l[j]!)];
 }
+const values = tetraWeights;
 
-function derivatives(l: Vec, quadratic: boolean) {
+export function tetraDerivatives(l: Vec, quadratic: boolean) {
   if (!quadratic) return natural;
   return [
     ...natural.map((g, i) => scale(g, 4 * l[i]! - 1)),
@@ -56,6 +57,7 @@ function derivatives(l: Vec, quadratic: boolean) {
     ),
   ];
 }
+const derivatives = tetraDerivatives;
 
 const vertexGradients = corners.map((i) =>
   derivatives(
@@ -271,7 +273,7 @@ function getElement(s: TetraMesh, index: number) {
 }
 
 export function tetraGradients(
-  element: Extract<StructuralElement, { type: 'tetra' }>,
+  element: { readonly gradients: Matrix; readonly quadratic?: TetraGeometry },
   l: Vec,
   stress = false
 ) {
@@ -336,7 +338,7 @@ export function tetraPoint(s: TetraMesh, index: number, coordinates: Vec) {
 }
 
 // Degree-five triangle quadrature, with positive normalized weights.
-const triangle = [
+export const triangleQuadrature = [
   { l: [1 / 3, 1 / 3, 1 / 3], w: 0.225 },
   ...axes.map((i) => ({
     l: axes.map((k) => (i === k ? 0.05971587178977 : 0.470142064105115)),
@@ -347,6 +349,7 @@ const triangle = [
     w: 0.125939180544827,
   })),
 ];
+const triangle = triangleQuadrature;
 
 /** Equivalent nodal forces in element order (xyz triples) on the reference
  * face opposite the given local corner. Positive pressure points inward.

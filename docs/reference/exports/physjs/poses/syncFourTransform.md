@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L11)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L11)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Retain binary64 precision and trigger fourJS dirty hooks.
 import { syncFourTransform } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function syncFourTransform(world: World, body: BodyHandle, target: FourTransform): void
@@ -37,6 +39,6 @@ function syncFourTransform(world: World, body: BodyHandle, target: FourTransform
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L11)
+- Source [`functions/src/poses.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L11)
 
 <!-- END GENERATED -->

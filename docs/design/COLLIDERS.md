@@ -1,6 +1,6 @@
 # Colliders, sensors and terrain
 
-Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid.
+Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid; use `convexPolygon`, `convexHull`, `roundedPolygon`, `roundedTriangle`, `roundedConvexHull` or `frustumHull` to centre arbitrary point clouds automatically.
 
 ## Interaction controls
 
@@ -558,6 +558,11 @@ The five moving cases use `movingSupports: true`, `oneSided: true`, warm startin
 | Hull on tilting sheet | 35/40 | 0.65 mm | 0.011 m/s |
 
 These are upper bounds over both bodies. The first four cases matched the native recycling schedule and persisted point counts on every frame. Total normal impulse differed by less than 0.0000004 N·s per step and the free plate test conserved linear momentum within 10⁻¹² kg·m/s. In the hull test, a triangle can leave current detection before Box3D releases the footprint. Eight frame-level recycling decisions differed, with up to one point of persistence difference and less than 0.00075 N·s of normal impulse difference per step.
+
+For rotating supports beyond 10 degrees or multi-material/multi-slope meshes, `box3DContactHooks` also provides two opt-in controls (both off/merged by default to preserve Box3D 0.1.0 trace parity):
+
+- `persistMovingPatches: true` (requires `movingSupports: true`): co-rotates cached mesh normals and anchor frames with the moving support so persistence depends only on relative solid-to-support rotation/slip, and recycles clusters independently rather than all-or-nothing. A triangle that leaves detection, or that a filter or `preSolve` rejects, forces a fresh clip of its cluster.
+- `splitResponse: 'merged' | 'cluster' | 'material'` (default `'merged'`): `'cluster'` averages friction, restitution and conveyor velocity independently per slope/normal cluster, and `'material'` additionally partitions coplanar seams by effective material, belt velocity and `userMaterialId` so opposing belts or dissimilar friction zones apply independent impulses. When `'material'` yields more than one patch, Coulomb friction is solved at each contact point and the patch has no separate twist limit.
 
 #### Several Box3D solves per contact update
 

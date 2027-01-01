@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:542`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L542)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:542`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L542)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Initialize the nodes and elements of a sparse spatial beam.
 import { createSparseSpatialBeam } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createSparseSpatialBeam(options: SpatialBeamInput): SparseSpatialBeam
@@ -37,6 +39,6 @@ function createSparseSpatialBeam(options: SpatialBeamInput): SparseSpatialBeam
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L542`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L542)
+- Source [`functions/src/continuum/spatial-beam.ts#L542`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L542)
 
 <!-- END GENERATED -->

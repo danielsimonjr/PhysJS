@@ -38,10 +38,17 @@ import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snaps
 import { getShellTireState, setShellTireState, type ShellTireState } from './shell-tire';
 import { resolveMachines, bindMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
-import { hydraulicResponse, type HydraulicState, type HydraulicRailState } from './hydraulics';
+import {
+  hydraulicResponse,
+  type HydraulicState,
+  type HydraulicRailOptions,
+  type HydraulicRailState,
+} from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {
   active: number[];
+  mixDepth?: Float64Array;
+  composition?: Float64Array;
 };
 type State =
   | { type: 'rayVehicle'; state: RayVehicleState }
@@ -86,8 +93,18 @@ interface Checkpoint {
 }
 
 function packGrid(s: Soil): Grid {
-  const { time, rest, sinkage, rut, pressure, shear } = s;
-  return { time, rest, sinkage, rut, pressure, shear, active: [...s.active] };
+  const { time, rest, sinkage, rut, pressure, shear, mixDepth, composition } = s;
+  return {
+    time,
+    rest,
+    sinkage,
+    rut,
+    pressure,
+    shear,
+    active: [...s.active],
+    ...(mixDepth && { mixDepth }),
+    ...(composition && { composition }),
+  };
 }
 
 function pack(c: LoadedController): State {
@@ -175,6 +192,28 @@ function restoreGrid(soil: Soil, grid: Grid) {
     if (!Number.isInteger(k) || k < 0 || k >= soil.rest.length || soil.active.has(k))
       throw new RangeError('invalid active cell');
     soil.active.add(k);
+  }
+  if ((soil.mixDepth !== undefined) !== (grid.mixDepth !== undefined))
+    throw new RangeError('soil checkpoint mixing mismatch');
+  if ((soil.composition !== undefined) !== (grid.composition !== undefined))
+    throw new RangeError('soil checkpoint composition mismatch');
+  if (soil.mixDepth && grid.mixDepth) {
+    if (
+      !(grid.mixDepth instanceof Float64Array) ||
+      grid.mixDepth.length !== soil.mixDepth.length ||
+      !grid.mixDepth.every((v) => Number.isFinite(v) && v >= 0)
+    )
+      throw new RangeError('invalid soil checkpoint field mixDepth');
+    soil.mixDepth.set(grid.mixDepth);
+  }
+  if (soil.composition && grid.composition) {
+    if (
+      !(grid.composition instanceof Float64Array) ||
+      grid.composition.length !== soil.composition.length ||
+      !grid.composition.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+    )
+      throw new RangeError('invalid soil checkpoint field composition');
+    soil.composition.set(grid.composition);
   }
 }
 
@@ -412,6 +451,12 @@ function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicSta
   return states;
 }
 
+/** A checkpoint must hold the optional parts of the rail state that the options need. */
+function checkRailState(options: HydraulicRailOptions, state: HydraulicRailState) {
+  if (options.hose && !state.hose) throw new RangeError('missing hydraulic hose state');
+  if (options.thermal && !state.thermal) throw new RangeError('missing hydraulic thermal state');
+}
+
 /** Record the initial document, world and every named controller in one binary envelope.
  * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
@@ -427,7 +472,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     throw new RangeError('checkpoint hydraulic rail changed');
   const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
   for (const m of machines) bindMachine(scene.world, m, false);
-  if (rail?.options.hose && !rail.state.hose) throw new RangeError('missing hydraulic hose state');
+  if (rail) checkRailState(rail.options, rail.state);
   if (rail) checkRail([...scene.hydraulics.values()], rail, machines.length);
   const reduced = scenarioReducedState(scene);
   const shellTires = tireStates(scene);
@@ -481,8 +526,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
     throw new RangeError('checkpoint hydraulic rail mismatch');
   if (scene.hydraulicRail) {
     const rail = scene.hydraulicRail;
-    if (rail.options.hose && !saved.hydraulicRail?.hose)
-      throw new RangeError('missing hydraulic hose state');
+    checkRailState(rail.options, saved.hydraulicRail!);
     const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
     for (const m of machines) bindMachine(scene.world, m, false);
     checkRail(

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L306)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L306)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Evaluate the static PAC89 vertical force at a given deflection in metres.
 import { pac89NormalForce } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function pac89NormalForce(model: Pac89Model, radius: number, deflection: number): number
@@ -37,6 +39,6 @@ function pac89NormalForce(model: Pac89Model, radius: number, deflection: number)
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L306)
+- Source [`functions/src/tmeasy.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L306)
 
 <!-- END GENERATED -->

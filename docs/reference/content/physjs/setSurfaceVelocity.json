@@ -1,0 +1,58 @@
+{
+  "usage": "setSurfaceVelocity(world, handle, velocity)",
+  "definition": "`setSurfaceVelocity(world, handle, velocity)` gives the surface of a collider a velocity in m/s, as on a conveyor belt. Friction then drives the bodies on it, but the collider does not move.",
+  "details": [
+    "`velocity` is in the local frame of the collider. It turns with the body and with the collider rotation.",
+    "Only the part of the velocity along the contact surface has an effect. It acts through friction, so a contact without friction gives no drive.",
+    "The value has 3 components in a 3-D world and 2 components in a 2-D world. The record stores 3 components.",
+    "When both colliders have a surface velocity, the drive is the difference of the two.",
+    "A zero vector stops the belt.",
+    "A solid, enabled collider wakes its body and the bodies in contact with it. A sensor or a disabled collider wakes no body.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, getLinearVelocity, getPosition, setSurfaceVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A crate on a belt of 2 m/s gets the speed of the belt.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst belt = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'rectangle', halfExtents: [50, 0.5] }, density: 1 });\nconst crate = addBody(world, { type: 'dynamic', position: [0, 1] });\naddCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetSurfaceVelocity(world, belt, [2, 0]);\nfor (let i = 0; i < 120; i++) step(world, 1 / 60);\nconst speed = getLinearVelocity(world, crate)[0];\nassert.ok(Math.abs(speed - 2) < 1e-6);\nconsole.log(speed.toFixed(4));",
+      "executed": true,
+      "output": "2.0000"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D the vector has 3 components.",
+      "input": "const world = createWorld({ dims: 3 });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'box', halfExtents: [5, 0.5, 5] }, density: 1 });\nsetSurfaceVelocity(world, h, [0, 0, 3]);\nconst { surfaceVelocity } = getCollider(world, h);\nassert.deepEqual(surfaceVelocity, [0, 0, 3]);\nconsole.log(surfaceVelocity);",
+      "executed": true,
+      "output": "[0,0,3]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The belt does not move. Its position stays `[0, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [5, 0.5] }, density: 1 });\nsetSurfaceVelocity(world, h, [2, 0]);\nstep(world, 1);\nconst p = getPosition(world, body);\nassert.deepEqual(p, [0, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Without friction the belt does not drive the crate. The speed stays 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst belt = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'rectangle', halfExtents: [50, 0.5] }, density: 1, friction: 0 });\nconst crate = addBody(world, { type: 'dynamic', position: [0, 1] });\naddCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetSurfaceVelocity(world, belt, [2, 0]);\nfor (let i = 0; i < 60; i++) step(world, 1 / 60);\nconst speed = Math.abs(getLinearVelocity(world, crate)[0]);\nassert.ok(speed < 1e-9);\nconsole.log(speed.toFixed(4));",
+      "executed": true,
+      "output": "0.0000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` drives the unrelated collider of world `b` at 1 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetSurfaceVelocity(b, ca, [1, 0]);\nconst values = [getCollider(a, ca).surfaceVelocity, getCollider(b, cb).surfaceVelocity];\nassert.deepEqual(values, [undefined, [1, 0, 0]]);\nconsole.log(String(values[0]), values[1]);",
+      "executed": true,
+      "output": "undefined [1,0,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setColliderMaterial`](setColliderMaterial.md) for the friction, [`setMaterialRules`](setMaterialRules.md) for its combination, and [`step`](step.md).",
+  "seeAlso": [
+    "setColliderMaterial",
+    "setMaterialRules",
+    "step"
+  ]
+}

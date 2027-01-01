@@ -1,0 +1,49 @@
+{
+  "usage": "inspectBoxRecording(source)",
+  "definition": "`inspectBoxRecording(source)` inspects the header, command framing, Box3D geometry registry, and query-tag inventory of a B2RC 3.13 or B3RC 2.2 recording without executing commands or decoding native world memory.",
+  "details": [
+    "`source` is a `Uint8Array` (including a Node `Buffer` or a `subarray` view) or an `ArrayBuffer`. The input bytes are never modified.",
+    "Magic `0x43523242` (`B2RC`) selects `dims: 2` and requires version `'3.13'`, byte 18 equal to `0`, and little-endian float32 length scale `1` at byte 12. Magic `0x43523342` (`B3RC`) selects `dims: 3` and requires version `'2.2'`, byte 9 equal to `0`, and length scale `1` at byte 12. Other magics throw `RangeError: expected B2RC or B3RC recording`; version, marker-byte, or scale mismatches throw `RangeError: unsupported Box recording version, byte order or length scale`.",
+    "`snapshotBytes` is the embedded initial snapshot length from byte 24 (uint64 LE). For B3RC, `registryBytes` is the trailing geometry-and-tag registry length from byte 40; for B2RC, `registryBytes` is `0`. Stream bounds where `begin > end` or `end + registryBytes !== byteLength` throw `RangeError: invalid Box recording bounds`, and incomplete command headers or payloads throw `RangeError: truncated Box record header` or `RangeError: truncated Box record payload`.",
+    "`frames` counts step records (opcode `0x80`), and `operations` is a `Map<number, number>` mapping each encountered opcode to its count.",
+    "`geometryKinds` lists the kind byte of each Box3D registry blob (`0` hull, `1` mesh, `2` height field, `3` compound), and `queryTags` is a `Map<bigint, BoxQueryTag>` mapping Box3D query keys to `{ key, id, name }`. For B2RC recordings, `geometryKinds` is `[]` and `queryTags` is empty."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport { decodeBoxSnapshot, inspectBoxRecording, replayBoxRecording } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a Box2D (`B2RC 3.13`) recording header and confirm its 5 framed steps and zero registry bytes.",
+      "input": "const data = readFileSync('functions/tests/fixtures/capture.b2rec');\nconst info = inspectBoxRecording(data);\nassert.equal(info.dims, 2);\nassert.equal(info.version, '3.13');\nassert.equal(info.frames, 5);\nassert.equal(info.operations.get(0x80), 5);\nassert.equal(info.registryBytes, 0);\nassert.ok(info.snapshotBytes > 0);\nassert.equal(info.geometryKinds.length, 0);\nassert.equal(info.queryTags.size, 0);\nconsole.log(info.dims, info.version, info.frames, info.registryBytes);",
+      "executed": true,
+      "output": "2 3.13 5 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect Box3D (`B3RC 2.2`) recordings to read geometry registry kinds (`1` mesh, `2` height field, `0` hull) and query tags.",
+      "input": "const geom = inspectBoxRecording(readFileSync('functions/tests/fixtures/geometry.b3rec'));\nconst queries = inspectBoxRecording(readFileSync('functions/tests/fixtures/queries.b3rec'));\nconst names = [...queries.queryTags.values()].map((t) => t.name);\nassert.equal(geom.dims, 3);\nassert.equal(geom.version, '2.2');\nassert.deepEqual(geom.geometryKinds, [1, 2, 0]);\nassert.equal(geom.frames, 2);\nassert.ok(geom.registryBytes > 0);\nassert.equal(queries.queryTags.size, 2);\nassert.deepEqual(names, ['scan', 'filtered']);\nconsole.log(geom.geometryKinds, names.join(','));",
+      "executed": true,
+      "output": "[1,2,0] scan,filtered"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`inspectBoxRecording` works on `subarray` slices without copying and matches `decodeBoxSnapshot` dimensions and `replayBoxRecording` frame counts (`frames + 1`).",
+      "input": "const data = readFileSync('functions/tests/fixtures/queries.b3rec');\nconst wide = new Uint8Array(data.length + 16);\nwide.set(data, 8);\nconst info = inspectBoxRecording(wide.subarray(8, -8));\nconst initial = decodeBoxSnapshot(data);\nconst replay = replayBoxRecording(data, { capacity: 10 });\nassert.equal(info.dims, initial.world.dims);\nassert.equal(replay.history.frames.length, info.frames + 1);\nconsole.log(info.dims, info.frames, replay.history.frames.length);",
+      "executed": true,
+      "output": "3 9 10"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Bad magic, unsupported version, out-of-range bounds, and truncated payloads throw distinct `RangeError`s.",
+      "input": "const data = readFileSync('functions/tests/fixtures/capture.b2rec');\nconst { snapshotBytes } = inspectBoxRecording(data);\nconst errOf = (buf) => { try { inspectBoxRecording(buf); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst badVer = new Uint8Array(data); badVer[4] = 77;\nconst badBounds = new Uint8Array(data); new DataView(badBounds.buffer).setBigUint64(24, 1n << 62n, true);\nconst trunc = new Uint8Array(data); trunc[32 + snapshotBytes + 3] = 255;\nconst errs = [\n  errOf(new Uint8Array(64)),\n  errOf(badVer),\n  errOf(badBounds),\n  errOf(trunc),\n];\nassert.deepEqual(errs, [\n  'RangeError: expected B2RC or B3RC recording',\n  'RangeError: unsupported Box recording version, byte order or length scale',\n  'RangeError: invalid Box recording bounds',\n  'RangeError: truncated Box record payload',\n]);\nconsole.log(errs.length);",
+      "executed": true,
+      "output": "4"
+    }
+  ],
+  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) to import the initial snapshot, [`replayBoxRecording`](replayBoxRecording.md) and [`replayBoxCommands`](replayBoxCommands.md) to replay the stream, and [`BoxQueryTag`](BoxQueryTag.md).",
+  "seeAlso": [
+    "decodeBoxSnapshot",
+    "replayBoxRecording",
+    "replayBoxCommands",
+    "BoxQueryTag"
+  ]
+}

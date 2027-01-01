@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:450`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L450)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:450`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/shaft-gearbox.ts#L450)
 
 **Usage**
 
@@ -22,7 +22,9 @@ getShaftGearboxState(world, id)
 import { getShaftGearboxState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getShaftGearboxState(world: World, id: string): ShaftGearboxState
@@ -37,6 +39,6 @@ function getShaftGearboxState(world: World, id: string): ShaftGearboxState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-gearbox.ts#L450`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L450)
+- Source [`functions/src/joints/shaft-gearbox.ts#L450`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/shaft-gearbox.ts#L450)
 
 <!-- END GENERATED -->

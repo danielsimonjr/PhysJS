@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1356`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1356)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1356`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L1356)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Adjust the spring loads at the assembled pose without moving the pivot. Force ac
 import { setTrackBogiePreload } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setTrackBogiePreload(world: World, bogie: TrackBogie, input: { readonly force?: number; readonly torque?: number; }): void
@@ -37,6 +39,6 @@ function setTrackBogiePreload(world: World, bogie: TrackBogie, input: { readonly
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L1356`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1356)
+- Source [`functions/src/articulated-track.ts#L1356`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L1356)
 
 <!-- END GENERATED -->

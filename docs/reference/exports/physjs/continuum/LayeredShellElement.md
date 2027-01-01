@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/laminate.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/laminate.ts#L23)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/laminate.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/laminate.ts#L23)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Shell element with a stack of material layers.
 import type { LayeredShellElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface LayeredShellElement
@@ -46,6 +48,6 @@ interface LayeredShellElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/laminate.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/laminate.ts#L23)
+- Source [`functions/src/continuum/laminate.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/laminate.ts#L23)
 
 <!-- END GENERATED -->

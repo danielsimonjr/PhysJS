@@ -1,0 +1,48 @@
+{
+  "usage": "streamRos2Mcap(records)",
+  "definition": "`streamRos2Mcap(records)` is a generator that lazily yields `Uint8Array` chunks forming a valid uncompressed, unchunked ROS 2 profile MCAP file with inline schemas and channels for `records`.",
+  "details": [
+    "Yields the 8-byte MCAP0 magic header (`0x89 'MCAP0\\r\\n'`), Header record (opcode `1`, profile `'ros2'`, library `'PhysJS'`), lazily emitted Schema (opcode `3`, encoding `'ros2msg'`) and Channel (opcode `4`, encoding `'cdr'`) records on first use of each type/topic, Message records (opcode `5`) with monotonic per-channel sequence numbers, DataEnd (opcode `0x0f`), Footer (opcode `2`, zeroed summary offsets/CRC), and trailing 8-byte MCAP0 magic.",
+    "Must be consumed to completion so the DataEnd, Footer, and trailing magic bytes are emitted.",
+    "Validates every record: `validateRos2Topic(topic)`, `0n <= stamp <= 0xffffffffffffffffn`, XCDR1 little-endian header `data[0] === 0 && data[1] === 1` (`data.byteLength >= 4`), consistent `message.type` per `topic`, at most `65535` distinct topics, and optional `received` in `[0, 0x80000000)` with `logTime >= stamp`; throws a `RangeError` on any violation.",
+    "When `received` is omitted, `logTime` defaults to `message.stamp` (publish time)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { encodeRos2Mcap, ros2Clock, ros2Twist, streamRos2Mcap } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Stream two clock records through `streamRos2Mcap` and verify the leading and trailing 8-byte MCAP0 magic chunks.",
+      "input": "const chunks = Array.from(streamRos2Mcap([\n  { topic: '/clock', message: ros2Clock(0) },\n  { topic: '/clock', message: ros2Clock(0.1) },\n]));\nconst magic = [0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a];\nassert.ok(chunks.length > 6);\nassert.deepEqual(Array.from(chunks[0]), magic);\nassert.deepEqual(Array.from(chunks[chunks.length - 1]), magic);\nconst totalBytes = chunks.reduce((s, c) => s + c.byteLength, 0);\nassert.ok(totalBytes > 80);\nassert.equal(chunks.length, 16);\nconsole.log(chunks.length, totalBytes > 80);",
+      "executed": true,
+      "output": "16 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts any lazy iterable (such as a generator) and supports optional `received` timestamps greater than or equal to `message.stamp`.",
+      "input": "function* gen() {\n  yield { topic: '/clock', message: ros2Clock(1.0), received: 1.05 };\n  yield { topic: '/cmd_vel', message: ros2Twist(1.0, [1, 0, 0], [0, 0, 0]) };\n}\nlet count = 0;\nlet total = 0;\nfor (const chunk of streamRos2Mcap(gen())) {\n  count++;\n  total += chunk.byteLength;\n}\nassert.ok(count > 8);\nassert.ok(total > 200);\nassert.equal(count, 20);\nconsole.log(count, total > 200);",
+      "executed": true,
+      "output": "20 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Concatenating all chunks yielded by `streamRos2Mcap(records)` produces the exact byte sequence returned by `encodeRos2Mcap(records)`.",
+      "input": "const records = [\n  { topic: '/clock', message: ros2Clock(0.5) },\n  { topic: '/cmd_vel', message: ros2Twist(0.5, [0.5, 0, 0], [0, 0, 0.1]) },\n];\nconst chunks = Array.from(streamRos2Mcap(records));\nconst joined = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));\nlet off = 0;\nfor (const c of chunks) { joined.set(c, off); off += c.byteLength; }\nconst direct = encodeRos2Mcap(records);\nassert.equal(joined.byteLength, direct.byteLength);\nassert.equal(joined.every((b, i) => b === direct[i]), true);\nconsole.log(joined.byteLength === direct.byteLength, joined.every((b, i) => b === direct[i]));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Publishing two different ROS message types on the same topic, or specifying `received` earlier than `message.stamp`, throws a `RangeError`.",
+      "input": "let typeConflict = false;\nlet earlyReceipt = false;\ntry {\n  Array.from(streamRos2Mcap([\n    { topic: '/mixed', message: ros2Clock(1) },\n    { topic: '/mixed', message: ros2Twist(1, [0, 0, 0], [0, 0, 0]) },\n  ]));\n} catch (err) {\n  typeConflict = err instanceof RangeError;\n}\ntry {\n  Array.from(streamRos2Mcap([\n    { topic: '/clock', message: ros2Clock(2.0), received: 1.5 },\n  ]));\n} catch (err) {\n  earlyReceipt = err instanceof RangeError;\n}\nassert.equal(typeConflict, true);\nassert.equal(earlyReceipt, true);\nconsole.log(typeConflict, earlyReceipt);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`encodeRos2Mcap`](encodeRos2Mcap.md), [`ros2SensorRecord`](ros2SensorRecord.md), [`ros2Definition`](ros2Definition.md), and [`validateRos2Topic`](validateRos2Topic.md).",
+  "seeAlso": [
+    "encodeRos2Mcap",
+    "ros2SensorRecord",
+    "ros2Definition",
+    "validateRos2Topic"
+  ]
+}

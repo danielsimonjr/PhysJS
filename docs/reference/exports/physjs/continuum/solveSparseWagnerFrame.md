@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:278`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L278)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:535`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L535)
 
 **Usage**
 
@@ -22,7 +22,9 @@ solveSparseWagnerFrame(s, options)
 import { solveSparseWagnerFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function solveSparseWagnerFrame(s: SparseWagnerFrame, options?: SparseSpatialSolverOptions): { linear: SpatialLinearReport[]; iterations: number; backtracks: number; residual: number; }
@@ -37,6 +39,6 @@ function solveSparseWagnerFrame(s: SparseWagnerFrame, options?: SparseSpatialSol
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L278`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L278)
+- Source [`functions/src/continuum/wagner-frame.ts#L535`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L535)
 
 <!-- END GENERATED -->

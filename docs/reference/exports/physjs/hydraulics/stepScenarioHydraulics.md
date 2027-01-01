@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:302`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L302)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:304`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-step.ts#L304)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Advance a loaded world's named cylinders together. Supply one signed command per
 import { stepScenarioHydraulics } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function stepScenarioHydraulics(scene: LoadedScenario, commands: Readonly<Record<string, number>>, dt: number, options?: ScenarioHydraulicSolveOptions): { machines: Map<unknown, unknown>; results: Map<string, { stroke: number; speed: number; terminalSpeed: number; forceOnB: number[]; linkInflows: number[]; next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }>; rail: any; links: HydraulicLinkReport[]; torqueResidual: number; iterations: number; evaluations: number; residual: number; }
+function stepScenarioHydraulics(scene: LoadedScenario, commands: Readonly<Record<string, number>>, dt: number, options?: ScenarioHydraulicSolveOptions): { machines: Map<string, { appliedTorque: number; torqueOnB: number[]; terminalSpeed: number; speed: number; displacement: number; pressureDrop: number; flow: number; leakageFlow: number; torque: number; shaftPower: number; hydraulicPower: number; leakagePower: number; dragPower: number; }>; results: Map<string, { stroke: number; speed: number; terminalSpeed: number; forceOnB: number[]; linkInflows: number[]; next: { spool: number; pressures: number[]; }; cavitating: boolean[]; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }>; rail: HydraulicRailReport; links: HydraulicLinkReport[]; torqueResidual: number; iterations: number; evaluations: number; residual: number; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function stepScenarioHydraulics(scene: LoadedScenario, commands: Readonly<Record
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-step.ts#L302`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L302)
+- Source [`functions/src/hydraulic-step.ts#L304`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-step.ts#L304)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:202`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L202)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:202`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L202)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Run one synchronous scheduled-execution FMU, ordering equal-time tasks by ascend
 import { startFmi3ScheduledExecution } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function startFmi3ScheduledExecution(model: Fmi3ScheduleDescription, unit: Fmi3ScheduledExecution, settings?: Fmi3ScheduleSettings): { description: Fmi3ScheduleDescription; runUntil: (end: number, triggers?: readonly Fmi3Trigger[]) => Fmi3Activation[]; setInterval: (name: string, h: number) => void; canRestore: boolean; snapshot: () => Fmi3Checkpoint; restore: (key: Fmi3Checkpoint) => void; readonly time: number; readonly steps: number; readonly ended: boolean; readonly nextTime: number; read(name: string): Fmi3Value; readArray(name: string): Fmi3Value[]; terminate(): void; }
@@ -37,6 +39,6 @@ function startFmi3ScheduledExecution(model: Fmi3ScheduleDescription, unit: Fmi3S
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L202`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L202)
+- Source [`functions/src/fmi/schedule.ts#L202`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L202)
 
 <!-- END GENERATED -->

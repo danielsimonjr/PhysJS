@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/ik.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/ik.ts#L30)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/ik.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/ik.ts#L30)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Controls for the inverse kinematics iteration.
 import type { InverseKinematicsOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface InverseKinematicsOptions
@@ -50,6 +52,6 @@ interface InverseKinematicsOptions
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/ik.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/ik.ts#L30)
+- Source [`functions/src/multibody/ik.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/ik.ts#L30)
 
 <!-- END GENERATED -->

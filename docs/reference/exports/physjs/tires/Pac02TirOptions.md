@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02-tir.ts#L4)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:4`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac02-tir.ts#L4)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface Pac02TirOptions
 import type { Pac02TirOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Pac02TirOptions
@@ -46,6 +48,6 @@ interface Pac02TirOptions
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02-tir.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02-tir.ts#L4)
+- Source [`functions/src/pac02-tir.ts#L4`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac02-tir.ts#L4)
 
 <!-- END GENERATED -->

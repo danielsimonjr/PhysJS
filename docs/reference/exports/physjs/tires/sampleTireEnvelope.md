@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-envelope.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tire-envelope.ts#L306)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-envelope.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-envelope.ts#L306)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sample a 3D wheel's terrain envelope without applying forces or waking bodies. S
 import { sampleTireEnvelope } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function sampleTireEnvelope(world: World, options: TireEnvelopeOptions, filter?: QueryFilter): TireEnvelopeContact | undefined
@@ -37,6 +39,6 @@ function sampleTireEnvelope(world: World, options: TireEnvelopeOptions, filter?:
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tire-envelope.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tire-envelope.ts#L306)
+- Source [`functions/src/tire-envelope.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-envelope.ts#L306)
 
 <!-- END GENERATED -->

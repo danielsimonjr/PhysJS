@@ -114,7 +114,8 @@ function intersects(a: Triangle, b: Triangle) {
 }
 
 /** Welded edges must pair exactly twice and each vertex must have one fan.
- * Determine consistent triangle signs without prescribing input winding. */
+ * Determine consistent triangle signs without prescribing input winding.
+ * `outer` holds the shells that no other shell encloses, so it omits cavities. */
 export function closedMesh(points: Point[], indices: number[]) {
   const faces: Triangle[] = [];
   const edges = new Map<string, { triangle: Triangle; direction: number }[]>();
@@ -173,6 +174,7 @@ export function closedMesh(points: Point[], indices: number[]) {
     shells.push(shell);
   }
   let measure = 0;
+  const outer = { faces: [] as Triangle[], measure: 0 };
   for (const shell of shells) {
     const p = shell[0]!.p[0]!;
     let depth = 0;
@@ -181,9 +183,13 @@ export function closedMesh(points: Point[], indices: number[]) {
       Math.abs(shell.reduce((s, f) => s + f.sign * triple(f.p[0]!, f.p[1]!, f.p[2]!), 0)) / 6;
     if (!(volume > EPS)) throw new RangeError('mesh shell has negligible volume');
     measure += (depth % 2 ? -1 : 1) * volume;
+    if (!depth) {
+      for (const f of shell) outer.faces.push(f);
+      outer.measure += volume;
+    }
   }
   if (!(measure > EPS)) throw new RangeError('mesh must enclose positive volume');
-  return { faces, measure, stars };
+  return { faces, measure, stars, outer };
 }
 
 function clip(p: Polygon, plane: Plane) {
@@ -273,7 +279,7 @@ function split({ walls, fragments }: Cell, vertices: Polygon): Cell[] | undefine
 
 /** A convex input needs no cuts. Keep only corners, removing redundant
  * vertices from the interior of a triangulated planar face or a straight edge. */
-function convexCorners(mesh: ReturnType<typeof closedMesh>) {
+export function convexCorners(mesh: Pick<ReturnType<typeof closedMesh>, 'faces' | 'stars'>) {
   const vertices = [...mesh.stars.keys()];
   for (const plane of mesh.faces) {
     if (
@@ -328,7 +334,7 @@ interface Block {
 /** Sample X runs one Z layer at a time. Merge equal runs through consecutive
  * Y rows, then merge equal rectangles through Z. No dense 3D array. */
 export function sampleMesh(
-  mesh: ReturnType<typeof closedMesh>,
+  mesh: Pick<ReturnType<typeof closedMesh>, 'faces'>,
   max: Point,
   resolution: number,
   limit: number

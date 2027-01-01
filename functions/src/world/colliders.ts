@@ -61,8 +61,9 @@ import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { firstVertexMass, planarTriangle, fixedTensor, readMassOverride } from './collider-mass';
 import { authoredPlacement, inMassFrame, stageMassFrame, originPose } from './mass-frame';
-import { refreshDerived, writeMassProperties } from './bodies';
+import { refreshDerived, setRawInertia, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
+import { deleteUserData, getUserData, setUserData } from './user-data';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { PLANAR_VIEWS, readWorldRotation, readWorldVector } from './planar';
 import { wakeBody } from '../dynamics/sleep';
@@ -94,6 +95,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'activeHooks',
   'collisionGroups',
   'solverGroups',
+  'userData',
   'userMaterialId',
   ...MATERIAL_NAMES,
 ]);
@@ -630,6 +632,7 @@ function aggregate(
     if (mass === 0)
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, scalarOnly ? BODY_FIELDS.inertia.initial : inertia);
+    setRawInertia(world, body, undefined);
     refreshDerived(world, slot);
     if (!retainContacts) clearBodyImpulses(world, body);
   };
@@ -786,12 +789,41 @@ export function addColliders(
   if (records.some((c) => c.enabled !== false && !c.sensor)) wakeBody(world, body);
   if (records.some((c) => c.shape.type === 'triangle' && c.fixInternalEdges))
     invalidateTriangleEdges(world, body);
-  return records.map((c) => {
+  return records.map((c, i) => {
     const handle = world.colliders.next++ as ColliderHandle;
     world.colliders.byHandle.set(handle, c);
+    const data = descriptors[i]!.userData;
+    if (data !== undefined) setUserData(world, 'colliders', handle, data);
     markQueryColliderDirty(world, handle);
     return handle;
   });
+}
+
+/** List all live collider handles in the world, in insertion order. */
+export function colliderHandles(world: World): ColliderHandle[] {
+  return [...world.colliders.byHandle.keys()];
+}
+
+/** List all live collider handles attached to `body`, in insertion order. */
+export function getBodyColliders(world: World, body: BodyHandle): ColliderHandle[] {
+  requireSlot(world.bodies, body);
+  const result: ColliderHandle[] = [];
+  for (const [handle, record] of world.colliders.byHandle) {
+    if (record.body === body) result.push(handle);
+  }
+  return result;
+}
+
+/** Read the application metadata associated with a live collider, or `undefined`. */
+export function getColliderUserData(world: World, handle: ColliderHandle): unknown {
+  live(world, handle);
+  return getUserData(world, 'colliders', handle);
+}
+
+/** Set or clear (`undefined`) the application metadata associated with a live collider. */
+export function setColliderUserData(world: World, handle: ColliderHandle, value: unknown): void {
+  live(world, handle);
+  setUserData(world, 'colliders', handle, value);
 }
 
 /** Attach one shape. A mass-bearing collider replaces explicit mass and inertia on a dynamic body. */
@@ -806,7 +838,8 @@ export function addCollider(
 
 function live(world: World, handle: ColliderHandle): ColliderRecord {
   const record = world.colliders.byHandle.get(handle);
-  if (!record) throw new RangeError(`collider handle ${handle} is not live in this world`);
+  if (!record)
+    throw new RangeError(`collider handle ${handle} is not a live collider in this world`);
   return record;
 }
 
@@ -861,6 +894,7 @@ export function removeColliders(
     if (rec.shape.type === 'triangle' && rec.fixInternalEdges)
       invalidateTriangleEdges(world, rec.body);
     world.colliders.byHandle.delete(h);
+    deleteUserData(world, 'colliders', h);
     markQueryColliderDirty(world, h);
   }
 }
@@ -1081,6 +1115,7 @@ export function removeBodyColliders(world: World, body: BodyHandle): void {
     if (collider.body === body) {
       wakeDependents(world, handle, collider);
       world.colliders.byHandle.delete(handle);
+      deleteUserData(world, 'colliders', handle);
       markQueryColliderDirty(world, handle);
     }
   }
@@ -1737,6 +1772,7 @@ export function commitChainSegments(
   for (const h of removed) {
     wakeDependents(world, h, byHandle.get(h)!);
     byHandle.delete(h);
+    deleteUserData(world, 'colliders', h);
     markQueryColliderDirty(world, h);
   }
   world.colliders.next = next;
@@ -1829,6 +1865,7 @@ export function commitHeightfieldParts(
   for (const h of removed) {
     wakeDependents(world, h, byHandle.get(h)!);
     byHandle.delete(h);
+    deleteUserData(world, 'colliders', h);
   }
   world.colliders.next = next;
   for (const [h, record] of records) byHandle.set(h, record);
@@ -1885,6 +1922,7 @@ export function commitVoxelBoxes(
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     byHandle.delete(h);
+    deleteUserData(world, 'colliders', h);
     markQueryColliderDirty(world, h);
   }
   let index = 0;

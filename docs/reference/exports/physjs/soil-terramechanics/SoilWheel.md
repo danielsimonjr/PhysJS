@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil-wheel.ts:17`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil-wheel.ts#L17)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil-wheel.ts:17`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil-wheel.ts#L17)
 
 **Usage**
 
@@ -22,7 +22,9 @@ World-space cylinder with prescribed velocity and rotation.
 import type { SoilWheel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoilWheel
@@ -56,6 +58,6 @@ interface SoilWheel
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil-wheel.ts#L17`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil-wheel.ts#L17)
+- Source [`functions/src/soil-wheel.ts#L17`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soil-wheel.ts#L17)
 
 <!-- END GENERATED -->

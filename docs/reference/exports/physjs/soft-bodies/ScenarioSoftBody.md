@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L104)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L104)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Soft body definition in a scenario.
 import type { ScenarioSoftBody } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftBody
@@ -48,14 +50,14 @@ interface ScenarioSoftBody
 - `readonly gravityScale?: number` — *Unverified: no doc comment*
 <a id="member-enabled"></a>
 - `readonly enabled?: boolean` — Pause all particles together, including pinned targets.
+<a id="member-material"></a>
+- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-particlemass"></a>
 - `readonly particleMass?: number` — *Unverified: no doc comment*
 <a id="member-masses"></a>
 - `readonly masses?: NumericInput` — *Unverified: no doc comment*
 <a id="member-pinned"></a>
 - `readonly pinned?: readonly number[]` — *Unverified: no doc comment*
-<a id="member-material"></a>
-- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-elasticity"></a>
 - `readonly elasticity?: false | SoftElasticity` — Replace structural and local volume springs with an implicit simplex solve.
 <a id="member-shapematching"></a>
@@ -86,6 +88,6 @@ interface ScenarioSoftBody
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario.ts#L104)
+- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L104)
 
 <!-- END GENERATED -->

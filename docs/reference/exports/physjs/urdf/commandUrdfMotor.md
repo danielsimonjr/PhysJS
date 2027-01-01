@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-motor.ts#L27)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-motor.ts#L27)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sample a motor command before advancing the world. The position target is the de
 import { commandUrdfMotor } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCommand): number
@@ -30,13 +32,13 @@ function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCom
 
 ## See Also
 
-[`UrdfMotorCommand`](UrdfMotorCommand.md) · [`commandUrdfActuator`](commandUrdfActuator.md) · [`commandUrdfTransmission`](commandUrdfTransmission.md) · [`CoupledTransmission`](CoupledTransmission.md) · [`coupledTransmissionSensors`](coupledTransmissionSensors.md) · [`coupledTransmissionToActuators`](coupledTransmissionToActuators.md)
+[`UrdfMotorCommand`](UrdfMotorCommand.md) · [`commandUrdfActuator`](commandUrdfActuator.md) · [`commandUrdfTransmission`](commandUrdfTransmission.md) · [`commandUrdfTransmissionNetwork`](commandUrdfTransmissionNetwork.md) · [`composeTransmissionNetworks`](composeTransmissionNetworks.md) · [`CoupledTransmission`](CoupledTransmission.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-motor.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-motor.ts#L27)
+- Source [`functions/src/urdf-motor.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-motor.ts#L27)
 
 <!-- END GENERATED -->

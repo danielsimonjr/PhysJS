@@ -36,6 +36,7 @@ import { readValue, rejectUnknownKeys } from './world/validate';
 import type { UrdfTransmission } from './urdf-transmission';
 import type { UrdfCoupledTransmission } from './urdf-coupled';
 export * from './urdf-coupled';
+export * from './urdf-network';
 export * from './urdf-transmission';
 export { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 export { parseUrdfObj, parseUrdfStl, type UrdfMesh } from './urdf-mesh';

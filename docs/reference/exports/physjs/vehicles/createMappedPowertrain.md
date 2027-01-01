@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L185)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-powertrain.ts#L185)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Validate and detach maps and ratios. Initial gear is first, with no previous exc
 import { createMappedPowertrain } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createMappedPowertrain(options: MappedPowertrainOptions | CVTPowertrainOptions): MappedPowertrain
@@ -38,6 +40,6 @@ function createMappedPowertrain(options: MappedPowertrainOptions): MappedPowertr
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L185)
+- Source [`functions/src/vehicle-powertrain.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-powertrain.ts#L185)
 
 <!-- END GENERATED -->

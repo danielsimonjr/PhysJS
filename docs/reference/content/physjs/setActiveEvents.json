@@ -1,0 +1,58 @@
+{
+  "usage": "setActiveEvents(world, handle, mask)",
+  "definition": "`setActiveEvents(world, handle, mask)` sets the event subscriptions of a collider. `mask` is a bitwise OR of `ActiveEvents` values, or `undefined` to restore the default.",
+  "details": [
+    "By default, when no collider of a pair has a mask, each pair queues `contactBegin`, `contactEnd`, `sensorBegin` and `sensorEnd` events.",
+    "When one collider has a mask, the pair queues these events only when one of the two masks has `COLLISION_EVENTS` (1). There is one exception: when a collider of a pair with a begin event is removed or disabled, the end event is always queued.",
+    "`CONTACT_FORCE_EVENTS` (2) queues a `contactForce` event for a total normal force above the threshold. The threshold is 0 N when it is not set. A mask without this flag removes the threshold of this collider. The other collider of the pair can still request the event.",
+    "The mask has no effect on `hit` events. They depend only on the `hitSpeedThreshold` of the colliders and on the `solver.hitSpeedThreshold` option of the world, which applies to a collider without its own value.",
+    "The function does not wake a body and does not change the current contacts.",
+    "An unknown bit throws a `RangeError`. A call with the current value does nothing.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ActiveEvents, addBody, addCollider, createWorld, drainEvents, getCollider, setActiveEvents, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "`NONE` stops the begin events of a pair. The count is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveEvents(world, a, ActiveEvents.NONE);\nstep(world, 0.001);\nconst count = drainEvents(world).filter((e) => e.type === 'contactBegin').length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Scope",
+      "description": "`CONTACT_FORCE_EVENTS` queues 1 force event for the impact of a ball. No threshold is necessary.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetActiveEvents(world, ballShape, ActiveEvents.CONTACT_FORCE_EVENTS);\nlet count = 0;\nfor (let i = 0; i < 3 && count === 0; i++) {\n  step(world, 1 / 60);\n  count = drainEvents(world).filter((e) => e.type === 'contactForce').length;\n}\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "One subscribed collider is enough. The pair queues 1 `contactBegin` event although the other mask is `NONE`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveEvents(world, a, ActiveEvents.NONE);\nsetActiveEvents(world, b, ActiveEvents.COLLISION_EVENTS);\nstep(world, 0.001);\nconst count = drainEvents(world).filter((e) => e.type === 'contactBegin').length;\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A mask with only the force flag removes the begin events. The mask is not added to the default.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveEvents(world, a, ActiveEvents.CONTACT_FORCE_EVENTS);\nstep(world, 0.001);\nconst types = [...new Set(drainEvents(world).map((e) => e.type))];\nassert.equal(types.includes('contactBegin'), false);\nassert.equal(types.includes('contactForce'), true);\nconsole.log(types.includes('contactBegin'), types.includes('contactForce'));",
+      "executed": true,
+      "output": "false true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` sets the mask 1 on the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveEvents(b, ca, ActiveEvents.COLLISION_EVENTS);\nconst masks = [getCollider(a, ca).activeEvents, getCollider(b, cb).activeEvents];\nassert.deepEqual(masks, [undefined, 1]);\nconsole.log(String(masks[0]), masks[1]);",
+      "executed": true,
+      "output": "undefined 1"
+    }
+  ],
+  "seeAlsoText": "See [`drainEvents`](drainEvents.md) to read the queue, [`setColliderEventThresholds`](setColliderEventThresholds.md) for the limits, and [`setSensor`](setSensor.md) for sensor events.",
+  "seeAlso": [
+    "drainEvents",
+    "setColliderEventThresholds",
+    "setSensor"
+  ]
+}

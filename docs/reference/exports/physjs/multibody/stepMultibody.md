@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/step.ts:678`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/step.ts#L678)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/step.ts:678`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/step.ts#L678)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance by dt seconds with constant external generalized efforts. Updates state,
 import { stepMultibody } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepMultibody(m: Multibody, dt: number, efforts?: NumericInput, substeps?: number): void
@@ -37,6 +39,6 @@ function stepMultibody(m: Multibody, dt: number, efforts?: NumericInput, substep
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/step.ts#L678`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/step.ts#L678)
+- Source [`functions/src/multibody/step.ts#L678`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/step.ts#L678)
 
 <!-- END GENERATED -->

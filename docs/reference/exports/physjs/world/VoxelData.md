@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L24)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L25)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Rows and packed integers are grid indices. Packed floats are sample points relat
 import type { VoxelData } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type VoxelData = readonly NumericInput[] | Int32Array | Float32Array | Float64Array;
@@ -37,6 +39,6 @@ type VoxelData = readonly NumericInput[] | Int32Array | Float32Array | Float64Ar
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L24)
+- Source [`functions/src/world/voxels.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L25)
 
 <!-- END GENERATED -->

@@ -1,0 +1,83 @@
+{
+  "usage": "getContactSimplexStats(world)",
+  "definition": "`getContactSimplexStats(world)` returns a frozen `ContactSimplexStats` object with the convex search counters that the last outer contact pass stored on `world`. All the counters are 0 until a step runs with simplex caching enabled.",
+  "details": [
+    "The result has five counters. `evaluations` counts eligible core distance evaluations, and a recheck at a contact threshold or of a multi-point patch counts as one more. `iterations` counts planar edge visits, spatial GJK passes and hint checks, without EPA. `warmStarts` counts the hints that gave the final answer. `fallbacks` counts the hints that a pass tried and rejected. `entries` is the number of collider pairs with a stored hint.",
+    "The function reads `world.solver.contactSimplices`. A discrete step with caching enabled writes that state, on the reference, WASM and parallel steppers and in the replay of a Box recording. Island substeps from `additionalSolverIterations` do not add to the counters.",
+    "`stepContinuous` advances the world in one or more accepted substeps, and the counters describe the last of them. The sweeps for the time of impact do not write to `world`. Their counters go to the `simplexCache` option, if the call has one.",
+    "Caching is off by default. `setContactSimplexCaching(world, true)` or the solver option `cacheContactSimplices` enables it for the next step. `setContactSimplexCaching(world, false)` deletes the stored state, so all the counters become 0.",
+    "Each pass replaces the counters and does not add to the previous values. A pair that leaves the broadphase candidates loses its hint. If the pair comes back, its first search is cold and counts neither a warm start nor a fallback.",
+    "A pair gets an entry only if its search finds a separating simplex between the cores and its patch has at most one contact point. In a 3D world, a pair of point or segment cores (spheres and capsules) has a direct solution and is not counted. In a 2D world, only a circle against a circle is skipped for this reason. Half-spaces, cones, cylinders and colliders with the `box2d` corner policy are not counted either.",
+    "Rounded shapes can touch or overlap while their cores stay apart, and such a pair can keep its entry. If the cores overlap, the pass stores no hint, and it counts a fallback if it tried a previous hint.",
+    "An edit that makes a pair stale removes its hint at once, for example a new shape, a new contact skin, a sensor change, a disabled collider or a removed collider. `entries` then drops immediately, but the other four counters keep the values of the last pass until the next step.",
+    "`snapshot` and `restore` include the hints and the counters, so a restored world continues with the hints that it had when the snapshot was taken.",
+    "If contact recycling reuses a manifold, the pair keeps its hint but adds nothing to the search counters.",
+    "`findContacts` does not change these counters. With its `simplexCache` option, it writes to `cache.stats` of the `createContactSimplexCache` object instead."
+  ],
+  "exampleImports": "import assert from \"node:assert/strict\";\nimport { addBody, addCollider, createContactSimplexCache, createWorld, findContacts, getContactSimplexStats, isContactSimplexCachingEnabled, restore, setColliderShape, setContactSimplexCaching, setPosition, snapshot, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A fresh world has no recorded pass: all five counters are 0 and the returned object is frozen.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst stats = getContactSimplexStats(world);\nassert.deepEqual(stats, { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 });\nassert.equal(Object.isFrozen(stats), true);\nconsole.log(JSON.stringify(stats));\nconsole.log(Object.isFrozen(stats));",
+      "output": "{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "With caching enabled, the first step does a cold search and stores 1 entry. The second step confirms the hint with 1 evaluation and counts 1 warm start.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nstep(world, 0.001);\nconst cold = getContactSimplexStats(world);\nassert.deepEqual([cold.entries, cold.warmStarts, cold.fallbacks], [1, 0, 0]);\nconsole.log(cold.entries, cold.warmStarts, cold.fallbacks);\nstep(world, 0.001);\nconst warm = getContactSimplexStats(world);\nassert.deepEqual([warm.entries, warm.warmStarts, warm.evaluations], [1, 1, 1]);\nconsole.log(warm.entries, warm.warmStarts, warm.evaluations);",
+      "output": "1 0 0\n1 1 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Simplex caching is off by default: all the counters are 0 after two steps. The first step after the flag is enabled stores 1 entry with 0 warm starts.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08 } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nassert.equal(isContactSimplexCachingEnabled(world), false);\nconsole.log(isContactSimplexCachingEnabled(world));\nstep(world, 0.001);\nstep(world, 0.001);\nassert.deepEqual(getContactSimplexStats(world), { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 });\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nsetContactSimplexCaching(world, true);\nassert.equal(isContactSimplexCachingEnabled(world), true);\nconsole.log(isContactSimplexCachingEnabled(world));\nstep(world, 0.001);\nconst { entries, warmStarts } = getContactSimplexStats(world);\nassert.deepEqual([entries, warmStarts], [1, 0]);\nconsole.log(entries, warmStarts);",
+      "output": "false\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\ntrue\n1 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The counters describe the last pass only: when the ball moves to x = 100 m, the next step has no candidate pair, so the entries drop from 1 to 0 with 0 warm starts and 0 fallbacks.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nstep(world, 0.001);\nconst first = getContactSimplexStats(world);\nassert.deepEqual([first.entries, first.warmStarts], [1, 0]);\nconsole.log(first.entries, first.warmStarts);\nsetPosition(world, ball, [100, 0, 0]);\nstep(world, 0.001);\nconst moved = getContactSimplexStats(world);\nassert.deepEqual([moved.entries, moved.warmStarts, moved.fallbacks], [0, 0, 0]);\nconsole.log(moved.entries, moved.warmStarts, moved.fallbacks);",
+      "output": "1 0\n0 0 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two findContacts calls record 1 warm start and 1 entry on their own cache and leave the solver counters at 0. The step then stores 1 entry with 0 warm starts on the solver and does not change the cache.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nconst cache = createContactSimplexCache();\nfindContacts(world, { margin: 0.08, simplexCache: cache });\nfindContacts(world, { margin: 0.08, simplexCache: cache });\nassert.deepEqual([cache.stats.warmStarts, cache.stats.entries], [1, 1]);\nconsole.log(cache.stats.warmStarts, cache.stats.entries);\nassert.deepEqual(getContactSimplexStats(world), { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 });\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nstep(world, 0.001);\nconst { entries, warmStarts } = getContactSimplexStats(world);\nassert.deepEqual([entries, warmStarts], [1, 0]);\nconsole.log(entries, warmStarts);\nassert.equal(cache.stats.warmStarts, 1);\nconsole.log(cache.stats.warmStarts);",
+      "output": "1 1\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\n1 0\n1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each line shows the entries and the warm starts. A shape edit removes the hint at once but keeps the warm start of the last pass (0 1). A restore brings back the hint of the snapshot (1 0), and the next step uses it (1 1).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\nconst box = addCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nconst read = () => {\n  const { entries, warmStarts } = getContactSimplexStats(world);\n  return [entries, warmStarts];\n};\nstep(world, 0.001);\nconst saved = snapshot(world);\nstep(world, 0.001);\nconst rows = [read()];\nsetColliderShape(world, box, { type: 'box', halfExtents: [0.91, 0.65, 0.75] });\nrows.push(read());\nrestore(world, saved);\nrows.push(read());\nstep(world, 0.001);\nrows.push(read());\nassert.deepEqual(rows, [[1, 1], [0, 1], [1, 0], [1, 1]]);\nconsole.log(rows.map((row) => row.join(' ')).join('\\n'));",
+      "output": "1 1\n0 1\n1 0\n1 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A pair with overlapping cores has no separating simplex to store: the step reports 0 entries, 0 warm starts and 1 fallback, although findContacts still returns 1 manifold.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nstep(world, 0.001);\nstep(world, 0.001);\nconst warm = getContactSimplexStats(world);\nassert.deepEqual([warm.entries, warm.warmStarts], [1, 1]);\nconsole.log(warm.entries, warm.warmStarts);\nsetPosition(world, ball, [0.1, 0.2, 0]);\nassert.equal(findContacts(world).length, 1);\nstep(world, 0.001);\nconst sunk = getContactSimplexStats(world);\nassert.deepEqual([sunk.entries, sunk.warmStarts, sunk.fallbacks], [0, 0, 1]);\nconsole.log(sunk.entries, sunk.warmStarts, sunk.fallbacks);",
+      "output": "1 1\n0 0 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A call that disables caching deletes the stored state: the counters go from 1 warm start to all 0, and a later step without caching leaves them at 0.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nconst zeros = { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 };\nstep(world, 0.001);\nstep(world, 0.001);\nassert.equal(getContactSimplexStats(world).warmStarts, 1);\nconsole.log(getContactSimplexStats(world).warmStarts);\nsetContactSimplexCaching(world, false);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nstep(world, 0.001);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(JSON.stringify(getContactSimplexStats(world)));",
+      "output": "1\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setContactSimplexCaching`](setContactSimplexCaching.md) for the call that enables the counters or deletes them, [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) for the flag, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache with separate counters, and [`findContacts`](findContacts.md) for the query that does not change the solver counters.",
+  "seeAlso": [
+    { "name": "createContactSimplexCache" },
+    { "name": "setContactSimplexCaching" },
+    { "name": "isContactSimplexCachingEnabled" },
+    { "name": "findContacts" }
+  ]
+}

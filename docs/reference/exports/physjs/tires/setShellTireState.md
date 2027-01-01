@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:299`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L299)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:299`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L299)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Restore all nodal positions, orientations and velocities atomically.
 import { setShellTireState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setShellTireState(tire: ShellTire, state: ShellTireState): void
@@ -37,6 +39,6 @@ function setShellTireState(tire: ShellTire, state: ShellTireState): void
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L299`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L299)
+- Source [`functions/src/shell-tire.ts#L299`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L299)
 
 <!-- END GENERATED -->

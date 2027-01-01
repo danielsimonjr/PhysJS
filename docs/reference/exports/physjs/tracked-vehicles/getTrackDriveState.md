@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:413`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L413)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:413`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-drive.ts#L413)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sample live shaft speeds and signed reactions from the last completed solve.
 import { getTrackDriveState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getTrackDriveState(world: World, d: TrackDrive): TrackDriveState
@@ -37,6 +39,6 @@ function getTrackDriveState(world: World, d: TrackDrive): TrackDriveState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-drive.ts#L413`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L413)
+- Source [`functions/src/track-drive.ts#L413`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-drive.ts#L413)
 
 <!-- END GENERATED -->

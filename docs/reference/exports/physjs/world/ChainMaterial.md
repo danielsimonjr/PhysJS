@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/chains.ts#L22)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L22)
 
 **Usage**
 
@@ -22,10 +22,15 @@ Material properties shared by chain segments.
 import type { ChainMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-type ChainMaterial = Partial<Record<MaterialFieldName, number>>;
+type ChainMaterial = Partial<Record<MaterialFieldName, number>> & {
+  /** Optional non-negative integer application material identifier (0 clears). */
+  readonly userMaterialId?: number;
+};
 ```
 
 ## See Also
@@ -37,6 +42,6 @@ type ChainMaterial = Partial<Record<MaterialFieldName, number>>;
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/chains.ts#L22)
+- Source [`functions/src/world/chains.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L22)
 
 <!-- END GENERATED -->

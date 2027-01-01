@@ -1,0 +1,47 @@
+{
+  "usage": "ros2GetState()",
+  "definition": "`ros2GetState()` returns the 5-byte encapsulated XCDR1 `lifecycle_msgs/srv/GetState` request payload (`Uint8Array.of(0, 1, 0, 0, 0)`), including the single dummy octet ROS 2 Jazzy inserts for an empty request structure.",
+  "details": [
+    "Returns a fresh 5-byte `Uint8Array` `[0, 1, 0, 0, 0]`: the 4-byte little-endian XCDR1 encapsulation header `[0, 1, 0, 0]` followed by one `0` padding octet required by ROS 2 for empty service request structs.",
+    "Designed to be passed as the `request` argument to `bridge.callService(name, ros2GetState())` for a `lifecycle_msgs/srv/GetState` service, with the response decoded by `readRos2State`.",
+    "Takes no parameters and allocates a new `Uint8Array` on each call so mutating a returned buffer does not affect subsequent calls."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2GetState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct a `lifecycle_msgs/srv/GetState` request payload and verify its 5-byte XCDR1 representation.",
+      "input": "const req = ros2GetState();\nassert.ok(req instanceof Uint8Array);\nassert.equal(req.byteLength, 5);\nassert.deepEqual(Array.from(req), [0, 1, 0, 0, 0]);\nconsole.log(req.byteLength, Array.from(req));",
+      "executed": true,
+      "output": "5 [0,1,0,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Each call allocates an independent `Uint8Array`, so mutating one buffer does not affect future calls.",
+      "input": "const a = ros2GetState();\na[4] = 99;\nconst b = ros2GetState();\nassert.notEqual(a, b);\nassert.equal(b[4], 0);\nconsole.log(a[4], b[4]);",
+      "executed": true,
+      "output": "99 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Pair `ros2GetState()` with `readRos2State` in a lifecycle state query round-trip.",
+      "input": "import { readRos2State, ros2StateResponse } from '@danielsimonjr/physjs';\nconst req = ros2GetState();\nconst resp = ros2StateResponse(3, 'active');\nconst state = readRos2State(resp);\nassert.equal(req.byteLength, 5);\nassert.deepEqual(state, { id: 3, label: 'active' });\nconsole.log(req.byteLength, state.id, state.label);",
+      "executed": true,
+      "output": "5 3 active"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Do not pass a `ros2GetState()` request buffer into `readRos2State`, which expects a `State` response (at least 13 bytes) and throws a `TypeError`.",
+      "input": "import { readRos2State } from '@danielsimonjr/physjs';\nlet threw = false;\ntry {\n  readRos2State(ros2GetState());\n} catch (err) {\n  threw = err instanceof TypeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2State`](readRos2State.md), [`ros2ChangeState`](ros2ChangeState.md), [`readRos2ChangeState`](readRos2ChangeState.md), and [`createRos2Bridge`](createRos2Bridge.md).",
+  "seeAlso": [
+    "readRos2State",
+    "ros2ChangeState",
+    "readRos2ChangeState",
+    "createRos2Bridge"
+  ]
+}

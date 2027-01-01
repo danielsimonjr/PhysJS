@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:452`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L452)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:523`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L523)
 
 **Usage**
 
@@ -22,22 +22,24 @@ Validate and detach an authored driveline and suspension from its input data.
 import { createVehicle } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions | CVTVehicleOptions): Vehicle
+function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions | CVTVehicleOptions | MultiAxleVehicleOptions): Vehicle
 function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions): Vehicle
 ```
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`Vehicle`](Vehicle.md) · [`VehicleInput`](VehicleInput.md)
+[`applyVehicle`](applyVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md) · [`Vehicle`](Vehicle.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L452`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L452)
+- Source [`functions/src/vehicle.ts#L523`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L523)
 
 <!-- END GENERATED -->

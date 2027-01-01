@@ -1,0 +1,59 @@
+{
+  "usage": "setActiveHooks(world, handle, mask)",
+  "definition": "`setActiveHooks(world, handle, mask)` subscribes a collider to the pair filter functions that `step` receives. `mask` is a bitwise OR of `ActiveHooks` values, or `undefined` to remove the subscription.",
+  "details": [
+    "`FILTER_CONTACT_PAIRS` (1) calls `filterContactPair` for solid pairs. `FILTER_INTERSECTION_PAIRS` (2) calls `filterIntersectionPair` for pairs with a sensor. `ALL` is 3.",
+    "A pair is filtered when at least one of its two colliders has the flag. The default is no call.",
+    "`filterContactPair` returns `null` to drop the pair, `SolverFlags.EMPTY` to keep events without an impulse, or `SolverFlags.COMPUTE_IMPULSE` for a normal contact.",
+    "The functions are an argument of `step`. The mask is part of the collider record.",
+    "A change on a solid, enabled collider wakes its body, and the bodies in contact with it when the solver groups accept the pair. A sensor or a disabled collider wakes no body.",
+    "An unknown bit throws a `RangeError`. A call with the current value does nothing.",
+    "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ActiveHooks, addBody, addCollider, createWorld, drainEvents, getCollider, getLinearVelocity, setActiveHooks, SolverFlags, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A filter drops the pair of a ball and a wall. The ball passes at 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetActiveHooks(world, ballShape, ActiveHooks.FILTER_CONTACT_PAIRS);\nconst hooks = { filterContactPair: () => null };\nfor (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);\nconst v = getLinearVelocity(world, ball);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "`SolverFlags.EMPTY` removes the impulse and keeps the event: 1 `contactBegin`, and the speed stays 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetActiveHooks(world, ballShape, ActiveHooks.FILTER_CONTACT_PAIRS);\nconst hooks = { filterContactPair: () => SolverFlags.EMPTY };\nfor (let i = 0; i < 10; i++) step(world, 1 / 60, hooks);\nconst begins = drainEvents(world).filter((e) => e.type === 'contactBegin').length;\nconst speed = getLinearVelocity(world, ball)[0];\nassert.deepEqual([begins, speed], [1, 5]);\nconsole.log([begins, speed]);",
+      "executed": true,
+      "output": "[1,5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The filter gets the handles of the pair. Here it sees the wall and the ball.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetActiveHooks(world, wallShape, ActiveHooks.ALL);\nconst seen = new Set();\nconst hooks = {\n  filterContactPair(colliderA, colliderB) {\n    seen.add(colliderA + ':' + colliderB);\n    return SolverFlags.COMPUTE_IMPULSE;\n  },\n};\nfor (let i = 0; i < 5; i++) step(world, 1 / 60, hooks);\nconst pairs = [...seen];\nassert.deepEqual(pairs, [wallShape + ':' + ballShape]);\nconsole.log(pairs);",
+      "executed": true,
+      "output": "[\"1:2\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Without a subscription the filter is not called. The wall stops the ball, and the call count is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static', position: [2, 0] });\nconst wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });\nconst ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nlet calls = 0;\nconst hooks = { filterContactPair: () => { calls++; return null; } };\nfor (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);\nconst speed = Math.abs(getLinearVelocity(world, ball)[0]);\nassert.equal(calls, 0);\nassert.ok(speed < 1e-9);\nconsole.log(calls, speed.toFixed(6));",
+      "executed": true,
+      "output": "0 0.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. A handle from world `a` sets the mask 3 on the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetActiveHooks(b, ca, ActiveHooks.ALL);\nconst masks = [getCollider(a, ca).activeHooks, getCollider(b, cb).activeHooks];\nassert.deepEqual(masks, [undefined, 3]);\nconsole.log(String(masks[0]), masks[1]);",
+      "executed": true,
+      "output": "undefined 3"
+    }
+  ],
+  "seeAlsoText": "See [`step`](step.md) for the hooks argument, [`setSolverGroups`](setSolverGroups.md) and [`setCollisionGroups`](setCollisionGroups.md) for static masks, and [`setActiveEvents`](setActiveEvents.md).",
+  "seeAlso": [
+    "step",
+    "setSolverGroups",
+    "setCollisionGroups",
+    "setActiveEvents"
+  ]
+}

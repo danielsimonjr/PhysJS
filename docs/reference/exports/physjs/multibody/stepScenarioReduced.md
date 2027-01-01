@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scenario.ts#L150)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scenario.ts#L150)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance all named mechanisms and their common world exactly once.
 import { stepScenarioReduced } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepScenarioReduced(scene: LoadedScenario, dt: number, options?: ScenarioReducedStepOptions): MultibodySceneContact[]
@@ -37,6 +39,6 @@ function stepScenarioReduced(scene: LoadedScenario, dt: number, options?: Scenar
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scenario.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scenario.ts#L150)
+- Source [`functions/src/multibody/scenario.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scenario.ts#L150)
 
 <!-- END GENERATED -->

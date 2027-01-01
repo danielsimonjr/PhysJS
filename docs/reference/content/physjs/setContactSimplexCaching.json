@@ -1,0 +1,72 @@
+{
+  "usage": "setContactSimplexCaching(world, enabled)",
+  "definition": "`setContactSimplexCaching(world, enabled)` turns the reuse of convex search hints in the contact pass of a simulation step on or off for `world`. A `false` write also deletes the stored hints and their counters.",
+  "details": [
+    "The call sets the solver option `cacheContactSimplices`, which `isContactSimplexCachingEnabled` reads back. If the flag changes, the call replaces `world.solver.options` with a copy that has the new value and keeps every other option. A repeated `true` write changes nothing, so the stored hints stay. If a world has no solver options object, the copy starts from the solver defaults with `warmStart: true` and `sleeping: true`. `createWorld` always makes that object.",
+    "`enabled` must be a boolean. Any other value, for example 0 or 1, throws `TypeError: expected a boolean simplex caching flag` before the call reads or writes the world.",
+    "Every `false` write deletes `world.solver.contactSimplices`, so all the counters that `getContactSimplexStats` reports become 0. They stay 0 until a step runs with caching enabled again. A `true` write does not change the counters. The first step after the flag is turned on has no hints, so it reports 0 warm starts.",
+    "The flag applies to the outer contact pass of a discrete step, of each accepted substep of `stepContinuous`, and of a recording replay. Island substeps do not use it. `findContacts` does not read it: such a query reuses hints only through its own `simplexCache` option, which keeps separate counters.",
+    "The option is the same one that `createWorld({ solver: { cacheContactSimplices: true } })` and a JSON or YAML scenario set. `serializeScenario` writes the scenario document that it receives and does not read a live world, so a later call of this function is not in the document. `snapshot` and `restore` do carry the live flag and the stored hints.",
+    "Each hint is checked against the current poses before it is used, and a hint that fails gives an ordinary search. The contact result can differ from a run without caching by floating-point roundoff, so use the same setting when you compare replay checksums. The flag is separate from the reuse of contact manifolds (`recycleContacts` and `contactRecycleDistance`) and from impulse warm starting (`warmStart`).",
+    "The call does not wake a body and does not run a contact pass. The new setting takes effect at the next step."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createContactSimplexCache, createWorld, findContacts, getContactSimplexStats, isContactSimplexCachingEnabled, setContactSimplexCaching, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A new world has the flag off. After the flag is turned on, the first step does a cold search and stores 1 entry. The second step confirms the hint with 1 evaluation and counts 1 warm start.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08 } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nassert.equal(isContactSimplexCachingEnabled(world), false);\nconsole.log(isContactSimplexCachingEnabled(world));\nsetContactSimplexCaching(world, true);\nassert.equal(isContactSimplexCachingEnabled(world), true);\nconsole.log(isContactSimplexCachingEnabled(world));\nstep(world, 0.001);\nconst cold = getContactSimplexStats(world);\nassert.deepEqual([cold.entries, cold.warmStarts, cold.fallbacks], [1, 0, 0]);\nconsole.log(cold.entries, cold.warmStarts, cold.fallbacks);\nstep(world, 0.001);\nconst warm = getContactSimplexStats(world);\nassert.deepEqual([warm.entries, warm.warmStarts, warm.evaluations], [1, 1, 1]);\nconsole.log(warm.entries, warm.warmStarts, warm.evaluations);",
+      "output": "false\ntrue\n1 0 0\n1 1 1",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A repeated write of the same value leaves the flag unchanged. The other solver options keep their values: the contact margin stays 0.08 m and the recycle distance stays 0.01 m.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, contactRecycleDistance: 0.01 } });\nconst read = () => {\n  const { cacheContactSimplices, contactMargin, contactRecycleDistance } = world.solver.options;\n  return [isContactSimplexCachingEnabled(world), cacheContactSimplices, contactMargin, contactRecycleDistance];\n};\nsetContactSimplexCaching(world, true);\nsetContactSimplexCaching(world, true);\nassert.deepEqual(read(), [true, true, 0.08, 0.01]);\nconsole.log(...read());\nsetContactSimplexCaching(world, false);\nsetContactSimplexCaching(world, false);\nassert.deepEqual(read(), [false, false, 0.08, 0.01]);\nconsole.log(...read());",
+      "output": "true true 0.08 0.01\nfalse false 0.08 0.01",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A `false` write deletes the stored state: the counters go from 1 warm start to all 0, and a step without caching leaves them at 0. The first step after the flag is turned on again is cold, with 1 entry and 0 warm starts.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nconst zeros = { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 };\nstep(world, 0.001);\nstep(world, 0.001);\nassert.equal(getContactSimplexStats(world).warmStarts, 1);\nconsole.log(getContactSimplexStats(world).warmStarts);\nsetContactSimplexCaching(world, false);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nstep(world, 0.001);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nsetContactSimplexCaching(world, true);\nstep(world, 0.001);\nconst { entries, warmStarts } = getContactSimplexStats(world);\nassert.deepEqual([entries, warmStarts], [1, 0]);\nconsole.log(entries, warmStarts);",
+      "output": "1\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\n1 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The flag does not control `findContacts`: the second query counts 1 warm start and 1 entry on its own cache while the flag is off. A `true` write then changes neither the query counters nor the solver counters, which stay 0.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08 } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nconst zeros = { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 };\nconst cache = createContactSimplexCache();\nfindContacts(world, { margin: 0.08, simplexCache: cache });\nfindContacts(world, { margin: 0.08, simplexCache: cache });\nassert.deepEqual([cache.stats.warmStarts, cache.stats.entries], [1, 1]);\nconsole.log(cache.stats.warmStarts, cache.stats.entries);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(JSON.stringify(getContactSimplexStats(world)));\nsetContactSimplexCaching(world, true);\nassert.equal(isContactSimplexCachingEnabled(world), true);\nassert.equal(cache.stats.warmStarts, 1);\nassert.deepEqual(getContactSimplexStats(world), zeros);\nconsole.log(isContactSimplexCachingEnabled(world), cache.stats.warmStarts, JSON.stringify(getContactSimplexStats(world)));",
+      "output": "1 1\n{\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}\ntrue 1 {\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A repeated `true` write keeps the stored hints: the next step still counts 1 warm start with 1 evaluation and does not start cold.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nstep(world, 0.001);\nstep(world, 0.001);\nstep(world, 0.001);\nconst before = getContactSimplexStats(world);\nassert.deepEqual([before.entries, before.warmStarts], [1, 1]);\nconsole.log(before.entries, before.warmStarts);\nsetContactSimplexCaching(world, true);\nassert.equal(isContactSimplexCachingEnabled(world), true);\nassert.deepEqual(getContactSimplexStats(world), before);\nconsole.log(isContactSimplexCachingEnabled(world));\nstep(world, 0.001);\nconst again = getContactSimplexStats(world);\nassert.deepEqual([again.entries, again.warmStarts, again.evaluations], [1, 1, 1]);\nconsole.log(again.entries, again.warmStarts, again.evaluations);",
+      "output": "1 1\ntrue\n1 1 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A value that is not a boolean throws before any change: the counters and the flag stay as they were.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, cacheContactSimplices: true } });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });\nstep(world, 0.001);\nstep(world, 0.001);\nconst before = JSON.stringify(getContactSimplexStats(world));\nlet message = 'accepted';\ntry {\n  setContactSimplexCaching(world, 1);\n} catch (e) {\n  message = e.name + ' ' + e.message;\n}\nassert.equal(message, 'TypeError expected a boolean simplex caching flag');\nconsole.log(message);\nconst same = JSON.stringify(getContactSimplexStats(world)) === before;\nassert.equal(same, true);\nassert.equal(isContactSimplexCachingEnabled(world), true);\nconsole.log(same, isContactSimplexCachingEnabled(world));",
+      "output": "TypeError expected a boolean simplex caching flag\ntrue true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `false` write on a world that never had the option does not add it: the option stays undefined, the flag reads false and all the counters are 0.",
+      "input": "const world = createWorld({ dims: 2 });\nsetContactSimplexCaching(world, false);\nassert.equal(isContactSimplexCachingEnabled(world), false);\nassert.equal(world.solver.options.cacheContactSimplices, undefined);\nassert.deepEqual(getContactSimplexStats(world), { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 });\nconsole.log(isContactSimplexCachingEnabled(world), world.solver.options.cacheContactSimplices, JSON.stringify(getContactSimplexStats(world)));",
+      "output": "false undefined {\"evaluations\":0,\"iterations\":0,\"warmStarts\":0,\"fallbacks\":0,\"entries\":0}",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) to read the flag, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters that a `false` write deletes, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](createWorld.md) for setting the option at construction.",
+  "seeAlso": [
+    { "name": "isContactSimplexCachingEnabled" },
+    { "name": "getContactSimplexStats" },
+    { "name": "createContactSimplexCache" },
+    { "name": "createWorld" }
+  ]
+}

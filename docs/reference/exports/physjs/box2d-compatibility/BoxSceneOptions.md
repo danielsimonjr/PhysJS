@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-scene.ts#L68)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-scene.ts#L68)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Filter by full-width native masks and, optionally, ordinary PhysJS exclusions.
 import type { BoxSceneOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxSceneOptions
@@ -56,6 +58,6 @@ interface BoxSceneOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-scene.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-scene.ts#L68)
+- Source [`functions/src/box-scene.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-scene.ts#L68)
 
 <!-- END GENERATED -->

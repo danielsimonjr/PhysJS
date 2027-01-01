@@ -1,0 +1,49 @@
+{
+  "usage": "setPidAxes(controller, enabled)",
+  "definition": "`setPidAxes(controller, enabled)` replaces `controller.axes` in place with a validated copy of the active PID axis list.",
+  "details": [
+    "`enabled` must be an array of distinct axis names valid for `controller.dims`: a subset of `['x', 'y', 'angZ']` in 2-D or `['x', 'y', 'z', 'angX', 'angY', 'angZ']` in 3-D. Invalid, out-of-dimension, or duplicate axis names throw a `RangeError`.",
+    "An empty array `[]` is accepted and causes `pidCorrection` and `applyPidCorrection` to return zero on every axis.",
+    "Disabling an axis stops its velocity output, but unlocked axes in a targeted domain still integrate pose error in `controller.integral` on subsequent calls to `pidCorrection` or `applyPidCorrection`.",
+    "Existing gains in `controller.gains` and accumulated errors in `controller.integral` are preserved, and the caller's `enabled` array is shallow-copied."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createPidController, createWorld, pidCorrection, setPidAxes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Restrict a 2-D controller to drive only the `'x'` axis.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 2, ki: 0, kd: 0 });\nsetPidAxes(ctrl, ['x']);\nconst out = pidCorrection(world, ctrl, { position: [3, 5] }, 0.1);\nassert.deepEqual(ctrl.axes, ['x']);\nassert.deepEqual(out.linear, [6, 0]);\nconsole.log(ctrl.axes, out.linear);",
+      "executed": true,
+      "output": "[\"x\"] [6,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Enable only the rotational axis `angZ` in a 3-D world (angular error in radians from `[w, x, y, z]` quaternions).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nsetPidAxes(ctrl, ['angZ']);\nconst q = [Math.cos(0.5), 0, 0, Math.sin(0.5)];\nconst out = pidCorrection(world, ctrl, { position: [4, 0, 0], rotation: q }, 0.1);\nassert.deepEqual(out.linear, [0, 0, 0]);\nassert.ok(Math.abs(out.angular[2] - 1) < 1e-12);\nconsole.log(out.linear, out.angular[2].toFixed(2));",
+      "executed": true,
+      "output": "[0,0,0] 1.00"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Disabled unlocked axes still accumulate integral error while producing `0` output.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 2, kd: 0 });\nsetPidAxes(ctrl, ['x']);\nconst out = pidCorrection(world, ctrl, { position: [1, 4] }, 0.5);\nassert.deepEqual(out.linear, [2, 0]);\nassert.deepEqual(ctrl.integral, [0.5, 2, 0]);\nconsole.log(out.linear, ctrl.integral);",
+      "executed": true,
+      "output": "[2,0] [0.5,2,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Selecting a 3-D axis on a 2-D controller or passing duplicate axes throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nlet e1 = '';\ntry {\n  setPidAxes(ctrl, ['z']);\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  setPidAxes(ctrl, ['x', 'x']);\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: expected distinct PID axes in this dimension');\nassert.equal(e2, 'RangeError: expected distinct PID axes in this dimension');\nconsole.log(e1);",
+      "executed": true,
+      "output": "RangeError: expected distinct PID axes in this dimension"
+    }
+  ],
+  "seeAlsoText": "See [`createPidController`](createPidController.md), [`setPidGains`](setPidGains.md), [`resetPidIntegrals`](resetPidIntegrals.md), and [`pidCorrection`](pidCorrection.md).",
+  "seeAlso": [
+    "createPidController",
+    "setPidGains",
+    "resetPidIntegrals",
+    "pidCorrection",
+    "applyPidCorrection"
+  ]
+}

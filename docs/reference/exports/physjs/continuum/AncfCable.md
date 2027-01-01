@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:158`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable.ts#L158)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:177`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable.ts#L177)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface AncfCable
 ```
 
-Cubic cable with consistent inertia. State vectors have six entries per node, ordered position xyz then slope xyz.
+Cubic cable with consistent inertia. State vectors have six entries per node (position xyz, slope xyz), or seven (plus twist angle) when torsion is enabled.
 
 ## Import
 
@@ -22,7 +22,9 @@ Cubic cable with consistent inertia. State vectors have six entries per node, or
 import type { AncfCable } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfCable
@@ -32,6 +34,8 @@ interface AncfCable
 
 <a id="member-type"></a>
 - `readonly type: "ancf-cable"` — *Unverified: no doc comment*
+<a id="member-dofspernode"></a>
+- `readonly dofsPerNode: 6 | 7` — Number of coordinates per node: 6 (centerline only) or 7 (with nodal twist).
 <a id="member-springs"></a>
 - `readonly springs?: readonly CableSpringData[]` — *Unverified: no doc comment*
 <a id="member-hinges"></a>
@@ -79,13 +83,13 @@ interface AncfCable
 
 ## See Also
 
-[`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`AncfCableReference`](AncfCableReference.md) · [`ancfCableResponse`](ancfCableResponse.md)
+[`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`ancfCablePointTorque`](ancfCablePointTorque.md) · [`AncfCableReference`](AncfCableReference.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable.ts#L158`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable.ts#L158)
+- Source [`functions/src/continuum/ancf-cable.ts#L177`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-cable.ts#L177)
 
 <!-- END GENERATED -->

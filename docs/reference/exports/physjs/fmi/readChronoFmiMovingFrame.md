@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L139)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/frames.ts#L139)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Convert the parent-space quaternion derivative to a world angular velocity.
 import { readChronoFmiMovingFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function readChronoFmiMovingFrame(session: Pick<Fmi3Session, "real">, name: string): FmiMovingFrame
@@ -37,6 +39,6 @@ function readChronoFmiMovingFrame(session: Pick<Fmi3Session, "real">, name: stri
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/frames.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L139)
+- Source [`functions/src/fmi/frames.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/frames.ts#L139)
 
 <!-- END GENERATED -->

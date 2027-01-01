@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:105`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L105)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L110)
 
 **Usage**
 
@@ -22,7 +22,9 @@ One named, one-sided planar chain in the asset's local coordinates.
 import type { ScenarioChain } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioChain
@@ -42,8 +44,10 @@ interface ScenarioChain
 - `readonly ghostBefore?: NumericInput` — Optional body-space neighbours for the first and last open endpoints.
 <a id="member-ghostafter"></a>
 - `readonly ghostAfter?: NumericInput` — *Unverified: no doc comment*
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional default non-negative integer application material identifier for chain segments.
 <a id="member-materials"></a>
-- `readonly materials?: readonly Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", number>>[]` — One shared patch or one patch per segment, applied over the surface defaults.
+- `readonly materials?: readonly ChainMaterial[]` — One shared patch or one patch per segment, applied over the surface defaults.
 <a id="member-friction"></a>
 - `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
 <a id="member-rollingresistance"></a>
@@ -54,8 +58,14 @@ interface ScenarioChain
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
 <a id="member-restitution"></a>
 - `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
+<a id="member-youngmodulus"></a>
+- `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
+<a id="member-poissonratio"></a>
+- `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
+<a id="member-adhesion"></a>
+- `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
 <a id="member-fixinternaledges"></a>
-- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in, faceted parts of this body.
+- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in faceted or triangle parts of this body.
 <a id="member-massmodel"></a>
 - `readonly massModel?: "full" | "core" | "firstVertex"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
 <a id="member-massoverride"></a>
@@ -63,7 +73,7 @@ interface ScenarioChain
 <a id="member-surfacevelocity"></a>
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -94,6 +104,6 @@ interface ScenarioChain
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L105`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L105)
+- Source [`functions/src/scenario.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L110)
 
 <!-- END GENERATED -->

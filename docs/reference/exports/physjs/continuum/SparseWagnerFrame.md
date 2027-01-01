@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L71)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:96`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L96)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sparse Newton solve and CSR operators.
 import type { SparseWagnerFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SparseWagnerFrame
@@ -37,7 +39,7 @@ interface SparseWagnerFrame
 <a id="member-prescribed"></a>
 - `readonly prescribed: Float64Array<ArrayBufferLike>` — Translation, rotation and warping slope targets at constrained DOFs.
 <a id="member-wagner"></a>
-- `readonly wagner: readonly Coefficients[]` — Per-member E A, E (Iy + Iz), E times the polar fourth moment.
+- `readonly wagner: readonly Coefficients[]` — Per-member Wagner rigidities and exact linear strain-displacement rows.
 <a id="member-velocity"></a>
 - `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-mass"></a>
@@ -70,6 +72,6 @@ interface SparseWagnerFrame
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L71)
+- Source [`functions/src/continuum/wagner-frame.ts#L96`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L96)
 
 <!-- END GENERATED -->

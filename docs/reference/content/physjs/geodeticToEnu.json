@@ -1,0 +1,47 @@
+{
+  "usage": "geodeticToEnu(reference, point)",
+  "definition": "`geodeticToEnu(reference, point)` returns the `[east, north, up]` displacement in metres of WGS84 position `point` measured in the local tangent frame at `reference`.",
+  "details": [
+    "Both `reference` and `point` use WGS84 latitude and longitude in degrees (`|lat| <= 90`, `|lon| <= 180`) and ellipsoidal altitude in metres (`> -a * (1 - e^2)`).",
+    "Only `latitude`, `longitude`, and `altitude` are read from `point`, so a `GnssSample` (which also carries `time` and `velocityEnu`) can be passed directly as `point`.",
+    "Computes `referenceFrame.toEnu(pointOrigin - referenceOrigin)` in ECEF and returns a 3-element array `[east, north, up]` in metres.",
+    "Invalid WGS84 coordinates or unknown fields on `reference` throw a `RangeError` or `TypeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, enuToGeodetic, geodeticToEnu, readGnss } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute the ENU displacement of a point 25 m directly above the reference.",
+      "input": "const ref = { latitude: 30, longitude: -97, altitude: 100 };\nconst enu = geodeticToEnu(ref, { latitude: 30, longitude: -97, altitude: 125 });\nassert.ok(Math.abs(enu[0]) < 1e-9);\nassert.ok(Math.abs(enu[1]) < 1e-9);\nassert.ok(Math.abs(enu[2] - 25) < 1e-9);\nconsole.log(enu.map((v) => Number(v.toFixed(4))));",
+      "executed": true,
+      "output": "[0,0,25]"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass a `GnssSample` directly as `point` to recover the body's ENU position `[x, -z, y]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static', position: [15, 4, -20] });\nconst ref = { latitude: 37.4, longitude: -122.1, altitude: 10 };\nconst fix = readGnss(world, { body }, ref);\nconst enu = geodeticToEnu(ref, fix);\nassert.ok(Math.abs(enu[0] - 15) < 1e-6);\nassert.ok(Math.abs(enu[1] - 20) < 1e-6);\nassert.ok(Math.abs(enu[2] - 4) < 1e-6);\nconsole.log(enu.map((v) => Number(v.toFixed(2))));",
+      "executed": true,
+      "output": "[15,20,4]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A point identical to `reference` has `[0, 0, 0]` ENU offset, and round-tripping through `enuToGeodetic` recovers the original vector.",
+      "input": "const ref = { latitude: -33.86, longitude: 151.2, altitude: 50 };\nconst zero = geodeticToEnu(ref, ref);\nconst rt = geodeticToEnu(ref, enuToGeodetic(ref, [40, 60, -5]));\nassert.deepEqual(zero, [0, 0, 0]);\nassert.ok(Math.abs(rt[0] - 40) < 1e-6 && Math.abs(rt[1] - 60) < 1e-6 && Math.abs(rt[2] + 5) < 1e-6);\nconsole.log(zero, rt.map((v) => Number(v.toFixed(2))));",
+      "executed": true,
+      "output": "[0,0,0] [40,60,-5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid longitude (`> 180` deg) throws a `RangeError`.",
+      "input": "const ref = { latitude: 0, longitude: 0, altitude: 0 };\nlet message = '';\ntry {\n  geodeticToEnu(ref, { latitude: 0, longitude: 200, altitude: 0 });\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: invalid WGS84 coordinates');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: invalid WGS84 coordinates"
+    }
+  ],
+  "seeAlsoText": "See [`enuToGeodetic`](enuToGeodetic.md) for the inverse projection and [`readGnss`](readGnss.md) for sampling GNSS fixes from a 3-D world.",
+  "seeAlso": [
+    "enuToGeodetic",
+    "readGnss",
+    "geomagneticField"
+  ]
+}

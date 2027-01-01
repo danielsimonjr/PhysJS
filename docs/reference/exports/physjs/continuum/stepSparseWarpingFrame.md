@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:593`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L593)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:593`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L593)
 
 **Usage**
 
@@ -22,7 +22,9 @@ stepSparseWarpingFrame(frame, dt, method, options)
 import { stepSparseWarpingFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepSparseWarpingFrame(frame: SparseWarpingFrame, dt: number, method?: StructureIntegrator, options?: SparseSolverOptions): SparseSolveReport
@@ -37,6 +39,6 @@ function stepSparseWarpingFrame(frame: SparseWarpingFrame, dt: number, method?: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L593`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L593)
+- Source [`functions/src/continuum/warping-frame.ts#L593`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L593)
 
 <!-- END GENERATED -->

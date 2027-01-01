@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-transmission.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-transmission.ts#L55)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-transmission.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-transmission.ts#L55)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Convert joint position, speed and effort to actuator units.
 import { transmissionToActuator } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function transmissionToActuator({ reduction: n, offset }: Ratio, state: TransmissionState): TransmissionState
@@ -37,6 +39,6 @@ function transmissionToActuator({ reduction: n, offset }: Ratio, state: Transmis
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-transmission.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-transmission.ts#L55)
+- Source [`functions/src/urdf-transmission.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-transmission.ts#L55)
 
 <!-- END GENERATED -->

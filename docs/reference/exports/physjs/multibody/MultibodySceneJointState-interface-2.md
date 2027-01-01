@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:99`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-rows.ts#L99)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:100`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L100)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Measured state of a scene joint.
 import type { MultibodySceneJointState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface MultibodySceneJointState
@@ -33,11 +35,11 @@ interface MultibodySceneJointState
 <a id="member-angularerror"></a>
 - `readonly angularError: number` — Magnitudes of the constrained rotation and relative angular velocity, rad and rad/s.
 <a id="member-angularspeed"></a>
-- `readonly angularSpeed: number` — *Unverified: no doc comment*
+- `readonly angularSpeed: number` — Magnitude of the constrained relative angular velocity in rad/s.
 <a id="member-angularimpulse"></a>
 - `readonly angularImpulse: number[]` — Free couple on B in world axes. Includes the pitch force's moment about shaft B for gears and pulleys.
 <a id="member-torque"></a>
-- `readonly torque: number[]` — *Unverified: no doc comment*
+- `readonly torque: number[]` — Mean world-space torque on endpoint B over the last step, N m.
 <a id="member-coordinate"></a>
 - `readonly coordinate?: number` — Signed hinge angle, rail displacement or rope separation, and its derivative.
 <a id="member-rate"></a>
@@ -57,9 +59,9 @@ interface MultibodySceneJointState
 <a id="member-pointb"></a>
 - `readonly pointB: number[]` — *Unverified: no doc comment*
 <a id="member-error"></a>
-- `readonly error: number` — Signed extension in metres for a distance, separation norm for a point.
+- `readonly error: number` — Signed extension in metres for a distance, or constrained separation norm otherwise.
 <a id="member-speed"></a>
-- `readonly speed: number` — Extension rate, or norm of the point velocity difference, in m/s.
+- `readonly speed: number` — Extension rate, or norm of the constrained relative linear velocity, in m/s.
 <a id="member-impulse"></a>
 - `readonly impulse: number[]` — Total world-space impulse on endpoint B over the last step, N s.
 <a id="member-force"></a>
@@ -74,6 +76,6 @@ interface MultibodySceneJointState
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-rows.ts#L99`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-rows.ts#L99)
+- Source [`functions/src/multibody/scene-rows.ts#L100`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L100)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L359)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-drive.ts#L359)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Queue torque for one world step and set held pack commands. Validate the whole c
 import { applyTrackDrive } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveInput): void
@@ -37,6 +39,6 @@ function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveInput): v
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-drive.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-drive.ts#L359)
+- Source [`functions/src/track-drive.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-drive.ts#L359)
 
 <!-- END GENERATED -->

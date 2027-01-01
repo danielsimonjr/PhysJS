@@ -8,6 +8,7 @@ import { PendingLoads } from './dynamics/pending-loads';
 import type { SolvedContact } from './dynamics/solver';
 import { getAngularVelocity, getLinearVelocity, getBodyType, isBodyEnabled } from './world/bodies';
 import { step } from './world/step';
+import { pruneUserData } from './world/user-data';
 import {
   applyTrackDrive,
   getTrackDriveState,
@@ -204,5 +205,6 @@ export function stepTrackDrive(
   const state = measureTrackDrive(trial, d, terrain, contacts, dt);
   delete w.targets;
   Object.assign(w, trial);
+  pruneUserData(w);
   return state;
 }

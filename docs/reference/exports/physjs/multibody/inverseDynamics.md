@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:190`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L190)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:190`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L190)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Generalized forces and torques required for the specified joint accelerations.
 import { inverseDynamics } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function inverseDynamics(m: Multibody, accelerations: NumericInput): Float64Array
@@ -37,6 +39,6 @@ function inverseDynamics(m: Multibody, accelerations: NumericInput): Float64Arra
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/dynamics.ts#L190`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/dynamics.ts#L190)
+- Source [`functions/src/multibody/dynamics.ts#L190`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/dynamics.ts#L190)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-hose.ts#L50)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-hose.ts#L62)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Characteristic speed in m/s, impedance in Pa s/m³, one-way time in s, section c
 import { hydraulicHoseProperties } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hydraulicHoseProperties(o: HydraulicHoseOptions): { waveSpeed: number; impedance: number; transitTime: number; compliance: number; inertance: number; resistance: number; inletCompliance: number; }
@@ -30,13 +32,13 @@ function hydraulicHoseProperties(o: HydraulicHoseOptions): { waveSpeed: number; 
 
 ## See Also
 
-[`HydraulicHoseOptions`](HydraulicHoseOptions.md) · [`HydraulicHoseReport`](HydraulicHoseReport.md) · [`HydraulicHoseState`](HydraulicHoseState.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`getHydraulicMotion`](getHydraulicMotion.md) · [`HydraulicAttachment`](HydraulicAttachment.md)
+[`HydraulicHoseOptions`](HydraulicHoseOptions.md) · [`HydraulicHoseReport`](HydraulicHoseReport.md) · [`HydraulicHoseState`](HydraulicHoseState.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`darcyFrictionFactor`](darcyFrictionFactor.md) · [`effectiveBulkModulus`](effectiveBulkModulus.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-hose.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-hose.ts#L50)
+- Source [`functions/src/hydraulic-hose.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-hose.ts#L62)
 
 <!-- END GENERATED -->

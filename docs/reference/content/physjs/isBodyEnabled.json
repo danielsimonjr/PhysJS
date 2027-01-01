@@ -1,0 +1,47 @@
+{
+  "usage": "isBodyEnabled(world, body)",
+  "definition": "`isBodyEnabled(world, body)` returns `false` when the body is paused by `setBodyEnabled` or by `enabled: false` in its descriptor, and `true` if not.",
+  "details": [
+    "A disabled body does not move, does not collide, and is not found by scene queries. It keeps its colliders and its velocities.",
+    "Sleep does not disable a body. A sleeping, enabled body still takes part in collision detection. A call of `setBodyEnabled` that changes the state wakes the body.",
+    "The result is about the body only. A collider can be disabled separately with `setColliderEnabled`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, isBodyEnabled, isSleeping, setBodyEnabled, sleepBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A new body is enabled.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst enabled = isBodyEnabled(world, body);\nassert.equal(enabled, true);\nconsole.log(enabled);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Pause the body and read the state.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, body, false);\nconst enabled = isBodyEnabled(world, body);\nassert.equal(enabled, false);\nconsole.log(enabled);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Sleep does not disable a body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nconst states = { asleep: isSleeping(world, body), enabled: isBodyEnabled(world, body) };\nassert.deepEqual(states, { asleep: true, enabled: true });\nconsole.log(states);",
+      "executed": true,
+      "output": "{\"asleep\":true,\"enabled\":true}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads the state of the unrelated, disabled body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'static', enabled: false });\nconst states = [isBodyEnabled(a, fromA), isBodyEnabled(b, fromA)];\nassert.deepEqual(states, [true, false]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[true,false]"
+    }
+  ],
+  "seeAlsoText": "See [`setBodyEnabled`](setBodyEnabled.md) to change the state, [`isSleeping`](isSleeping.md) for sleep, and [`setColliderEnabled`](setColliderEnabled.md).",
+  "seeAlso": [
+    "setBodyEnabled",
+    "isSleeping",
+    "setColliderEnabled"
+  ]
+}

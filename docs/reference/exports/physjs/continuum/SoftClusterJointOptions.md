@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L44)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L44)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Anchor, joint type and axis controls for a soft cluster joint.
 import type { SoftClusterJointOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SoftClusterJointOptions = AnchorOptions &
@@ -39,7 +41,13 @@ type SoftClusterJointOptions = AnchorOptions &
     | { readonly type: 'distance'; readonly restLength: number }
     | { readonly type: 'rope'; readonly maxLength: number }
     | {
-        readonly type: 'spri...
+        readonly type: 'spring';
+        readonly correction?: never;
+        readonly restLength: number;
+        readonly stiffness: number;
+        readonly damping?: number;
+      }
+  );
 ```
 
 ## See Also
@@ -51,6 +59,6 @@ type SoftClusterJointOptions = AnchorOptions &
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-joint.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L44)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L44)
 
 <!-- END GENERATED -->

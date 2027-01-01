@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:238`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L238)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:238`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L238)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Immutable active settings. Joints without an actuated axis return an empty objec
 import { getSoftClusterJointControl } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getSoftClusterJointControl(joint: SoftClusterJoint): JointAxisControl
@@ -37,6 +39,6 @@ function getSoftClusterJointControl(joint: SoftClusterJoint): JointAxisControl
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-joint.ts#L238`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L238)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L238`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-joint.ts#L238)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/torque-converter.ts#L50)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L50)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface TorqueConverterState
 import type { TorqueConverterState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TorqueConverterState
@@ -68,6 +70,6 @@ interface TorqueConverterState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/torque-converter.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/torque-converter.ts#L50)
+- Source [`functions/src/joints/torque-converter.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L50)
 
 <!-- END GENERATED -->

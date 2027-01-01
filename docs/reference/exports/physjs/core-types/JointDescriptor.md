@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L35)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L35)
 
 **Usage**
 
@@ -22,7 +22,9 @@ What `addJoint` takes.
 import type { JointDescriptor } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface JointDescriptor
@@ -31,7 +33,7 @@ interface JointDescriptor
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "filter" | "wheel" | "revolute" | "prismatic" | "cylind...` — Joint type: one of `JOINT_TYPES`.
+- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type: one of `JOINT_TYPES`.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>
@@ -42,6 +44,10 @@ interface JointDescriptor
 - `readonly anchorB?: NumericInput` — Anchor on body B, world frame. Defaults to `anchorA`.
 <a id="member-collideconnected"></a>
 - `readonly collideConnected?: boolean` — Whether the two bodies still collide with each other. Defaults to false.
+<a id="member-enabled"></a>
+- `readonly enabled?: boolean` — Whether the joint participates in stepping and body-pair exclusion. Defaults to true.
+<a id="member-springmodel"></a>
+- `readonly springModel?: "force" | "acceleration" | "explicit"` — Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'.
 <a id="member-lockedaxes"></a>
 - `readonly lockedAxes?: number` — Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero.
 <a id="member-axiscontrols"></a>
@@ -56,6 +62,22 @@ interface JointDescriptor
 - `readonly radiusA?: number` — Pulley pitch radii in metres.
 <a id="member-radiusb"></a>
 - `readonly radiusB?: number` — *Unverified: no doc comment*
+<a id="member-rackaxis"></a>
+- `readonly rackAxis?: NumericInput` — Rack travel direction in world space for `rackPinion`, perpendicular to the pinion `axis`.
+<a id="member-pitchradius"></a>
+- `readonly pitchRadius?: number` — Pinion pitch radius in metres (> 0) for `rackPinion`.
+<a id="member-pitch"></a>
+- `readonly pitch?: number` — Helical lead in metres per full revolution (signed nonzero) for `screw`.
+<a id="member-angularlimits"></a>
+- `readonly angularLimits?: NumericInput` — Rotary limits (rad) for the angular axis of a `cylindrical` joint.
+<a id="member-angularmotorspeed"></a>
+- `readonly angularMotorSpeed?: number` — Rotary motor speed (rad/s) for the angular axis of a `cylindrical` joint.
+<a id="member-angularmotortarget"></a>
+- `readonly angularMotorTarget?: number` — Rotary servo target (rad), stiffness and damping for a `cylindrical` joint.
+<a id="member-angularmotorstiffness"></a>
+- `readonly angularMotorStiffness?: number` — *Unverified: no doc comment*
+<a id="member-angularmotordamping"></a>
+- `readonly angularMotorDamping?: number` — *Unverified: no doc comment*
 <a id="member-axis"></a>
 - `readonly axis?: NumericInput` — World axis for generic (X), hinge, slider, wheel, pogo (default +y), spherical (default +z) or the first universal joint journal on A.
 <a id="member-axle"></a>
@@ -152,6 +174,8 @@ interface JointDescriptor
 - `readonly breakForce?: number` — Remove this joint after a step exceeding this reaction force, N.
 <a id="member-breaktorque"></a>
 - `readonly breakTorque?: number` — Remove this joint after a step exceeding this reaction couple, N m.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this joint.
 
 ## See Also
 
@@ -162,6 +186,6 @@ interface JointDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L35)
+- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L35)
 
 <!-- END GENERATED -->

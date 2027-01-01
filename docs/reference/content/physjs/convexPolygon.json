@@ -1,0 +1,101 @@
+{
+  "usage": "convexPolygon(points)",
+  "definition": "`convexPolygon(points)` computes the convex hull of a 2-D point cloud and returns a `polygon` shape descriptor. The vertices are counter-clockwise and are translated so that the area centroid of the hull is the local origin. The function does not rotate the cloud.",
+  "details": [
+    "`points` is a plain array of at least three points of two finite numbers each (m). Each point may be a `number[]` or a typed array such as `Float64Array`. The points can be in any order, and the cloud may hold interior, collinear and repeated points. The input is not mutated.",
+    "The return value is `{ type: 'polygon', vertices }`, with new arrays. `vertices` holds only the corners of the hull. Interior points, repeated points and points along an edge are dropped, so the number of vertices can be less than the number of points, and a vertex does not keep its input index.",
+    "The origin of the result is the centroid of the hull area, not the mean of the points. The function works relative to the first point, so a cloud far from the origin keeps its local precision. The centroid itself is not returned: subtract an output vertex from its input corner to get it.",
+    "A corner stays only when the sine of its turn is greater than 1e-12. This rule removes the nearly straight corners that rounding can leave in a rotated grid of points.",
+    "The points are checked before the geometry. An argument that is not a plain array throws `TypeError: points must be an array of points`. Fewer than three points throws `RangeError: points needs at least 3 points; got 2`. A point of the wrong length or with a component that is not a number throws a `TypeError` that names the point. A non-finite component throws `RangeError: points[1][1] must be a finite number; got NaN`.",
+    "Points that are all on one line, or that all coincide, throw `RangeError: convexPolygon requires at least three noncollinear points`. A triangle that is almost flat, or whose coordinates are so small that the products of its edges underflow, throws the same error. Coordinates so large that the area integrals overflow throw `RangeError: invalid convex polygon centroid`. Still larger coordinates, which overflow the products of the edges, throw the noncollinear error.",
+    "The result satisfies the centring rule of `addCollider`. A `polygon` with the raw points throws `RangeError: polygon must be centred on its centroid; it is at [...]` unless it is already centred. A planar body uses only the polar moment, so an asymmetric polygon needs no axis alignment.",
+    "`roundedPolygon` also centres its vertices, but it takes a core that is already convex and counter-clockwise and does not compute a hull. `convexHull` is the 3-D counterpart of this function."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyAngularImpulse, convexPolygon, createWorld, getAngularVelocity, getMass, roundedPolygon, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Six unordered points, with one interior point and one point on an edge, give the four corners of a 4 m by 2 m rectangle about its centroid.",
+      "input": "const shape = convexPolygon([[10, 20], [14, 20], [12, 21], [12, 20], [14, 22], [10, 22]]);\nassert.equal(shape.type, 'polygon');\nassert.deepEqual(shape.vertices, [[-2, -1], [2, -1], [2, 1], [-2, 1]]);\nconsole.log(shape.type, JSON.stringify(shape.vertices));",
+      "output": "polygon [[-2,-1],[2,-1],[2,1],[-2,1]]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A clockwise right triangle comes back counter-clockwise. Its centroid was at [2, 1], one third of each leg from the right angle.",
+      "input": "const shape = convexPolygon([[0, 0], [0, 3], [6, 0]]);\nconst [a, b, c] = shape.vertices;\nconst doubleArea = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);\nassert.deepEqual(shape.vertices, [[-2, -1], [4, -1], [-2, 2]]);\nassert.equal(doubleArea, 18);\nconsole.log(JSON.stringify(shape.vertices));\nconsole.log(doubleArea > 0);",
+      "output": "[[-2,-1],[4,-1],[-2,2]]\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The input order has no effect, and rows can be typed arrays. A different first point changes only the rounding.",
+      "input": "const corners = [[0, 0], [3, 0], [4, 2], [1, 3]];\nconst mixed = [corners[2], corners[0], corners[3], corners[1]].map((p) => new Float64Array(p));\nconst first = convexPolygon(corners).vertices;\nconst second = convexPolygon(mixed).vertices;\nconst drift = Math.max(...first.flatMap((v, i) => v.map((x, k) => Math.abs(x - second[i][k]))));\nassert.equal(second.length, 4);\nassert.ok(drift < 1e-12);\nconsole.log(second.length, drift < 1e-12);",
+      "output": "4 true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A cloud at 1e9 m keeps the exact shape, because the function works relative to the first point.",
+      "input": "const far = 1e9;\nconst shape = convexPolygon([[far, far], [far + 4, far], [far + 4, far + 2], [far, far + 2]]);\nassert.deepEqual(shape.vertices, [[-2, -1], [2, -1], [2, 1], [-2, 1]]);\nconsole.log(JSON.stringify(shape.vertices));",
+      "output": "[[-2,-1],[2,-1],[2,1],[-2,1]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The result goes directly into `addCollider`. A 4 m by 2 m rectangle of density 2 has a mass of 16 kg and a polar moment of 80/3 kg m^2, so an angular impulse of 80/3 N m s gives 1 rad/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: convexPolygon([[10, 20], [14, 22], [14, 20], [10, 22]]), density: 2 });\napplyAngularImpulse(world, body, [80 / 3]);\nconst mass = getMass(world, body);\nconst [spin] = getAngularVelocity(world, body);\nassert.ok(Math.abs(mass - 16) < 1e-9);\nassert.ok(Math.abs(spin - 1) < 1e-9);\nconsole.log(mass.toFixed(6), spin.toFixed(6));",
+      "output": "16.000000 1.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The centring rule: `addCollider` rejects the raw rectangle and accepts the returned one.",
+      "input": "const raw = [[10, 20], [14, 20], [14, 22], [10, 22]];\nconst world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic' });\nlet rejected = 'accepted';\ntry {\n  addCollider(world, body, { shape: { type: 'polygon', vertices: raw }, density: 1 });\n} catch (e) {\n  rejected = e.name + ': ' + e.message;\n}\naddCollider(world, body, { shape: convexPolygon(raw), density: 1 });\nconst mass = getMass(world, body);\nassert.equal(rejected, 'RangeError: polygon must be centred on its centroid; it is at [12,21]');\nassert.ok(Math.abs(mass - 8) < 1e-9);\nconsole.log(rejected);\nconsole.log(mass.toFixed(6));",
+      "output": "RangeError: polygon must be centred on its centroid; it is at [12,21]\n8.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use the vertices as the core of a `roundedPolygon`, which needs convex counter-clockwise vertices and does not compute the hull itself.",
+      "input": "const cloud = [[0, 0], [2, 1], [4, 0], [4, 2], [0, 2]];\nconst core = convexPolygon(cloud);\nconst rounded = roundedPolygon(core.vertices, 0.25);\nassert.equal(core.vertices.length, 4);\nassert.equal(rounded.type, 'roundedPolygon');\nassert.equal(rounded.vertices.length, 4);\nassert.equal(rounded.borderRadius, 0.25);\nconsole.log(rounded.type, rounded.vertices.length, rounded.borderRadius);",
+      "output": "roundedPolygon 4 0.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Too few points, collinear points and a non-finite component each throw a `RangeError` with their own message.",
+      "input": "const messages = [];\nconst attempt = (points) => {\n  try {\n    convexPolygon(points);\n    messages.push('accepted');\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0], [1, 0]]);\nattempt([[0, 0], [1, 0], [2, 0]]);\nattempt([[0, 0], [1, NaN], [0, 1]]);\nassert.deepEqual(messages, [\n  'RangeError: points needs at least 3 points; got 2',\n  'RangeError: convexPolygon requires at least three noncollinear points',\n  'RangeError: points[1][1] must be a finite number; got NaN',\n]);\nconsole.log(messages.join('\\n'));",
+      "output": "RangeError: points needs at least 3 points; got 2\nRangeError: convexPolygon requires at least three noncollinear points\nRangeError: points[1][1] must be a finite number; got NaN",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Very large coordinates fail in two ways. A right triangle with legs of 1e100 m is accepted, legs of 1e154 m overflow the area integrals, and legs of 1e200 m overflow the corner test.",
+      "input": "const attempt = (leg) => {\n  try {\n    convexPolygon([[0, 0], [leg, 0], [0, leg]]);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst fine = attempt(1e100);\nconst large = attempt(1e154);\nconst larger = attempt(1e200);\nassert.equal(fine, 'accepted');\nassert.equal(large, 'RangeError: invalid convex polygon centroid');\nassert.equal(larger, 'RangeError: convexPolygon requires at least three noncollinear points');\nconsole.log(fine);\nconsole.log(large);\nconsole.log(larger);",
+      "output": "accepted\nRangeError: invalid convex polygon centroid\nRangeError: convexPolygon requires at least three noncollinear points",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A concave outline is filled. An L-shaped outline of 3 m^2 becomes a hull of 3.5 m^2, so the mass at density 1 is 3.5 kg.",
+      "input": "const outline = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];\nconst shape = convexPolygon(outline);\nconst world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape, density: 1 });\nconst mass = getMass(world, body);\nconst outlineArea = outline.reduce((sum, [x, y], i) => {\n  const [u, v] = outline[(i + 1) % outline.length];\n  return sum + (x * v - u * y) / 2;\n}, 0);\nassert.equal(outlineArea, 3);\nassert.equal(shape.vertices.length, 5);\nassert.ok(Math.abs(mass - 3.5) < 1e-9);\nconsole.log(shape.vertices.length, mass.toFixed(6));",
+      "output": "5 3.500000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The authored position is lost. Get the centroid from one corner and put the body there; the corner is then at [10, 20] again.",
+      "input": "const corner = [10, 20];\nconst shape = convexPolygon([corner, [14, 20], [14, 22], [10, 22]]);\n// Vertices do not keep input indices. This corner has the least x and y of the hull.\nconst local = shape.vertices.find(([x, y]) => x < 0 && y < 0);\nconst centroid = [corner[0] - local[0], corner[1] - local[1]];\nconst world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', position: centroid });\naddCollider(world, body, { shape, density: 1 });\nconst placed = worldPoint(world, body, local);\nassert.deepEqual(centroid, [12, 21]);\nassert.deepEqual(placed, [10, 20]);\nconsole.log(JSON.stringify(centroid), JSON.stringify(placed));",
+      "output": "[12,21] [10,20]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`convexHull`](convexHull.md) for the 3-D counterpart, [`roundedPolygon`](roundedPolygon.md) for a disc-swept polygon, [`validateShape`](validateShape.md) for standalone shape checks, and [`addCollider`](addCollider.md) for insertion.",
+  "seeAlso": [
+    "convexHull",
+    "roundedPolygon",
+    "validateShape",
+    "addCollider"
+  ]
+}

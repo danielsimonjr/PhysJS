@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-macpherson.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-macpherson.ts#L33)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-macpherson.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-macpherson.ts#L33)
 
 **Usage**
 
@@ -22,7 +22,9 @@ All points are [outboard, up, forward] in metres from the assembled hub. Inertia
 import type { VehicleMacPhersonOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface VehicleMacPhersonOptions
@@ -58,6 +60,6 @@ interface VehicleMacPhersonOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-macpherson.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-macpherson.ts#L33)
+- Source [`functions/src/vehicle-macpherson.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-macpherson.ts#L33)
 
 <!-- END GENERATED -->

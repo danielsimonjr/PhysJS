@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L49)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L49)
 
 **Usage**
 
@@ -22,7 +22,9 @@ parseFmi3ScheduledExecutionDescription(root)
 import { parseFmi3ScheduledExecutionDescription } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function parseFmi3ScheduledExecutionDescription(root: FmiXmlNode): Fmi3ScheduleDescription
@@ -37,6 +39,6 @@ function parseFmi3ScheduledExecutionDescription(root: FmiXmlNode): Fmi3ScheduleD
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/schedule.ts#L49)
+- Source [`functions/src/fmi/schedule.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L49)
 
 <!-- END GENERATED -->

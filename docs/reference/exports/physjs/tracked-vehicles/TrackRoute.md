@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-route.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-route.ts#L9)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-route.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-route.ts#L9)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Coordinates are [Y,Z] in metres from the sprocket centre in chassis axes.
 import type { TrackRoute } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackRoute
@@ -37,9 +39,9 @@ interface TrackRoute
 <a id="member-filterwheels"></a>
 - `readonly filterWheels?: boolean` — Ignore contacts among the roller proxies. Shoe, terrain and obstacle collisions remain live.
 <a id="member-surfaces"></a>
-- `readonly surfaces?: { readonly pads: readonly { readonly center: NumericInput; readonly size: NumericInput; }[]; readonly road: { readonly width: number; readonly separation: number; }; readonly idler: { readonly widt...` — Optional compound tread, backing and guide surfaces on a pocket-driven belt. Dimensions in metres. Sets minimum friction and restitution mixing.
+- `readonly surfaces?: { readonly pads: readonly { readonly center: NumericInput; readonly size: NumericInput; }[]; readonly road: { readonly width: number; readonly separation: number; }; readonly idler: { readonly width: number; readonly separation: number; }; readonly restitution: number; }` — Optional compound tread, backing and guide surfaces on a pocket-driven belt. Dimensions in metres. Sets minimum friction and restitution mixing.
 <a id="member-sprocket"></a>
-- `readonly sprocket: { readonly radius: number; readonly phase?: number; readonly pockets?: { readonly orbit: number; readonly radius: number; readonly separation: number; readonly front: number; readonly rear: number;...` — Cylinder radius, assembly phase about chassis X (rad), mass and principal moments.
+- `readonly sprocket: { readonly radius: number; readonly phase?: number; readonly pockets?: { readonly orbit: number; readonly radius: number; readonly separation: number; readonly front: number; readonly rear: number; readonly rollerRadius: number; readonly friction: number; }; readonly mass: number; readonly inertia: NumericInput; }` — Cylinder radius, assembly phase about chassis X (rad), mass and principal moments.
 <a id="member-idler"></a>
 - `readonly idler: { readonly center: NumericInput; readonly radius: number; readonly mass: number; readonly inertia: NumericInput; }` — *Unverified: no doc comment*
 <a id="member-road"></a>
@@ -56,6 +58,6 @@ interface TrackRoute
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-route.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-route.ts#L9)
+- Source [`functions/src/track-route.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-route.ts#L9)
 
 <!-- END GENERATED -->

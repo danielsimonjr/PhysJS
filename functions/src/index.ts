@@ -114,7 +114,7 @@ export const PACKAGE_NAME = '@danielsimonjr/physjs';
 export const VERSION: string = __PKG_VERSION__;
 
 export * from './collision/dynamic-tree';
-export { colliderAabb, resetBroadphaseTree } from './collision/broadphase';
+export { colliderAabb, getBodyAabb, resetBroadphaseTree } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export {
@@ -136,12 +136,21 @@ export {
   type PlaneSolverResult,
 } from './collision/planes';
 export {
+  convexPolygon,
+  convexHull,
   roundedPolygon,
   roundedTriangle,
   roundedConvexHull,
   validateShape,
 } from './collision/shapes';
-export { applyForce, applyTorque } from './dynamics/loads';
+export {
+  applyForce,
+  applyTorque,
+  getForce,
+  getTorque,
+  resetForces,
+  resetTorques,
+} from './dynamics/loads';
 export {
   setPersistentLoad,
   addPersistentLoad,
@@ -157,6 +166,7 @@ export {
   bodyCount,
   getAngularVelocity,
   getBodyType,
+  getBodyUserData,
   getLinearVelocity,
   getMass,
   getPosition,
@@ -164,6 +174,7 @@ export {
   hasBody,
   isBodyEnabled,
   setBodyEnabled,
+  setBodyUserData,
   removeBody,
   setAngularVelocity,
   setLinearVelocity,
@@ -182,8 +193,12 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  colliderHandles,
+  getBodyColliders,
   applyMassFromShapes,
   getCollider,
+  getColliderUserData,
+  setColliderUserData,
   removeCollider,
   type MassUpdateOptions,
 } from './world/colliders';
@@ -221,7 +236,11 @@ export {
   getJointReaction,
   getTransmissionState,
   addJoint,
+  getBodyJoints,
   getJoint,
+  getJointUserData,
+  jointHandles,
+  setJointUserData,
   removeJoint,
   type JointFrameEdit,
   type JointSeparation,
@@ -287,6 +306,7 @@ export * from './tensor';
 export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
+export { applyExplosion, type ExplosionOptions, type ExplosionHit } from './dynamics/explosion';
 export * from './dynamics/mass-properties';
 export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export {
@@ -318,12 +338,17 @@ export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,
   setAxisLocks,
+  type SetAxisLocksOptions,
   setMassProperties,
   type MassPropertiesOptions,
   setBodyType,
+  type SetBodyTypeOptions,
   sleepBody,
+  getGravity,
   setGravity,
+  getDamping,
   setDamping,
+  getGravityScale,
   setGravityScale,
   getWorldSolverOptions,
   setWorldSolverOptions,
@@ -395,6 +420,15 @@ export {
   type TMsimpleModel,
 } from './tmeasy';
 export { loadFialaTireJson, chronoFialaNormalForce, type ChronoFialaModel } from './chrono-fiala';
+export {
+  importChronoVehicleJson,
+  type ChronoAxlePair,
+  type ChronoJsonSource,
+  type ChronoVehicleImportOptions,
+  type ChronoVehicleJsonInput,
+  type ImportedChronoChassis,
+  type ImportedChronoVehicle,
+} from './chrono-vehicle';
 export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
 export { pac02RelaxationLengths, type Pac02Model, type Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';
@@ -432,7 +466,15 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export type { BoxGeometryEdit } from './box-geometry';
-export type { BoxSurface, BoxMixCallback, BoxMaterialEdit } from './box-material';
+export {
+  materialMixHooks,
+  withMaterialMix,
+  type BoxSurface,
+  type BoxMixCallback,
+  type BoxMaterialEdit,
+  type MaterialMixCallback,
+  type MaterialMixOptions,
+} from './box-material';
 export {
   inspectBoxRecording,
   replayBoxCommands,
@@ -509,6 +551,8 @@ export * from './ros2/rover-drive';
 export * from './ros2/mcap';
 export * from './ros2/bridge';
 export * from './ros2/lifecycle';
+export * from './ros2/std-srvs';
+export * from './ros2/service-host';
 export * from './ros2/velocity';
 export * from './pid';
 export * from './fmi';

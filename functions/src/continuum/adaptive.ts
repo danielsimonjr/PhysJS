@@ -218,6 +218,12 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
     // Normalize the work density by the initial yield stress for a strain-scale error.
     if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined)
       measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
+    if (a.capPlasticStrain !== undefined && b.capPlasticStrain !== undefined)
+      measure(a.capPlasticStrain, b.capPlasticStrain, tol.strain);
+    if (a.capPlasticWork !== undefined && b.capPlasticWork !== undefined)
+      measure(a.capPlasticWork / initial, b.capPlasticWork / initial, tol.strain);
+    if (a.tensionPlasticStrain !== undefined && b.tensionPlasticStrain !== undefined)
+      measure(a.tensionPlasticStrain, b.tensionPlasticStrain, tol.strain);
     if ('inversePlasticMetric' in a && 'inversePlasticMetric' in b) {
       for (let j = 0; j < 3; j++)
         for (let k = 0; k <= j; k++) {

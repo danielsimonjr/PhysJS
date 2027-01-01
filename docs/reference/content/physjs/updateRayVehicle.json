@@ -1,0 +1,67 @@
+{
+  "usage": "updateRayVehicle(world, car, dt, filter?)",
+  "definition": "`updateRayVehicle(world, car, dt, filter?)` casts the wheel rays, applies the suspension, drive, brake and side impulses to the chassis, and returns one contact record for each wheel. Call it before each `step` with the same `dt`.",
+  "details": [
+    "Each ray starts at the wheel anchor and has the length `radius + restLength`. The chassis is excluded from the rays. `filter` can exclude more colliders. Sensors are hit unless the filter excludes them.",
+    "The suspension force is `mass * (stiffness * depth - damping * speed)` when the ray is along the road normal, and not less than 0. The impulse is that force times `dt`, with the force limited to `maxForce`.",
+    "The side impulse reduces the side slip. The forward impulse comes from `engineForce * dt`, or from the brake when the engine force is 0.",
+    "The tyre impulses of a wheel are limited together: `hypot(0.5 * forward, side)` is not greater than `frictionSlip * suspensionForce * dt`. A forward impulse without a side impulse can thus reach twice that value.",
+    "The velocity of the chassis changes at the call. The road gets no reaction impulse, also when it is a dynamic body.",
+    "A contact has `hardPoint`, `point`, `normal`, `hit` (only when the ray hit), `length`, `suspensionForce` (N, without the limit), the three impulses (N s) and the rolling angle `rotation` (rad).",
+    "A wheel in the air continues to roll. Its rolling increment decreases by 1 % in each update.",
+    "The chassis must be an enabled dynamic body of a 3-D world, and `dt` must be positive. If not, the call throws a `RangeError`. The chassis and the wheels do not change after an error.",
+    "The controller stores the chassis handle, which holds no world identity. With another world, `updateRayVehicle` can drive an unrelated dynamic body that has the same handle."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createRayVehicle, createWorld, getLinearVelocity, getPosition, setPosition, setRayVehicleWheel, step, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "One wheel with a depth of 0.1 m and a stiffness of 100 on 1 kg. The suspension force is 10 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst [contact] = updateRayVehicle(world, car, 1 / 60);\nassert.ok(Math.abs(contact.suspensionForce - 10) < 1e-6);\nassert.ok(Math.abs(contact.length - 0.7) < 1e-9);\nconsole.log(contact.suspensionForce.toFixed(4), contact.length.toFixed(4));",
+      "executed": true,
+      "output": "10.0000 0.7000"
+    },
+    {
+      "section": "Scope",
+      "description": "Drive the vehicle. An engine force of 6 N for one update of 1/60 s gives 0.1 m/s along x.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { engineForce: 6 });\nupdateRayVehicle(world, car, 1 / 60);\nconst vx = getLinearVelocity(world, chassis)[0];\nassert.ok(Math.abs(vx - 0.1) < 1e-9);\nconsole.log(vx.toFixed(6));",
+      "executed": true,
+      "output": "0.100000"
+    },
+    {
+      "section": "Scope",
+      "description": "A wheel that does not reach the road has no `hit` and a force of 0 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetPosition(world, chassis, [0, 5, 0]);\nconst [contact] = updateRayVehicle(world, car, 1 / 60);\nassert.equal('hit' in contact, false);\nassert.equal(contact.suspensionForce, 0);\nconsole.log('hit' in contact, contact.suspensionForce);",
+      "executed": true,
+      "output": "false 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The suspension of 10 N carries the weight of 1 kg at 10 m/s^2. After the update and one step, the vertical speed is 0 m/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nupdateRayVehicle(world, car, 1 / 60);\nstep(world, 1 / 60);\nconst vy = Math.abs(getLinearVelocity(world, chassis)[1]);\nassert.ok(vy < 1e-9);\nconsole.log(vy.toFixed(6));",
+      "executed": true,
+      "output": "0.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The function does not step the world. The velocity changes, but the height stays 1 m until `step`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nupdateRayVehicle(world, car, 1 / 60);\nconst y = getPosition(world, chassis)[1];\nconst vy = getLinearVelocity(world, chassis)[1];\nassert.equal(y, 1);\nassert.ok(Math.abs(vy - 10 / 60) < 1e-9);\nconsole.log(y, vy.toFixed(6));",
+      "executed": true,
+      "output": "1 0.166667"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The controller carries no world identity. With another world, it drives the unrelated second body of that world.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\naddCollider(other, addBody(other, { type: 'static', position: [0, -0.5, 0] }), { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst bystander = addBody(other, { type: 'dynamic', mass: 1, position: [0, 1, 0] });\nupdateRayVehicle(other, car, 1 / 60);\nconst speeds = [getLinearVelocity(world, chassis)[1], getLinearVelocity(other, bystander)[1]];\nassert.equal(speeds[0], 0);\nassert.ok(Math.abs(speeds[1] - 10 / 60) < 1e-9);\nconsole.log(speeds.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.166667\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehicleWheel.md) for the driver input, [`step`](step.md), and [`applyRayWheel`](applyRayWheel.md) for a wheel that uses forces.",
+  "seeAlso": [
+    "createRayVehicle",
+    "setRayVehicleWheel",
+    "step",
+    "applyRayWheel"
+  ]
+}

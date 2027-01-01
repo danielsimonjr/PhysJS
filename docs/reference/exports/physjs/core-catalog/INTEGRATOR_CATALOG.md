@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/integrators.ts#L25)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L25)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Every integrator. Semi-implicit Euler updates velocity first, then position with
 import { INTEGRATOR_CATALOG } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; readonly order: 1; readonly symplectic: true; readonly evaluations: 1; }, { readonly name: "angular-momentum"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }, { ...; }]
+const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; readonly order: 1; readonly symplectic: true; readonly evaluations: 1; }, { readonly name: "angular-momentum"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }, { readonly name: "gyroscopic-euler"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }]
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; read
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/integrators.ts#L25)
+- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L25)
 
 <!-- END GENERATED -->

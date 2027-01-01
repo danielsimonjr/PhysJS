@@ -13,6 +13,9 @@ import {
   stepMultibodyScene,
   snapshotMultibodyScenes,
   restoreMultibodyScenes,
+  createScenario,
+  restoreScenario,
+  stepScenarioReduced,
   createWorld,
   addBody,
   addCollider,
@@ -22,6 +25,7 @@ import {
   type MultibodyLink,
   type MultibodyLoop,
 } from '../src/index';
+import { decodeEnvelope, encodeEnvelope } from '../src/world/snapshot';
 
 const gravity = [0, 0, 0],
   x = [1, 0, 0];
@@ -650,6 +654,109 @@ describe('extended multibody loop closure families', () => {
     const restored = multibodyLoopState(mScene, 'orient');
     near(restored.torque, before.torque, 12);
     near(restored.angularImpulse, before.angularImpulse, 12);
+  });
+
+  describe('checkpoints saved before loops had angular reactions', () => {
+    // The fixture comes from the code before angular loop reactions existed.
+    const old = JSON.parse(
+      readFileSync(new URL('./fixtures/loop-checkpoint-v1.json', import.meta.url), 'utf8')
+    );
+    const scene = Buffer.from(old.scene, 'base64');
+    const dt = 1 / 120;
+    const load = () => {
+      const loaded = createScenario(old.scenario);
+      return { loaded, tree: loaded.reduced!.mechanisms.get('linkage')! };
+    };
+    type Model = ReturnType<typeof load>['tree']['multibody'];
+    const state = (m: Model) => ({
+      time: m.time,
+      position: [...m.position],
+      velocity: [...m.velocity],
+      motorEffort: [...m.motorEffort],
+      mimicImpulse: [...m.mimics![0]!.impulse],
+      loops: m.loops!.map((l) => ({ id: l.id, impulse: [...l.impulse], force: [...l.force] })),
+    });
+    const closeTo = (actual: ReturnType<typeof state>, expected: ReturnType<typeof state>) => {
+      expect(actual.time).toBeCloseTo(expected.time, 12);
+      near(actual.position, expected.position);
+      near(actual.velocity, expected.velocity);
+    };
+
+    it('restores every saved value and sets the missing angular reactions to zero', () => {
+      const { loaded, tree } = load();
+      for (const loop of tree.multibody.loops!) {
+        loop.angularImpulse.fill(7);
+        loop.torque.fill(8);
+      }
+      restoreMultibodyScenes([tree], scene);
+      expect(state(tree.multibody)).toEqual(old.saved);
+      for (const { id } of old.saved.loops) {
+        const { angularImpulse, torque } = multibodyLoopState(tree.multibody, id);
+        expect(angularImpulse).toEqual([0, 0, 0]);
+        expect(torque).toEqual([0, 0, 0]);
+      }
+      for (let i = 0; i < 20; i++) stepScenarioReduced(loaded, dt);
+      closeTo(state(tree.multibody), old.continued);
+    });
+
+    it('restores the full scenario document', () => {
+      const loaded = restoreScenario(Buffer.from(old.document, 'base64'));
+      const { multibody } = loaded.reduced!.mechanisms.get('linkage')!;
+      expect(state(multibody)).toEqual(old.saved);
+      for (const loop of multibody.loops!)
+        expect([...loop.angularImpulse, ...loop.torque]).toEqual([0, 0, 0, 0, 0, 0]);
+      for (let i = 0; i < 20; i++) stepScenarioReduced(loaded, dt);
+      closeTo(state(multibody), old.continued);
+    });
+
+    it('keeps angular reactions that a checkpoint contains', () => {
+      const { tree } = load();
+      const loops = tree.multibody.loops!;
+      loops.forEach((l, i) => {
+        l.angularImpulse.set([i + 1, 2, 3]);
+        l.torque.set([i + 4, 5, 6]);
+      });
+      const saved = snapshotMultibodyScenes([tree]);
+      for (const l of loops) {
+        l.angularImpulse.fill(0);
+        l.torque.fill(0);
+      }
+      restoreMultibodyScenes([tree], saved);
+      loops.forEach((l, i) => {
+        expect([...l.angularImpulse]).toEqual([i + 1, 2, 3]);
+        expect([...l.torque]).toEqual([i + 4, 5, 6]);
+      });
+    });
+
+    it('still rejects any other missing field and leaves the model unchanged', () => {
+      const packet = decodeEnvelope(scene) as { reduced: { values: unknown[] } };
+      const { values } = packet.reduced;
+      for (let count = 1; count <= 4; count++) {
+        const { tree } = load();
+        const before = state(tree.multibody);
+        const reduced = { ...packet.reduced, values: values.slice(0, -count) };
+        expect(() =>
+          restoreMultibodyScenes([tree], encodeEnvelope({ ...packet, reduced }))
+        ).toThrow(RangeError);
+        expect(state(tree.multibody)).toEqual(before);
+      }
+    });
+
+    it('rejects missing angular reactions on a loop type that always had them', () => {
+      const { loaded } = load();
+      const spec = structuredClone(loaded.scenario) as unknown as {
+        reduced: { mechanisms: { model: { loops: object[] } }[] };
+      };
+      spec.reduced.mechanisms[0]!.model.loops[1] = {
+        id: 'pin',
+        type: 'fixed',
+        linkA: 'left',
+        linkB: 'right',
+      };
+      const fixed = createScenario(spec as unknown as Parameters<typeof createScenario>[0]);
+      const tree = fixed.reduced!.mechanisms.get('linkage')!;
+      expect(() => restoreMultibodyScenes([tree], scene)).toThrow(RangeError);
+    });
   });
 
   it('validates extended loop descriptors strictly', () => {

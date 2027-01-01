@@ -346,6 +346,26 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     }
   });
 
+  it('does not lift a character that a gentle slope holds beside a wall', () => {
+    const slope = [-0.6, 0.8, 0],
+      wall = [-0.8, 0, 0.6];
+    const at = (normal: number[]) => ({ normal, position: normal.map((x) => -0.51 * x) });
+    const options = { skin: 0.01, minSlideSlope: Math.PI / 4 };
+    const input = [0.1, -0.05, -1];
+    for (const order of [
+      [slope, wall],
+      [wall, slope],
+    ]) {
+      const move = moveCharacter(halfSpaces(3, ...order.map(at)), ball, [0, 0, 0], input, options);
+      expect(move.translation[1]!).toBeLessThan(1e-6);
+      // The wall closes the only level direction along the slope.
+      if (order[0] === slope) expect(Math.hypot(...move.translation)).toBeLessThan(1e-6);
+    }
+    // Without the wall the push along X walks up the slope: input - (input . slope) slope.
+    const alone = moveCharacter(halfSpaces(3, at(slope)), ball, [0, 0, 0], input, options);
+    for (const [k, x] of [0.04, 0.03, -1].entries()) expect(alone.translation[k]).toBeCloseTo(x, 6);
+  });
+
   it('gives the same motion on a steep face and an overhang in either order', () => {
     const face = [-Math.sqrt(0.99), 0.1, 0],
       overhang = [0, -Math.SQRT1_2, -Math.SQRT1_2];

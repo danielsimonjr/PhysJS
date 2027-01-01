@@ -133,6 +133,8 @@ function slideOnPlanes(
       active = [
         ...active,
         ...planes.flatMap((pl) => (pl.uphill ? [{ ...pl, normal: pl.uphill }] : [])),
+        // Another plane can push the held motion off the slope. It must not rise.
+        { ...planes[0]!, normal: scale(up, -1) },
       ];
     } else break;
     motion = projectOntoPlanes(push, active, dims);

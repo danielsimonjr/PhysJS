@@ -187,11 +187,25 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
       expect(sample.gdop).toBe(Infinity);
     }
 
-    // A valid fix never reports a GDOP above 1e5, however close the fourth satellite comes.
-    for (const offsetRad of [1e-3, 1e-4, 3e-5, 1e-5, 3e-6, 1e-6]) {
-      const sample = read([a, b, c, copy(c, 101, offsetRad)]);
-      if (sample.fixValid) expect(sample.gdop).toBeLessThanOrEqual(1e5);
-      else expect(sample.gdop).toBe(Infinity);
+    // These pass the pivot floor; only the GDOP limit of 1e5 rejects them (GDOP about 1.2e5).
+    const bySv = (prn: number) => constellation.find((sv) => sv.prn === prn)!;
+    for (const [prns, offsetRad] of [
+      [[6, 7, 13], 1e-5],
+      [[7, 14, 21], 1e-4],
+    ] as const) {
+      const [p, q, r] = prns.map(bySv) as [
+        SatelliteEphemeris,
+        SatelliteEphemeris,
+        SatelliteEphemeris,
+      ];
+      const sample = read([p, q, r, copy(r, 101, offsetRad)]);
+      expect(sample.satellitesUsed).toBe(4);
+      expect(sample.fixValid).toBe(false);
+      expect(sample.gdop).toBe(Infinity);
+    }
+    // Below the limit the fix stays valid.
+    for (const offsetRad of [1e-3, 1e-4]) {
+      expect(read([a, b, c, copy(c, 101, offsetRad)]).fixValid).toBe(true);
     }
 
     // Four distinct satellites and the full sky still give a fix.

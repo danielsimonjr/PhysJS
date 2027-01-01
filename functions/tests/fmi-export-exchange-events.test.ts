@@ -1421,6 +1421,29 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     expect(unit.getFloat64(Uint32Array.of(speed.reference))[0]).toBe(0);
   });
 
+  it('corrects a small overlap when another body of the model has a joint', () => {
+    const { states } = launch(
+      [ground(), frame, solid({ type: 'sphere', radius: 0.5 }), { ...free, id: 'arm' }],
+      [
+        { id: 'ground', asset: 'floor' },
+        { id: 'base', asset: 'frame' },
+        { id: 'held', asset: 'arm', position: [5, 5, 0] },
+        { id: 'b', asset: 'solid', position: [0, 0.5 - 1e-6, 0] },
+      ],
+      [
+        {
+          id: 'weld',
+          type: 'fixed',
+          bodyA: 'base',
+          bodyB: 'held',
+          anchorA: [5, 5, 0],
+          anchorB: [5, 5, 0],
+        },
+      ]
+    );
+    expect(Math.abs(states()[1]! - 0.5)).toBeLessThan(1e-10);
+  });
+
   it('removes only the contact of the pair for a filter joint', () => {
     const { model, host } = launch(
       [ground(), solid({ type: 'sphere', radius: 0.5 })],

@@ -1659,6 +1659,11 @@ export function prepareRigidEvents(
     }
 
     const bilateral = buildBilateralRows(world, x);
+    // A position nudge moves only the bodies of its contact. It would pull a joint of these
+    // bodies apart, but joints elsewhere in the model do not matter.
+    const jointed = new Set(bilateral.flatMap(({ a, b }) => [a, b]).filter((e) => e?.dynamic));
+    const canNudge = (pair: ContactPairSpec) =>
+      !jointed.has(pair.entryA) && !jointed.has(pair.entryB);
     const pairEvals = contactPairs.map((p) => evaluateContactPair(world, p, x));
     const stopEvals = stops.map((s) => evaluateStop(world, s, x));
     const ropeEvals = ropes.map((r) => evaluateRope(world, r, x));
@@ -1830,7 +1835,7 @@ export function prepareRigidEvents(
         // Bouncing / separating: stay inactive and nudge strictly clear so next continuous step starts > 0
         mode.active = false;
         mode.sticking = false;
-        if (minGap <= POS_CLEAR && bilateral.length === 0) {
+        if (minGap <= POS_CLEAR && canNudge(pair)) {
           applyPositionNudge(
             world,
             x,
@@ -1850,7 +1855,7 @@ export function prepareRigidEvents(
         }
       } else {
         // Arrested at contact
-        if (minGap < 0 && bilateral.length === 0) {
+        if (minGap < 0 && canNudge(pair)) {
           applyPositionNudge(
             world,
             x,
@@ -1972,7 +1977,7 @@ export function prepareRigidEvents(
             mode.active = false;
             mode.sticking = false;
             modeChanged = true;
-            if (ev.near.separation <= POS_CLEAR && bilateral.length === 0) {
+            if (ev.near.separation <= POS_CLEAR && canNudge(pair)) {
               applyPositionNudge(
                 world,
                 x,

@@ -239,6 +239,8 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
     stage: ReturnType<NonNullable<typeof trees>['stage']> | undefined
   ) {
     for (const { body, target, marker, name, outputs, loads, force } of ports) {
+      // A rigid-only trial has no tree stage, and link loads cannot reach its free bodies.
+      if (target && !stage) continue;
       const link = target ? stage!.read(target, marker) : undefined;
       const frame = link?.frame ?? fmiBodyFrame(world, body!, marker);
       const values = chronoFmiFrameValues(name, frame);

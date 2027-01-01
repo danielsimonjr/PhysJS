@@ -827,4 +827,156 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     const unloaded = start();
     expect(unloaded.getFloat64(reference('rate1.vx'))[0]).toBe(0);
   });
+
+  it('updates events of contacts and rigid joints when a port sits on a mechanism link', () => {
+    const model = exportFmi3ModelExchange(
+      {
+        version: 1,
+        world: { dims: 3, gravity: [0, -10, 0] },
+        assets: [
+          {
+            id: 'floor',
+            body: { type: 'static' },
+            colliders: [{ shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1 }],
+          },
+          {
+            id: 'ball',
+            body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
+            colliders: [{ shape: { type: 'sphere', radius: 0.5 }, density: 1 }],
+          },
+        ],
+        instances: [
+          { id: 'ground', asset: 'floor' },
+          { id: 'b', asset: 'ball', position: [0, 0.5, 0] },
+        ],
+        reduced: {
+          mechanisms: [
+            {
+              id: 'arm',
+              model: {
+                links: [{ id: 'pend', type: 'revolute', mass: 1, inertia: [1, 1, 1] }],
+              },
+            },
+          ],
+        },
+      },
+      {
+        modelIdentifier: 'LinkPort',
+        ports: [
+          { name: 'tip', mechanism: 'arm', link: 'pend', loads: true },
+          { name: 'b', body: 'b', loads: true },
+        ],
+      }
+    );
+    const unit = model.instantiate();
+    unit.enterInitializationMode(undefined, 0, undefined);
+    unit.exitInitializationMode();
+    const reference = (name: string) =>
+      Uint32Array.of(model.description.variables.find((v) => v.name === name)!.reference);
+    const vertical = () => unit.getFloat64(reference('rate1.vy'))[0]!;
+    unit.setFloat64(reference('tip.torque.z'), Float64Array.of(3));
+    unit.updateDiscreteStates();
+    // The ball rests: the contact cancels its weight.
+    expect(Math.abs(vertical())).toBeLessThan(1e-9);
+    // The body port still reaches the event update: 25 N up lifts the ball off.
+    // Its mass comes from the collider density of 1.
+    unit.setFloat64(reference('b.force.y'), Float64Array.of(25));
+    unit.updateDiscreteStates();
+    expect(vertical()).toBeCloseTo(25 / ((4 / 3) * Math.PI * 0.5 ** 3) - 10, 9);
+  });
+
+  const pair = (joint: object | undefined, collider: object = {}): Scenario =>
+    ({
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0] },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [{ shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1, ...collider }],
+        },
+        {
+          id: 'ball',
+          body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
+          colliders: [{ shape: { type: 'sphere', radius: 0.5 }, density: 1, restitution: 0.8 }],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor' },
+        { id: 'b', asset: 'ball', position: [0, 2, 0], linearVelocity: [0, -5, 0] },
+      ],
+      ...(joint && {
+        joints: [
+          {
+            id: 'j',
+            bodyA: 'ground',
+            bodyB: 'b',
+            anchorA: [0, 2, 0],
+            anchorB: [0, 2, 0],
+            ...joint,
+          },
+        ],
+      }),
+    }) as Scenario;
+  const emit = (scenario: Scenario) =>
+    exportFmi3ModelExchange(scenario, {
+      modelIdentifier: 'Opt',
+      ports: [{ name: 'b', body: 'b' }],
+    });
+
+  it('refuses joint and collider options that the exported equations omit', () => {
+    const axis = [0, 1, 0];
+    const servo = { motorTarget: 0.1, motorStiffness: 10, motorDamping: 1 };
+    for (const [joint, message] of [
+      [{ type: 'prismatic', axis, hertz: 2, dampingRatio: 0.5 }, 'axisSpring'],
+      [{ type: 'hinge', axis, hertz: 2, dampingRatio: 0.5 }, 'axisSpring'],
+      [{ type: 'cylindrical', axis, angularHertz: 2, angularDampingRatio: 1 }, 'rotary.spring'],
+      [
+        {
+          type: 'cylindrical',
+          axis,
+          angularMotorTarget: 0.1,
+          angularMotorStiffness: 10,
+          angularMotorDamping: 1,
+          maxMotorTorque: 5,
+        },
+        'rotary.servo',
+      ],
+      [{ type: 'screw', axis, pitch: 0.1, limits: [-1, 1] }, 'limits'],
+      [{ type: 'hinge', axis, continuousAngle: true, limits: [-9, 9] }, 'continuousAngle'],
+      [{ type: 'prismatic', axis, motorSpeed: 1, maxMotorForce: 5 }, 'motor'],
+      [
+        {
+          type: 'spring',
+          anchorA: [0, 4, 0],
+          restLength: 1,
+          stiffness: 5,
+          damping: 0,
+          springModel: 'acceleration',
+        },
+        'springModel',
+      ],
+    ] as const)
+      expect(() => emit(pair(joint))).toThrow(message);
+    for (const [collider, message] of [
+      [{ surfaceVelocity: [1, 0, 0] }, 'surfaceVelocity'],
+      [{ rollingResistance: 0.1 }, 'rollingResistance'],
+      [{ rollingFriction: 0.1 }, 'rollingFriction'],
+      [{ spinningFriction: 0.1 }, 'spinningFriction'],
+      [{ contactSkin: 0.01 }, 'contactSkin'],
+    ] as const)
+      expect(() => emit(pair(undefined, collider))).toThrow(message);
+    // Modeled options and inert values still export.
+    emit(pair({ type: 'prismatic', axis, maxMotorForce: 50, ...servo }));
+    emit(pair(undefined, { surfaceVelocity: [0, 0, 0], rollingResistance: 0 }));
+  });
+
+  it('resolves the material rule of one collider like the solver', () => {
+    // 'min' on the floor overrides the default 'max' rule, so 0.8 on the ball must not bounce it.
+    const model = emit(pair(undefined, { restitution: 0, combine: { restitution: 'min' } }));
+    const s = startFmi3ModelExchange(model.description, model.instantiate(), { maxStep: 0.01 });
+    s.advance(2);
+    expect(s.real('b.pos.y')).toBeCloseTo(0.5, 9);
+    s.terminate();
+  });
 });

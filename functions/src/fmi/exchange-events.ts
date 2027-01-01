@@ -3,8 +3,6 @@
  * joint limits/stops, and axis locks for FMI 3.0 Model Exchange export.
  */
 import {
-  COMBINE_RULES,
-  MATERIAL_FIELDS,
   SOLVER_DEFAULTS,
   type BodyHandle,
   type ColliderHandle,
@@ -41,7 +39,7 @@ import {
 import { applyForceAtPoint } from '../dynamics/actions';
 import { applyTorque } from '../dynamics/loads';
 import { worldInverseInertia } from '../dynamics/sample';
-import { COMBINERS } from '../dynamics/solver';
+import { material } from '../dynamics/solver';
 import { pseudoSolve } from '../multibody/loops';
 import type { LoadedScenario } from '../scenario';
 import {
@@ -158,18 +156,63 @@ const POLY_SHAPES = new Set([
   'roundedCone',
 ]);
 
-function combineProp(
-  a: ColliderRecord,
-  b: ColliderRecord,
-  field: 'friction' | 'restitution'
-): number {
-  const def = MATERIAL_FIELDS[field];
-  const va = a[field] ?? def.initial;
-  const vb = b[field] ?? def.initial;
-  const ruleA = a.combine?.[field] ?? def.combine;
-  const ruleB = b.combine?.[field] ?? def.combine;
-  const rule = COMBINE_RULES.indexOf(ruleA) >= COMBINE_RULES.indexOf(ruleB) ? ruleA : ruleB;
-  return COMBINERS[rule](va, vb);
+/** Joint state that this export models or that carries no force. Anything else is refused,
+ * so an option added to the engine cannot be dropped from an exported model without notice. */
+const MODELED_JOINT_FIELDS: ReadonlySet<string> = new Set<keyof JointRecord>([
+  'type',
+  'bodyA',
+  'bodyB',
+  'localAnchorA',
+  'localAnchorB',
+  'localAxisA',
+  'localAxisB',
+  'reference',
+  'collideConnected',
+  'enabled',
+  'springModel',
+  'stiffness',
+  'damping',
+  'restLength',
+  'pitch',
+  'rotary',
+  'unwrappedAngle',
+  'servo',
+  'limits',
+  'reaction',
+]);
+const SERVO_JOINTS = new Set(['revolute', 'hinge', 'prismatic', 'cylindrical']);
+const LIMITED_JOINTS = new Set([...SERVO_JOINTS, 'distance', 'pointOnLine']);
+
+function checkJointOptions(j: JointRecord) {
+  const refuse = (option: string): never => {
+    throw new TypeError(`model exchange does not support ${option} on ${j.type} joints`);
+  };
+  for (const [key, value] of Object.entries(j))
+    if (value !== undefined && !MODELED_JOINT_FIELDS.has(key)) refuse(key);
+  for (const [key, value] of Object.entries(j.rotary ?? {}))
+    if (value !== undefined && key !== 'limits') refuse('rotary.' + key);
+  // An acceleration spring scales with the effective mass. The export applies a force law.
+  if (j.springModel === 'acceleration') refuse('springModel acceleration');
+  if (j.servo && (j.servo.sampled || !SERVO_JOINTS.has(j.type))) refuse('servo');
+  if (j.limits && !LIMITED_JOINTS.has(j.type)) refuse('limits');
+  // The state holds orientations, which do not record full turns.
+  if (j.unwrappedAngle !== undefined && (j.limits || j.servo || j.rotary?.limits))
+    refuse('continuousAngle with limits or a servo');
+}
+
+function checkColliderOptions(c: ColliderRecord) {
+  const refuse = (option: string): never => {
+    throw new TypeError(`model exchange does not support collider ${option}`);
+  };
+  if (c.surfaceVelocity?.some((v) => v !== 0)) refuse('surfaceVelocity');
+  for (const key of [
+    'rollingResistance',
+    'rollingFriction',
+    'spinningFriction',
+    'contactSkin',
+    'oneSided',
+  ] as const)
+    if (c[key]) refuse(key);
 }
 
 function perpBasis(axis: Vec): [[number, number, number], [number, number, number]] {
@@ -276,22 +319,7 @@ export function prepareRigidEvents(
     if (!j || j.enabled === false) continue;
     if (!SUPPORTED_JOINTS.has(j.type))
       throw new TypeError(`model exchange does not support ${j.type} joints`);
-    if (
-      j.breakForce !== undefined ||
-      j.breakTorque !== undefined ||
-      j.mimic !== undefined ||
-      j.bushing !== undefined ||
-      j.pinBushing !== undefined ||
-      j.travelStops !== undefined ||
-      j.coneAngle !== undefined ||
-      j.twistLimits !== undefined ||
-      j.motor !== undefined ||
-      j.rotary?.motor !== undefined ||
-      j.axisControls !== undefined
-    )
-      throw new TypeError(
-        `model exchange does not support discontinuous or breakable joint options on ${j.type}`
-      );
+    checkJointOptions(j);
     if (!j.collideConnected) excludedPairs.add(pairKey(j.bodyA, j.bodyB));
     joints.push(j);
   }
@@ -325,8 +353,11 @@ export function prepareRigidEvents(
       if (!groupsMatch(cA.collisionGroups, cB.collisionGroups)) continue;
       if (!groupsMatch(cA.solverGroups, cB.solverGroups)) continue;
       if (!acceptsBodyTypes(base, cA, cB)) continue;
-      const friction = combineProp(cA, cB, 'friction');
-      const restitution = combineProp(cA, cB, 'restitution');
+      checkColliderOptions(cA);
+      checkColliderOptions(cB);
+      const pair = { colliderA: hA, colliderB: hB };
+      const friction = material(base, pair, 'friction');
+      const restitution = material(base, pair, 'restitution');
       const polyhedral = POLY_SHAPES.has(cA.shape.type) || POLY_SHAPES.has(cB.shape.type);
       if (polyhedral) polyhedralFound = true;
       const idx = contactPairs.length + 1;

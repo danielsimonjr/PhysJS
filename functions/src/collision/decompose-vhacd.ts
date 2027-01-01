@@ -473,6 +473,22 @@ function reduceHullVertices(vertices: Point[], limit: number): Point[] {
   return hullFromPoints(picked.map((i) => vertices[i]!)).vertices;
 }
 
+/** A face plane that clearly cuts the mesh rules out convexity without the cost of a hull.
+ * Rounding tilts a face in inverse proportion to its height, so slivers get more tolerance. */
+function clearlyConcave({ faces, stars }: ClosedMesh) {
+  const vertices = [...stars.keys()];
+  return faces.some(({ p, n, h }) => {
+    const [a, b, c] = p as [Point, Point, Point];
+    const edge = (u: Point, v: Point) => [v[0]! - u[0]!, v[1]! - u[1]!, v[2]! - u[2]!];
+    const ab = edge(a, b),
+      ac = edge(a, c);
+    const longest = Math.max(Math.hypot(...ab), Math.hypot(...ac), Math.hypot(...edge(b, c)));
+    const tolerance = (CONVEX_TOLERANCE * longest) / Math.abs(triple(ab, ac, n));
+    const side = (q: Point) => q[0]! * n[0]! + q[1]! * n[1]! + q[2]! * n[2]! - h;
+    return vertices.some((q) => side(q) > tolerance) && vertices.some((q) => side(q) < -tolerance);
+  });
+}
+
 interface VhacdPart {
   voxels: Int32Array;
   min: [number, number, number];
@@ -511,9 +527,11 @@ export function vhacdMesh(
     if (corners) return { parts: [capped(corners)], measure: mesh.measure };
     // The hull library can return an open hull for nearly coplanar points. Its volume is then
     // wrong, so compare both ways and let the voxel path handle that mesh.
-    const hull = hullFromPoints([...mesh.stars.keys()]);
-    if (Math.abs(hull.volume - mesh.measure) <= CONVEX_TOLERANCE * hull.volume)
-      return { parts: [capped(hull.vertices)], measure: mesh.measure };
+    if (!clearlyConcave(mesh)) {
+      const hull = hullFromPoints([...mesh.stars.keys()]);
+      if (Math.abs(hull.volume - mesh.measure) <= CONVEX_TOLERANCE * hull.volume)
+        return { parts: [capped(hull.vertices)], measure: mesh.measure };
+    }
   }
   const {
     voxels: allVoxels,

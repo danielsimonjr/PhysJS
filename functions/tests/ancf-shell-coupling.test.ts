@@ -286,7 +286,7 @@ it('rolls back failed trial loads, reactions, pending targets and clocks, and re
   expect(getPosition(world, support)).toEqual([1, 2, 3]);
   removeBody(world, bodies[0]!);
   const before = checksum(world);
-  expect(() => stepCoupledAncfShell(coupling, 0.0005)).toThrow(/stale/);
+  expect(() => stepCoupledAncfShell(coupling, 0.0005)).toThrow(/not a live body in this world/);
   expect(checksum(world)).toBe(before);
 }, 30000);
 it('rejects ambiguous half turns and swept tunneling before consuming the motion target', () => {

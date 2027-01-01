@@ -23,7 +23,9 @@ import {
   getLinearVelocity,
   getPosition,
   raycast,
+  removeBody,
   restore,
+  setBodyType,
   setMassProperties,
   snapshot,
   step,
@@ -343,5 +345,69 @@ describe('spin-only, translate-only and immobile dynamic bodies', () => {
     expect(() =>
       addBody(w2, { type: 'dynamic', mass: 1, inertiaTensor: [1, 0, 0, 0, 1, 0, 0, 0, 1] })
     ).toThrow(RangeError);
+  });
+
+  it('preserves rawInertiaTensor readback for singular and 3x3 tensors across snapshots and clears on rebuild', () => {
+    const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    // Rank-1 singular 3x3 tensor with singular: 'zero' (Box3D b3InvertT rule) collapses solver
+    // inverse inertia to zero while preserving exact rawInertiaTensor readback.
+    const rank1 = [1, 1, 0, 1, 1, 0, 0, 0, 0];
+    const b1 = addBody(w, { type: 'dynamic', mass: 2, inertia: [1, 1, 1] });
+    // Ordinary positive diagonal body has no rawInertiaTensor overhead.
+    expect(getBodyMassProperties(w, b1).rawInertiaTensor).toBeUndefined();
+    expect(w.bodies.rawInertia).toBeUndefined();
+
+    setMassProperties(w, b1, 2, rank1, { singular: 'zero' });
+    const p1 = getBodyMassProperties(w, b1);
+    expect(p1.effectiveWorldInverseInertia).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
+    expect(p1.rawInertiaTensor).toEqual([
+      [1, 1, 0],
+      [1, 1, 0],
+      [0, 0, 0],
+    ]);
+
+    // Singular diagonal [0, 3, 0] with singular: 'zero' also preserves exact raw diagonal entries.
+    const b2 = addBody(w, { type: 'dynamic', mass: 2, inertia: [1, 1, 1] });
+    setMassProperties(w, b2, 2, [0, 3, 0], { singular: 'zero' });
+    expect(getBodyMassProperties(w, b2).rawInertiaTensor).toEqual([
+      [0, 0, 0],
+      [0, 3, 0],
+      [0, 0, 0],
+    ]);
+
+    // addBody({ inertiaTensor }) stores rawInertiaTensor and survives snapshot / restore + WASM.
+    const q = quaternionFromAxisAngle([0, 1, 0], 0.5);
+    const full = rotatedTensor(q, [2, 4, 6]);
+    const b3 = addBody(w, { type: 'dynamic', mass: 3, inertiaTensor: full });
+    const raw3 = getBodyMassProperties(w, b3).rawInertiaTensor!.flat();
+    for (let i = 0; i < 9; i++) expect(raw3[i]!).toBeCloseTo(full[i]!, 12);
+
+    const saved = snapshot(w);
+    const clone = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    restore(clone, saved);
+    expect(checksum(clone)).toBe(checksum(w));
+    expect(getBodyMassProperties(clone, b1).rawInertiaTensor).toEqual([
+      [1, 1, 0],
+      [1, 1, 0],
+      [0, 0, 0],
+    ]);
+    const wasm = createWasmStepper();
+    step(w, 0.01);
+    wasm(clone, 0.01);
+    expect(checksum(clone)).toBe(checksum(w));
+
+    // Rebuilding mass from a mass-bearing collider clears rawInertiaTensor.
+    addCollider(w, b1, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+    expect(getBodyMassProperties(w, b1).rawInertiaTensor).toBeUndefined();
+
+    // setBodyType and removeBody clear rawInertia cleanly.
+    setBodyType(w, b2, 'static');
+    expect(getBodyMassProperties(w, b2).rawInertiaTensor).toBeUndefined();
+    removeBody(w, b3);
+    expect(w.bodies.rawInertia).toBeUndefined();
   });
 });

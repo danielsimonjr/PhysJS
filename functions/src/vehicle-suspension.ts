@@ -91,6 +91,8 @@ import {
   type VehicleTieRod,
 } from './vehicle-steering';
 import type { Vehicle, VehicleOptions } from './vehicle';
+import type { ResolvedVehicleAxle } from './vehicle-multi-axle';
+import { checkRockerBogie, detachRockerBogie, setRockerBogieEnabled } from './vehicle-rocker-bogie';
 import {
   addBody,
   getAngularVelocity,
@@ -271,8 +273,21 @@ export function mountStruts(
   world: World,
   chassis: BodyHandle,
   o: VehicleOptions,
-  s: ReturnType<typeof checkedSuspension>
+  s: ReturnType<typeof checkedSuspension>,
+  resolvedAxles?: readonly ResolvedVehicleAxle[]
 ): { struts: readonly VehicleStrut[]; rack?: VehicleSteeringRack } {
+  const axleCount = resolvedAxles?.length ?? 2;
+  if (
+    axleCount !== 2 &&
+    (s.steering ||
+      s.frontMacPherson ||
+      s.rearTrailingArm ||
+      s.rearLeafAxle ||
+      s.rearThreeLinkAxle ||
+      s.antiRoll ||
+      s.shock)
+  )
+    throw new RangeError('2-axle linkage suspension requires exactly two axles');
   const travel = s.steering ? rackTravel(s.steering, o, s.frontMacPherson) : 0;
   const pose = bodyPose(world, chassis);
   const axis = directionToWorld(pose, [0, -1, 0]);
@@ -285,10 +300,16 @@ export function mountStruts(
       : s.rearThreeLinkAxle
         ? mountThreeLinkAxle(world, chassis, pose, o, s.initialLength, s.rearThreeLinkAxle)
         : undefined;
-    const struts: VehicleStrut[] = Array.from({ length: 4 }, (_, i) => {
-      const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
-        z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
-      const localHub = [x, o.anchorY - s.initialLength, z];
+    const struts: VehicleStrut[] = Array.from({ length: axleCount * 2 }, (_, i) => {
+      const axle = resolvedAxles?.[Math.floor(i / 2)];
+      const track = axle?.track ?? o.track;
+      const anchorY = axle?.anchorY ?? o.anchorY;
+      const restLength = axle?.restLength ?? o.restLength;
+      const stiffness = axle?.stiffness ?? o.stiffness;
+      const damping = axle?.damping ?? o.damping;
+      const x = ((i % 2 === 0 ? -1 : 1) * track) / 2,
+        z = axle ? axle.z : ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
+      const localHub = [x, anchorY - s.initialLength, z];
       const knuckle =
         i < 2 && s.steering ? knucklePose(pose, localHub, s.steering, Math.sign(x)) : undefined;
       const position = pointToWorld(pose, localHub);
@@ -321,7 +342,7 @@ export function mountStruts(
           bodyB: body,
           axis,
           secondaryAxis: directionToWorld(pose, [0, 0, 1]),
-          anchorA: pointToWorld(pose, [guide[0]!, o.anchorY, guide[2]!]),
+          anchorA: pointToWorld(pose, [guide[0]!, anchorY, guide[2]!]),
           anchorB: pointToWorld(pose, guide),
           lockedAxes,
           axisControls: {
@@ -331,9 +352,9 @@ export function mountStruts(
                 !rear &&
                 !frontStrut && {
                   motor: {
-                    target: o.restLength,
-                    stiffness: o.stiffness,
-                    damping: o.damping,
+                    target: restLength,
+                    stiffness,
+                    damping,
                     maxEffort: Number.MAX_VALUE,
                   },
                 }),
@@ -367,20 +388,20 @@ export function mountStruts(
         bodyA: chassis,
         bodyB: body,
         axis,
-        anchorA: pointToWorld(pose, [x, o.anchorY, z]),
+        anchorA: pointToWorld(pose, [x, anchorY, z]),
         anchorB: position,
         limits: s.limits,
         ...(!s.shock && {
-          motorTarget: o.restLength,
-          motorStiffness: o.stiffness,
-          motorDamping: o.damping,
+          motorTarget: restLength,
+          motorStiffness: stiffness,
+          motorDamping: damping,
           maxMotorForce: Number.MAX_VALUE,
         }),
       });
       return Object.freeze({ body, joint });
     });
     if (s.stops) for (const strut of struts) attachStops(world, strut.joint, s.stops);
-    mountAxles(world, chassis, pose, o, s, struts);
+    if (axleCount === 2) mountAxles(world, chassis, pose, o, s, struts);
     const rack = s.steering
       ? mountSteering(world, chassis, pose, o, s.steering, s.initialLength, struts, travel)
       : undefined;
@@ -393,6 +414,7 @@ export function mountStruts(
 
 /** Reject removed, reused or detached carriers before a load or checkpoint. */
 export function checkStruts(world: World, vehicle: Vehicle, active = false) {
+  if (vehicle.rockerBogie) checkRockerBogie(world, vehicle, active);
   if (!vehicle.struts) return;
   checkSteering(world, vehicle, active);
   checkAxles(world, vehicle.chassis, vehicle.options.suspension!, vehicle.struts, active);
@@ -592,18 +614,24 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
   if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
   for (const body of new Set(vehicle.struts?.flatMap(suspensionBodies)))
     setBodyEnabled(world, body, enabled);
+  if (vehicle.rockerBogie) setRockerBogieEnabled(world, vehicle.rockerBogie, enabled);
 }
 
 /** Retire the controller's suspension bodies and their joints, keeping the chassis. */
 export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
-  if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
+  if (!vehicle.struts && !vehicle.rockerBogie)
+    throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
+  if (vehicle.rockerBogie) {
+    detachRockerBogie(world, vehicle.rockerBogie);
+    return;
+  }
   if (vehicle.rack?.column) {
     for (const body of columnBodies(vehicle.rack.column).reverse()) removeBody(world, body);
   }
   if (vehicle.rack?.pitman) removeBody(world, vehicle.rack.pitman.arm);
   if (vehicle.rack) removeBody(world, vehicle.rack.body);
-  for (const body of new Set(vehicle.struts.flatMap(suspensionBodies))) removeBody(world, body);
+  for (const body of new Set(vehicle.struts!.flatMap(suspensionBodies))) removeBody(world, body);
 }
 
 /** Read physical wheel headings, tie-rod reactions and equivalent pinion torque. */

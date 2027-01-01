@@ -470,32 +470,6 @@ function reduceHullVertices(vertices: Point[], limit: number): Point[] {
   return hullFromPoints(picked.map((i) => vertices[i]!)).vertices;
 }
 
-/** Enclosed volume of a mesh with the topology of a sphere: every directed edge has exactly
- * one reverse and the Euler characteristic is 2. Overlapping solids do not qualify. */
-function orientedVolume(points: Point[], indices: number[]): number | undefined {
-  const edges = new Set<string>();
-  let signed6 = 0;
-  for (let t = 0; t < indices.length; t += 3) {
-    const ids = indices.slice(t, t + 3);
-    for (let k = 0; k < 3; k++) {
-      const key = ids[k]! + ':' + ids[(k + 1) % 3]!;
-      if (edges.has(key)) return;
-      edges.add(key);
-    }
-    signed6 += triple(points[ids[0]!]!, points[ids[1]!]!, points[ids[2]!]!);
-  }
-  for (const key of edges) if (!edges.has(key.split(':').reverse().join(':'))) return;
-  if (points.length - edges.size / 2 + indices.length / 3 !== 2) return;
-  return Math.abs(signed6) / 6;
-}
-
-/** Hull of a closed surface that encloses the same volume as its hull. */
-function convexSolid(vertices: Point[], measure: number) {
-  const hull = hullFromPoints(vertices);
-  if (Math.abs(hull.volume - measure) <= CONVEX_TOLERANCE * hull.volume)
-    return { vertices: hull.vertices, measure };
-}
-
 interface VhacdPart {
   voxels: Int32Array;
   min: [number, number, number];
@@ -532,13 +506,12 @@ export function vhacdMesh(
   if (mesh) {
     const corners = convexCorners(mesh);
     if (corners) return { parts: [capped(corners)], measure: mesh.measure };
+    // The hull library can return an open hull for nearly coplanar points. Its volume is then
+    // wrong, so compare both ways and let the voxel path handle that mesh.
+    const hull = hullFromPoints([...mesh.stars.keys()]);
+    if (Math.abs(hull.volume - mesh.measure) <= CONVEX_TOLERANCE * hull.volume)
+      return { parts: [capped(hull.vertices)], measure: mesh.measure };
   }
-  // Rounding can also make sliver triangles appear to intersect, which rejects the closed mesh.
-  const measure =
-    mesh?.measure ?? (fillMode === 'flood' ? orientedVolume(points, indices) : undefined);
-  const solid =
-    measure !== undefined && convexSolid(mesh ? [...mesh.stars.keys()] : points, measure);
-  if (solid) return { parts: [capped(solid.vertices)], measure: solid.measure };
   const {
     voxels: allVoxels,
     counts,
@@ -928,8 +901,6 @@ export function vhacdMesh(
     }
   }
 
-  return {
-    parts: parts.map((p) => capped(p.hullVertices)),
-    measure: allVoxels.length * cellVolume,
-  };
+  const measure = allVoxels.length * cellVolume;
+  return { parts: parts.map((p) => capped(p.hullVertices)), measure };
 }

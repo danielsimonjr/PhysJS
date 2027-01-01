@@ -16,7 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh, including one with single-precision vertices, and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`.
+- V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 

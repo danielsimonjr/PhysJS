@@ -7,8 +7,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `persistMovingPatches` no longer revives a cached triangle that a filter or `preSolve` rejects, or leaves a patch without contact for a step. Mesh pairs with several patches keep one contact graph entry, so the default `box3DContactHooks` results match earlier releases again.
-- `splitResponse: 'material'` with two or more patches now solves friction at each contact point, so opposing conveyor zones turn a straddling body instead of being cancelled by the twist limit. Warm-start impulses are not pooled across the patch in this mode.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 
@@ -18,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches and their friction with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 - The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.

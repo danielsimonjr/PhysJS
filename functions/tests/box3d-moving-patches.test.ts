@@ -251,7 +251,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     expect(Math.abs(splitZero.vz - 2)).toBeLessThan(1e-9);
     // The solver puts a mesh contact up to half of its 5 mm rest offset outside the sphere, so the
     // lever arm is longer than r and the ball keeps slightly more speed than the ideal value. A
-    // lever arm of r + 0.0025 gives +0.29 % for one slope and +0.34 % for two.
+    // lever arm of r + 0.0025 gives +0.28 % for one slope and +0.33 % for two.
     const excess = (vz: number, ideal: number) => vz / ideal - 1;
     for (const e of [excess(splitAsym.vz, 10 / 7), excess(splitHigh.vz, 4 / 3)]) {
       expect(e).toBeGreaterThan(0);
@@ -638,5 +638,53 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
       for (const w of [world, copy]) for (let i = 0; i < 5; i++) step(w, 1 / 60, hooks);
       expect(checksum(copy)).toBe(checksum(world));
     }
+  });
+
+  it('turns cached friction with a tilted turntable without a slip spike', () => {
+    const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+    setContactRecycleDistance(world, 0.05);
+    const tilt = 0.25;
+    const pose = (t: number) => {
+      // Spin about world Y after a fixed tilt about X, so the deck normal sweeps a cone.
+      const [c, s, a, b] = [
+        Math.cos(t / 2),
+        Math.sin(t / 2),
+        Math.cos(tilt / 2),
+        Math.sin(tilt / 2),
+      ];
+      return [c * a, c * b, s * a, -s * b];
+    };
+    const deck = addBody(world, { type: 'kinematic-position', rotation: pose(0) });
+    const mesh = addFlatQuadMesh(world, deck, 3);
+    const box = addBody(world, {
+      type: 'dynamic',
+      position: [0, 0.5 * Math.cos(tilt), 0.5 * Math.sin(tilt)],
+      rotation: pose(0),
+      angularVelocity: [0, 1, 0],
+    });
+    addCollider(world, box, {
+      shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+      density: 1,
+      friction: 0.9,
+    });
+    const hooks = box3DContactHooks(world, {
+      meshes: [mesh.handles],
+      movingSupports: true,
+      persistMovingPatches: true,
+      oneSided: true,
+      substeps: 1,
+    });
+    let slip = 0;
+    let recycled = 0;
+    for (let i = 1; i <= 360; i++) {
+      setKinematicTarget(world, deck, [0, 0, 0], pose(i / 60));
+      step(world, 1 / 60, { ...hooks, postSolve: (p) => void (p.recycled && recycled++) });
+      const p = getPosition(world, box);
+      const v = getLinearVelocity(world, box);
+      // The deck point below the box moves at omega x p with omega = 1 rad/s about Y.
+      if (i > 20) slip = Math.max(slip, Math.hypot(v[0]! - p[2]!, v[1]!, v[2]! + p[0]!));
+    }
+    expect(recycled).toBeGreaterThan(1000);
+    expect(slip).toBeLessThan(0.01);
   });
 });

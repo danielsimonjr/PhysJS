@@ -212,8 +212,20 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     const splitAsym = runTrough('cluster', 0, 0.9);
     const splitZero = runTrough('cluster', 0, 0);
     const splitHigh = runTrough('cluster', 0.9, 0.9);
-    expect(splitZero.vz).toBeGreaterThan(splitAsym.vz + 0.1);
-    expect(splitAsym.vz).toBeGreaterThan(splitHigh.vz + 0.1);
+    // Closed form. Slopes y = +-x/2, so cos^2(theta) = 0.8. A sphere (I = 0.4 m r^2) starts at
+    // vz = 2 without spin, and friction impulses remove the slip at the contacts.
+    // No friction: vz = 2.
+    // Both slopes: the spin is about x only and the contact lever arm is r cos(theta), so
+    //   vz = 2 / (1 + 0.4 / cos^2(theta)) = 4/3.
+    // One slope: one impulse J at (r sin(theta), -r cos(theta)) drives the slip to zero, with
+    //   slip change = J/m (1 + r^2 m / I) = 3.5 J/m, so vz = 2 - 2/3.5 = 10/7.
+    expect(Math.abs(splitZero.vz - 2)).toBeLessThan(1e-9);
+    // The discrete contact lever arm differs from r by the start gap (about 0.2 % of r) and the
+    // contact softness. The bound is 0.5 % of the closed-form value.
+    expect(Math.abs(splitAsym.vz / (10 / 7) - 1)).toBeLessThan(0.005);
+    expect(Math.abs(splitHigh.vz / (4 / 3) - 1)).toBeLessThan(0.005);
+    expect(splitZero.vz).toBeGreaterThan(splitAsym.vz);
+    expect(splitAsym.vz).toBeGreaterThan(splitHigh.vz);
   });
 
   it('splits heterogeneous flat seams with splitResponse: material for independent conveyor belts', () => {
@@ -373,6 +385,81 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     // Opposing belts on -X (+Z) and +X (-Z) produce a strong yaw spin (angular velocity Y).
     const spinY = Math.abs(getAngularVelocity(world, box)[1]!);
     expect(spinY).toBeGreaterThan(0.5);
+  });
+
+  it('matches TS and WASM checksums with splitResponse: material', () => {
+    const setup = () => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      const floor = addBody(world, { type: 'static', position: [0, 0, 0] });
+      const belt = (vertices: number[][], speed: number, userMaterialId: number) =>
+        addCollider(world, floor, {
+          shape: { type: 'triangle', vertices },
+          density: 1,
+          friction: 0.8,
+          surfaceVelocity: [0, 0, speed],
+          userMaterialId,
+        });
+      const handles = [
+        belt(
+          [
+            [-2, 0, -2],
+            [-2, 0, 2],
+            [0, 0, 2],
+          ],
+          4,
+          1
+        ),
+        belt(
+          [
+            [-2, 0, -2],
+            [0, 0, 2],
+            [0, 0, -2],
+          ],
+          4,
+          1
+        ),
+        belt(
+          [
+            [0, 0, -2],
+            [0, 0, 2],
+            [2, 0, 2],
+          ],
+          -4,
+          2
+        ),
+        belt(
+          [
+            [0, 0, -2],
+            [2, 0, 2],
+            [2, 0, -2],
+          ],
+          -4,
+          2
+        ),
+      ];
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.6, 0.5, 0.6] },
+        density: 1,
+        friction: 0.8,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [handles],
+        splitResponse: 'material',
+        oneSided: true,
+      });
+      return { world, box, hooks };
+    };
+
+    const ts = setup();
+    const wasm = setup();
+    const stepper = createWasmStepper();
+    for (let i = 0; i < 20; i++) {
+      step(ts.world, 1 / 60, ts.hooks);
+      stepper(wasm.world, 1 / 60, wasm.hooks);
+      expect(checksum(wasm.world)).toBe(checksum(ts.world));
+    }
+    expect(Math.abs(getAngularVelocity(wasm.world, wasm.box)[1]!)).toBeGreaterThan(0.5);
   });
 
   it('matches TS, WASM and snapshot/restore checksums with persistMovingPatches and validates options', () => {

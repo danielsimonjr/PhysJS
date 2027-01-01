@@ -853,15 +853,27 @@ export function vhacdMesh(
     parts.splice(bestIdx, 1, ...children);
   }
 
-  // Greedy convex hull merging: merge adjacent pairs whose combined concavity stays within budget.
-  // The cost of a pair does not change, so a merge only evaluates the pairs of the merged part.
-  const touching = (a: VhacdPart, b: VhacdPart) =>
-    a.min[0] <= b.max[0] + 1 &&
-    b.min[0] <= a.max[0] + 1 &&
-    a.min[1] <= b.max[1] + 1 &&
-    b.min[1] <= a.max[1] + 1 &&
-    a.min[2] <= b.max[2] + 1 &&
-    b.min[2] <= a.max[2] + 1;
+  // Greedy convex hull merging: merge pairs that share a voxel face while their combined
+  // concavity stays within budget. One scan over the voxel faces finds the neighbors, so
+  // separate components never merge and distant parts cost nothing. The cost of a pair does
+  // not change, so a merge only evaluates the pairs of the merged part.
+  const neighbors = new Map<VhacdPart, Set<VhacdPart>>(parts.map((p) => [p, new Set()]));
+  const owner = new Int32Array(nx * ny * nz);
+  for (const [i, p] of parts.entries()) for (const idx of p.voxels) owner[idx] = i + 1;
+  const link = (i: number, j: number) => {
+    if (!j || i === j) return;
+    const a = parts[i - 1]!,
+      b = parts[j - 1]!;
+    neighbors.get(a)!.add(b);
+    neighbors.get(b)!.add(a);
+  };
+  for (const idx of allVoxels) {
+    const [i, j, k] = decode(idx);
+    const id = owner[idx]!;
+    if (i + 1 < nx) link(id, owner[idx + 1]!);
+    if (j + 1 < ny) link(id, owner[idx + nx]!);
+    if (k + 1 < nz) link(id, owner[idx + nx * ny]!);
+  }
   interface MergePair {
     a: VhacdPart;
     b: VhacdPart;
@@ -870,13 +882,12 @@ export function vhacdMesh(
   }
   let pairs: MergePair[] = [];
   const addPair = (a: VhacdPart, b: VhacdPart) => {
-    if (!touching(a, b)) return;
     const hull = hullFromPoints([...a.hullVertices, ...b.hullVertices]);
     const concavity = Math.max(0, hull.volume - (a.voxelVolume + b.voxelVolume)) / rootHullVolume;
     if (concavity <= options.concavity) pairs.push({ a, b, concavity, hull });
   };
-  for (let i = 0; i < parts.length; i++)
-    for (let j = i + 1; j < parts.length; j++) addPair(parts[i]!, parts[j]!);
+  for (const [i, p] of parts.entries())
+    for (const q of neighbors.get(p)!) if (owner[q.voxels[0]!]! > i + 1) addPair(p, q);
 
   while (pairs.length) {
     // Lowest concavity first. The latest pair in part order wins a tie.
@@ -916,9 +927,19 @@ export function vhacdMesh(
     parts[at] = merged;
     parts.splice(order.get(b)!, 1);
     pairs = pairs.filter((p) => p.a !== a && p.a !== b && p.b !== a && p.b !== b);
-    for (const [i, p] of parts.entries()) {
-      if (i < at) addPair(p, merged);
-      else if (i > at) addPair(merged, p);
+    const around = new Set([...neighbors.get(a)!, ...neighbors.get(b)!]);
+    around.delete(a);
+    around.delete(b);
+    neighbors.delete(a);
+    neighbors.delete(b);
+    neighbors.set(merged, around);
+    for (const p of around) {
+      const own = neighbors.get(p)!;
+      own.delete(a);
+      own.delete(b);
+      own.add(merged);
+      if (order.get(p)! < at) addPair(p, merged);
+      else addPair(merged, p);
     }
   }
 

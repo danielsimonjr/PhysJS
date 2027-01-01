@@ -323,6 +323,30 @@ describe('V-HACD limits and fill rules', () => {
     expect(pointQuery(w, [2, 0.5, 0.5])).toHaveLength(0);
   });
 
+  it('does not merge separate components that only meet at a voxel edge', () => {
+    const box = (x: number, y: number) =>
+      prism(
+        [
+          [x, y],
+          [x + 1, y],
+          [x + 1, y + 1],
+          [x, y + 1],
+        ],
+        [
+          [0, 1, 2],
+          [0, 2, 3],
+        ]
+      );
+    const a = box(0, 0),
+      b = box(1.01, 1.01);
+    const parts = decomposeMesh(
+      [...a.vertices, ...b.vertices],
+      [...a.indices, ...b.indices.map((i) => i + a.vertices.length)],
+      { mode: 'vhacd', resolution: 16, concavity: 1 }
+    );
+    expect(parts).toHaveLength(2);
+  });
+
   it('bounds the work for a 10 x 10 x 10 grid of separate cubes', () => {
     const grid = soup();
     for (let x = 0; x < 10; x++)

@@ -15,7 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on units, and a rejected command does not change the world.
+- URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 

@@ -290,7 +290,8 @@ export function composeTransmissionNetworks(
     const deltaQ = mulMatVec(cPrev.pinv, alignedOffsetsInPrevOrder);
     // An over-actuated stage can only absorb an offset in the column space of R_prev.
     // A square stage of full rank absorbs every offset.
-    const reconstructed = cPrev.m > cPrev.n ? mulMatVec(cPrev.r, deltaQ) : [];
+    const reconstructed =
+      cPrev.m > cPrev.n ? mulMatVec(cPrev.q, mulMatTVec(cPrev.q, alignedOffsetsInPrevOrder)) : [];
     for (let k = 0; k < reconstructed.length; k++) {
       const diff = Math.abs(reconstructed[k]! - alignedOffsetsInPrevOrder[k]!);
       if (diff > 1e-9 * Math.max(1, Math.abs(alignedOffsetsInPrevOrder[k]!)))
@@ -507,8 +508,9 @@ export function commandUrdfTransmissionNetwork(
         jointCaps?.[i] ?? Infinity,
         robot.ratings.get(network.joints[i]!)?.effort ?? Infinity
       );
-      // Opposing actuators can leave rounding noise in place of zero. It must not saturate a cap.
-      const gross = requested.reduce((sum, x, k) => sum + Math.abs(c.r[k]![i]! * x), 0);
+      // Opposing actuators or a composed matrix can leave rounding noise in place of zero.
+      // It must not saturate a cap.
+      const gross = Math.hypot(...c.r.map((row) => row[i]!)) * Math.hypot(...requested);
       if (Math.abs(eff) > 1e-12 * gross)
         effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
     }

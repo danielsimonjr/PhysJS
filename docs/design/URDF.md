@@ -257,16 +257,16 @@ The [motion samples](../../functions/tests/fixtures/chrono-urdf-paired.csv) use 
 
 ## General transmission networks
 
-Use `createTransmissionNetwork` when a drive has more than two joints, or more actuators than joints. Each row of `matrix` gives one actuator: `a = R (q − offsets)`. The matrix needs at least as many rows as columns and full column rank. The rank test scales each column first, so metres and radians can be mixed.
+Use `createTransmissionNetwork` when a drive has more than two joints, or more actuators than joints. Each row of `matrix` gives one actuator: `a = R (q − offsets)`. The matrix needs at least as many rows as columns and full column rank. The rank test scales each column first, so joints in metres and radians can be mixed.
 
 - `transmissionNetworkToJoints` and `transmissionNetworkToActuators` convert states. Joint effort is `Rᵀ` times actuator effort, which conserves power.
 - With more actuators than joints, the joint-to-actuator effort map has the smallest norm. Add `nullspaceEffort` for tendon pre-tension. Only the part that applies no joint load is used.
 - `composeTransmissionNetworks` joins stages by port name.
-- `commandUrdfTransmissionNetwork` commands all joints of a robot together. It returns actuator efforts in effort mode and actuator speeds in the other modes. One common factor limits all efforts. Speed and position limits apply to each joint separately.
+- `commandUrdfTransmissionNetwork` commands all joints of the network together. It returns actuator efforts in effort mode and actuator speeds in the other modes. One common factor limits all efforts. Speed and position limits apply to each joint separately.
 - Speed and position targets that do not agree give the least-squares joint motion.
 - A joint listed in `chronoMotors` is rejected because its motor axis differs from the URDF axis.
 
-The [network tests](../../functions/tests/urdf-transmission-network.test.ts) cover these rules.
+The [network tests](../../functions/tests/urdf-transmission-network.test.ts) cover these conversions and commands.
 
 ## Reference checks
 

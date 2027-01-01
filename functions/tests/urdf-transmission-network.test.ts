@@ -351,6 +351,33 @@ describe('General N x M URDF transmission networks', () => {
       transmissionNetworkToActuators(first, joints)
     );
     for (let i = 0; i < 2; i++) expect(direct[i]!.position).toBeCloseTo(chained[i]!.position, 8);
+
+    const wide = createTransmissionNetwork({
+      name: 'wide',
+      joints: ['j1', 'j2'],
+      actuators: ['a1', 'a2', 'a3'],
+      matrix: [
+        [1, 1],
+        [1, 1 + 1e-7],
+        [1, 1],
+      ],
+    });
+    const shifted = (offsets: number[]) =>
+      createTransmissionNetwork({
+        name: 'shifted',
+        joints: ['a1', 'a2', 'a3'],
+        actuators: ['b1', 'b2', 'b3'],
+        matrix: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ],
+        offsets,
+      });
+    expect(() => composeTransmissionNetworks('wide', [wide, shifted([1, 0.5, 1])])).not.toThrow();
+    expect(() => composeTransmissionNetworks('wide', [wide, shifted([1, 0.5, 0])])).toThrow(
+      /inconsistent/
+    );
   });
 
   const tendons = (matrix: number[][], offsets?: number[]) =>
@@ -407,6 +434,51 @@ describe('General N x M URDF transmission networks', () => {
         maxJointEffort: [10, 0],
       })
     ).toEqual([3, 1]);
+
+    // Composition leaves 5.6e-17 in place of a zero matrix entry.
+    const composed = composeTransmissionNetworks('composed', [
+      net,
+      createTransmissionNetwork({
+        name: 'next',
+        joints: ['a1', 'a2'],
+        actuators: ['b1', 'b2'],
+        matrix: [
+          [3, 1],
+          [0, 1],
+        ],
+      }),
+    ]);
+    expect(
+      commandUrdfTransmissionNetwork(load(), composed, {
+        mode: 'effort',
+        target: [3, 0],
+        maxJointEffort: [10, 0],
+      })
+    ).toEqual([3, 0]);
+  });
+
+  it('uses the least-squares motion for speed targets that do not agree', () => {
+    const speeds = commandUrdfTransmissionNetwork(load(), tendons([[1], [1]]), {
+      mode: 'speed',
+      target: [2, 0],
+    })!;
+    for (const speed of speeds) expect(speed).toBeCloseTo(1, 12);
+  });
+
+  it('limits each joint separately in speed mode', () => {
+    const net = createTransmissionNetwork({
+      name: 'direct',
+      joints: ['j1', 'j2'],
+      actuators: ['a1', 'a2'],
+      matrix: [
+        [1, 0],
+        [0, 1],
+      ],
+    });
+    // The velocity rating of each joint is 20 rad/s.
+    const speeds = commandUrdfTransmissionNetwork(load(), net, { mode: 'speed', target: [40, 5] })!;
+    expect(speeds[0]!).toBeCloseTo(20, 12);
+    expect(speeds[1]!).toBeCloseTo(5, 12);
   });
 
   it('leaves the world unchanged when it rejects a command', () => {

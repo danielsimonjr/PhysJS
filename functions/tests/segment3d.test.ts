@@ -712,15 +712,16 @@ describe('3D segment shape', () => {
     const vertices = [[0, 0, 0], [1, 0, 0]];
     const world = createWorld({ dims: 3 });
     const ground = addBody(world, { type: 'static' });
-    const [segment] = polyline3d(vertices);
-    expect(segment!.shape.type).toBe('segment');
+    const segment = polyline3d(vertices)[0]!;
+    expect(segment.shape.type).toBe('segment');
     for (const oneSided of [true, false, 1]) {
       const options = { oneSided } as never;
       const expected = new TypeError('chain settings require a segment2d');
-      expect(() => addCollider(world, ground, { ...segment!, oneSided: oneSided as boolean }))
-        .toThrow(expected);
+      expect(() =>
+        addCollider(world, ground, { ...segment, oneSided: oneSided as boolean })
+      ).toThrow(expected);
       expect(() => polyline3d(vertices, options)).toThrow(expected);
     }
-    expect(() => addCollider(world, ground, segment!)).not.toThrow();
+    expect(() => addCollider(world, ground, segment)).not.toThrow();
   });
 });

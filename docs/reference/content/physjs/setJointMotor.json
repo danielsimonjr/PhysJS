@@ -1,0 +1,46 @@
+{
+  "usage": "setJointMotor(world, handle, speed?, maxEffort?)",
+  "definition": "`setJointMotor(world, handle, speed?, maxEffort?)` installs a velocity motor on a single-axis driven joint (clearing any existing position servo), or disables the motor/servo when both `speed` and `maxEffort` are omitted.",
+  "details": [
+    "Applies to joints with a driven scalar axis (`hinge`, `revolute`, `prismatic`, `distance`, `wheel`, `cylindrical` linear axis, `screw`, `planar`, `pointOnLine`). Pass both `speed` and `maxEffort`, or neither. Throws `RangeError` for non-driven joints such as `fixed`, `spring`, or `rope`.",
+    "`speed` is in rad/s (angular) or m/s (linear); `maxEffort` is non-negative N m or N. Setting a velocity motor replaces any active `setJointServo` on the same axis and wakes both bodies."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setJointMotor } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set a 3-D hinge motor target speed of 3 rad/s and a torque limit of 20 N·m.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 0, 1] });\nsetJointMotor(world, j, 3, 20);\nconst { speed, maxEffort } = getJoint(world, j).motor;\nassert.equal(speed, 3);\nassert.equal(maxEffort, 20);\nconsole.log(speed, maxEffort);",
+      "executed": true,
+      "output": "3 20"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `speed` and `maxEffort` turns the motor off.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'prismatic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nsetJointMotor(world, j, 2, 50);\nsetJointMotor(world, j);\nassert.equal(getJoint(world, j).motor, undefined);\nconsole.log(getJoint(world, j).motor);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Installing a velocity motor automatically replaces any active `servo` on the joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 0, 1],\n  motorTarget: 1, motorStiffness: 50, motorDamping: 5, maxMotorTorque: 20\n});\nsetJointMotor(world, j, 1.5, 10);\nconst rec = getJoint(world, j);\nassert.equal(rec.servo, undefined);\nassert.equal(rec.motor.speed, 1.5);\nconsole.log(rec.servo, rec.motor.speed);",
+      "executed": true,
+      "output": "undefined 1.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `setJointMotor` on a `fixed` joint or with negative `maxEffort` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst fix = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setJointMotor(world, fix, 1, 10),\n  () => setJointMotor(world, h, 1, -5)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setJointServo`](setJointServo.md) for position servos and [`getJointCoordinate`](getJointCoordinate.md) / [`getJointReaction`](getJointReaction.md) for readback.",
+  "seeAlso": [
+    "setJointServo",
+    "setJointLimits",
+    "getJointCoordinate",
+    "getJointReaction"
+  ]
+}

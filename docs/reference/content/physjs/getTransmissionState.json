@@ -1,0 +1,45 @@
+{
+  "usage": "getTransmissionState(world, handle)",
+  "definition": "`getTransmissionState(world, handle)` returns the live pitch-point geometry (`pointA`, `pointB`, common tangent `direction`) and signed surface speeds (`speedA`, `speedB`, `slip = speedB - speedA` in m/s) for a `gear`, `pulley` or `rackPinion` joint, or `undefined` if there is currently no valid line of contact.",
+  "details": [
+    "Requires a live `gear`, `pulley` or `rackPinion` joint (`joint.transmission` present; throws `RangeError(\"expected a gear or pulley joint\")` otherwise).",
+    "Returns vectors sliced to `world.dims` (`2` in 2-D, `3` in 3-D). `slip` measures `speedB - speedA` along `direction`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getTransmissionState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect pitch contact points and surface speeds of a 2-D `gear` joint.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [0, 0], angularVelocity: [2] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [3, 0], angularVelocity: [-1] });\nconst j = addJoint(world, {\n  type: 'gear', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [3, 0],\n  ratio: 0.5\n});\nconst st = getTransmissionState(world, j);\nassert.ok(st !== undefined);\nassert.deepEqual(st.pointA, [1, 0]);\nassert.deepEqual(st.pointB, [1, 0]);\nassert.ok(Math.abs(st.speedA - 2) < 1e-12);\nassert.ok(Math.abs(st.speedB - 2) < 1e-12);\nassert.ok(Math.abs(st.slip) < 1e-12);\nconsole.log(Number(st.speedA.toFixed(2)), Number(st.speedB.toFixed(2)), Number(st.slip.toFixed(4)));",
+      "executed": true,
+      "output": "2 2 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Works for 3-D `pulley` joints as well, returning 3-component points and tangent direction.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [0, 0, 0], angularVelocity: [0, 0, 4] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [4, 0, 0], angularVelocity: [0, 0, 2] });\nconst j = addJoint(world, {\n  type: 'pulley', bodyA: a, bodyB: b, anchorA: [0, 0, 0], anchorB: [4, 0, 0],\n  axis: [0, 0, 1], radiusA: 0.5, radiusB: 1.0\n});\nconst st = getTransmissionState(world, j);\nassert.ok(st !== undefined && st.direction.length === 3);\nassert.equal(st.pointA.length, 3);\nassert.equal(st.pointB.length, 3);\nassert.ok(Math.abs(st.slip) < 1e-12);\nconsole.log(st.direction.length, Number(st.slip.toFixed(4)));",
+      "executed": true,
+      "output": "3 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reports nonzero `slip = speedB - speedA` whenever the two wheels have mismatched tangential surface speeds.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [0, 0], angularVelocity: [3] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [2, 0], angularVelocity: [0] });\nconst j = addJoint(world, {\n  type: 'gear', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [2, 0],\n  ratio: 1\n});\nconst st = getTransmissionState(world, j);\nassert.equal(st.slip, st.speedB - st.speedA);\nassert.equal(st.speedA, 3);\nassert.equal(st.speedB, 0);\nassert.equal(st.slip, -3);\nconsole.log(st.speedA, st.speedB, st.slip);",
+      "executed": true,
+      "output": "3 0 -3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `getTransmissionState` on a joint with no shaft transmission throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst h = addJoint(world, { type: 'revolute', bodyA: a, bodyB: b, anchorA: [0, 0] });\nlet errName = '';\ntry { getTransmissionState(world, h); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addJoint`](addJoint.md) to create `gear`, `pulley` and `rackPinion` joints and [`addPlanetary`](addPlanetary.md) for three-shaft epicyclic gearsets.",
+  "seeAlso": [
+    "addJoint",
+    "addPlanetary",
+    "getJointReaction"
+  ]
+}

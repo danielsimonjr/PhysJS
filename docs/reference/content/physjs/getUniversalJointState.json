@@ -1,0 +1,45 @@
+{
+  "usage": "getUniversalJointState(world, handle)",
+  "definition": "`getUniversalJointState(world, handle)` returns the live world-space anchor positions (`anchorA`, `anchorB`), journal unit axes (`axisA`, `axisB`), anchor separation `drift` (m), and orthogonality `error` (rad) of a 3-D `universal` joint.",
+  "details": [
+    "Requires a live `universal` joint (`RangeError(\"expected a universal joint\")` otherwise).",
+    "Computes `drift = length(anchorB - anchorA)` and `error = atan2(-dot(axisA, axisB), length(cross(axisA, axisB)))`, so `error === 0` when the two journal axes are perpendicular (`pi/2` apart) and positive when the angle exceeds `pi/2`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getUniversalJointState, setRotation } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a freshly assembled orthogonal 3-D universal joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'universal', bodyA: a, bodyB: b, anchorA: [0, 0, 0],\n  axis: [1, 0, 0], secondaryAxis: [0, 1, 0]\n});\nconst st = getUniversalJointState(world, j);\nassert.equal(st.drift, 0);\nassert.ok(Math.abs(st.error) < 1e-12);\nassert.deepEqual(st.axisA, [1, 0, 0]);\nassert.deepEqual(st.axisB, [0, 1, 0]);\nconsole.log(st.drift, Math.abs(st.error));",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Rotate body B about the first journal by π/2 rad. The second journal rotates from +Y to +Z and the axes stay perpendicular.",
+      "input": "const s = Math.SQRT1_2;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'universal', bodyA: a, bodyB: b, anchorA: [0, 0, 0],\n  axis: [1, 0, 0], secondaryAxis: [0, 1, 0]\n});\nsetRotation(world, b, [s, s, 0, 0]);\nconst st = getUniversalJointState(world, j);\nassert.ok(Math.abs(st.error) < 1e-12);\nconst expectedAxis = [0, 0, 1];\nassert.ok(st.axisB.every((value, i) => Math.abs(value - expectedAxis[i]) < 1e-12));\nconsole.log(Math.abs(Number(st.error.toFixed(4))), JSON.stringify(st.axisB.map(Math.round)));",
+      "executed": true,
+      "output": "0 [0,0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`anchorA` and `anchorB` reflect the current world-space attachment points of both bodies.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [1, 2, 3] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 2, 3] });\nconst j = addJoint(world, {\n  type: 'universal', bodyA: a, bodyB: b, anchorA: [1, 2, 3],\n  axis: [1, 0, 0], secondaryAxis: [0, 1, 0]\n});\nconst st = getUniversalJointState(world, j);\nassert.deepEqual(st.anchorA, [1, 2, 3]);\nassert.deepEqual(st.anchorB, [1, 2, 3]);\nconsole.log(JSON.stringify(st.anchorA));",
+      "executed": true,
+      "output": "[1,2,3]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-universal joint handle throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nlet errName = '';\ntry { getUniversalJointState(world, h); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addJoint`](addJoint.md) to create a `universal` joint and [`getJointReaction`](getJointReaction.md) for reaction wrenches.",
+  "seeAlso": [
+    "addJoint",
+    "getJointReaction",
+    "getSphericalAngles"
+  ]
+}

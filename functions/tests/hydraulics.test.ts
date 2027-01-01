@@ -15,9 +15,11 @@ import {
   snapshotScenario,
   restoreScenario,
   setBodyEnabled,
+  setLinearVelocity,
   step,
   hydraulicResponse,
   stepHydraulicActuator,
+  type HydraulicState,
 } from '../src/index';
 import measured from './fixtures/chrono-hydraulic-motion.json';
 import native from './fixtures/chrono-hydraulic.json';
@@ -114,6 +116,35 @@ for (const dims of [2, 3] as const)
     expect(() => applyHydraulicActuator(w, pins, pump, initial, 0, dt)).toThrow(/disabled/);
     expect(checksum(w)).toBe(old);
   });
+it('recovers closed-chamber pressure after an equal extension and return', () => {
+  const options = { ...pump, cavitation: { vaporPressure: 2000, airFraction: 0 } };
+  const state = { spool: 0, pressures: [1e7, 1e7] };
+  const dt = 0.001;
+  const speed = 0.1;
+  const startLength = 0.5;
+  const applyAt = (length: number, velocity: number, current: HydraulicState) => {
+    const world = createWorld({ dims: 2, gravity: [0, 0] });
+    const bodyA = addBody(world, { type: 'static', position: [0, 0] });
+    const bodyB = addBody(world, { type: 'dynamic', position: [length, 0], mass: 1, inertia: [1] });
+    setLinearVelocity(world, bodyB, [velocity, 0]);
+    const attachment = {
+      bodyA,
+      bodyB,
+      anchorA: [0, 0],
+      anchorB: [0, 0],
+      referenceLength: startLength,
+    };
+    return applyHydraulicActuator(world, attachment, options, current, 0, dt);
+  };
+  const extension = applyAt(startLength, speed, state);
+  expect(extension.force).toBe(
+    hydraulicResponse(options, state, { stroke: 0, speed, command: 0 }).force
+  );
+  const contraction = applyAt(startLength + dt * speed, -speed, extension.next);
+  for (const pressure of contraction.next.pressures)
+    expect(Math.abs(pressure - 1e7)).toBeLessThan(0.001);
+});
+
 const yaml = readFileSync(new URL('../../examples/hydraulic-ram.yaml', import.meta.url), 'utf8');
 it('retains named hydraulic state through JSON, YAML, and checkpoint restart', () => {
   const document = loadScenario(yaml, 'yaml').scenario;

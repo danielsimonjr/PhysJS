@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
 - The multibody contact solver throws a `RangeError` when a bounded impulse search fails to converge.
 - The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.
 - Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.

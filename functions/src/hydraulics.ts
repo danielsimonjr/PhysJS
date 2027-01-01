@@ -342,6 +342,7 @@ export function hydraulicResponse(
 }
 
 /** Backward Euler port flows at the given piston kinematics.
+ * Cavitation storage uses the stroke at the end of the step.
  * Returns a fresh state. The caller can commit it with its mechanical step. */
 export function stepHydraulicActuator(
   options: HydraulicOptions,
@@ -349,7 +350,17 @@ export function stepHydraulicActuator(
   motion: HydraulicMotion,
   dt: number
 ) {
-  const { report, nodes, finish, c } = pressureStep(options, state, motion, dt);
+  return actuatorStep(options, state, motion, dt, false);
+}
+
+function actuatorStep(
+  options: HydraulicOptions,
+  state: HydraulicState,
+  motion: HydraulicMotion,
+  dt: number,
+  strokeAtStart: boolean
+) {
+  const { report, nodes, finish, c } = pressureStep(options, state, motion, dt, strokeAtStart);
   const next = finish(nodes.map((n) => n.isolated));
   return {
     ...report,
@@ -367,7 +378,8 @@ function pressureStep(
   options: HydraulicOptions,
   state: HydraulicState,
   motion: HydraulicMotion,
-  dt: number
+  dt: number,
+  strokeAtStart = false
 ) {
   scalar('hydraulic timestep', dt);
   const { c, ports, p, u, command, swept, depths, compliance, report } = hydraulics(
@@ -383,9 +395,12 @@ function pressureStep(
   const storage = law && [
     ...depths.map((depth, i) => {
       const line = c.lines[i]!;
-      const end = depth * c.areas[i]! + line;
-      const start = end + dt * swept[i]!;
+      const volumeAtStroke = depth * c.areas[i]! + line;
+      const sweptVolume = dt * swept[i]!;
+      const start = strokeAtStart ? volumeAtStroke : volumeAtStroke + sweptVolume;
+      const end = strokeAtStart ? volumeAtStroke - sweptVolume : volumeAtStroke;
       scalar('initial chamber volume', start - line);
+      if (strokeAtStart) scalar('final chamber volume', end - line);
       const volume = end === start ? end : (end - start) / Math.log1p((end - start) / start);
       return {
         linear: volume / oil + (volume - line) / wall + line / hose,
@@ -565,7 +580,8 @@ export function getHydraulicMotion(world: World, attachment: HydraulicAttachment
 }
 
 /** Sample two local anchors and queue the equal and opposite start-of-step
- * cylinder loads. Call once per mechanical timestep, then retain result.next. */
+ * cylinder loads. For cavitation, predict the final stroke at constant speed.
+ * Call once per mechanical timestep, then retain result.next. */
 export function applyHydraulicActuator(
   world: World,
   attachment: HydraulicAttachment,
@@ -578,7 +594,7 @@ export function applyHydraulicActuator(
   const { bodyA, bodyB } = attachment;
   if (!isBodyEnabled(world, bodyA) || !isBodyEnabled(world, bodyB))
     throw new RangeError('disabled hydraulic actuator body');
-  const result = stepHydraulicActuator(options, state, { stroke, speed, command }, dt);
+  const result = actuatorStep(options, state, { stroke, speed, command }, dt, true);
   const force = scale(axis, result.force);
   const loads = new PendingLoads(world, { planar: true });
   if (getBodyType(world, bodyA) === 'dynamic') loads.atPoint(bodyA, neg(force), pointA);

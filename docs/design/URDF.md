@@ -255,6 +255,19 @@ The [paired tests](../../functions/tests/urdf-paired.test.ts) reproduce all 240 
 
 The [motion samples](../../functions/tests/fixtures/chrono-urdf-paired.csv) use two independent Chrono 10.0.0 `ChShaft` inertias of 2 and 3 kg m² with zero initial positions and speeds, `ChSystemSMC`, sparse QR and implicit Euler at 240 Hz. To obtain physical joint efforts, set each joint speed in turn to 1 rad/s with the other at rest and take the dot product of native ROS actuator velocities and commanded torques. Apply (1.5, −0.5) N m to the actuators for 40 steps, then (−0.75, 1.25) N m for 40 steps. Set actuator torques to zero and apply (3, −2) N m directly to the shafts for the last 40 steps. Across both families at the start and end of each interval, both rigid steppers differed by at most 8.89e−16 per component. The experiment checks conversion and isolated joint dynamics independently of XML loading. ChParserURDF does not supply these mappings.
 
+## General transmission networks
+
+Use `createTransmissionNetwork` when a drive has more than two joints, or more actuators than joints. Each row of `matrix` gives one actuator: `a = R (q − offsets)`. The matrix needs at least as many rows as columns and full column rank. The rank test scales each column first, so joints in metres and radians can be mixed.
+
+- `transmissionNetworkToJoints` and `transmissionNetworkToActuators` convert states. Joint effort is `Rᵀ` times actuator effort. This conserves power when a joint motion can produce the actuator speeds. With more actuators than joints, other positions and speeds are projected to the least-squares joint motion, and the power then differs.
+- With more actuators than joints, the joint-to-actuator effort map has the smallest norm. Add `nullspaceEffort` for tendon pre-tension. Only the part that applies no joint load is used.
+- `composeTransmissionNetworks` joins stages by port name.
+- `commandUrdfTransmissionNetwork` commands all joints of the network together. It returns actuator efforts in effort mode and actuator speeds in the other modes. One common factor limits all efforts. Speed and position limits apply to each joint separately.
+- Speed and position targets that do not agree give the least-squares joint motion.
+- A joint listed in `chronoMotors` is rejected because its motor axis differs from the URDF axis.
+
+The [network tests](../../functions/tests/urdf-transmission-network.test.ts) cover these conversions and commands.
+
 ## Reference checks
 
 [Native measurements](../../functions/tests/fixtures/chrono-urdf.json) use [ChParserURDF 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_parsers/ChParserURDF.cpp) with urdfdom 6.0.1 and ChSystemNSC. Gravity and sleeping were disabled. A 2 kg tool with unit principal moments starts 1 m along local X, with velocity (1, −2, 3) m/s and spin of 1 rad/s about world Z or X. Tests cover the six joint types and an extra continuous joint on a welded adapter. The joint axis is local Z. Slider and hinge stops are −4.5 and 5.

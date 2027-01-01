@@ -87,7 +87,9 @@ For an independent comparison, use Rapier JS 0.21.0 in each dimension with one s
 
 ### World-axis locks
 
-Use `setAxisLocks` on a dynamic body to zero selected velocity components immediately and wake the body. Each call replaces the previous settings. Omit a field to free that motion or pass `{}` to release everything. Switching body types clears the locks.
+Use `setAxisLocks` on a dynamic body to zero selected velocity components immediately and wake the body. Each call replaces the previous settings. Omit a field to free that motion or pass `{}` to release everything. By default, switching body types clears the locks.
+
+Two options keep the locks with the body, as Box2D and Box3D do. `setBodyType(world, body, type, { preserveLocks: true })` keeps them through a type change. `setAxisLocks(world, body, locks, { allowPrescribed: true })` also accepts a static or kinematic body. Stored locks stop a `kinematic-velocity` body on the locked axes immediately. A `kinematic-position` body still reaches its target.
 
 ```ts
 import {

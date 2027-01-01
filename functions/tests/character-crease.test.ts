@@ -173,6 +173,73 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     expect(move.hits.length).toBeLessThanOrEqual(3);
   });
 
+  it('keeps grounded across grazing coplanar seams and clears it after leaving support', () => {
+    const makeTiles = (thirdY?: number) => {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      for (const x of [-1, 1]) {
+        const tile = addBody(world, { type: 'static', position: [x, -0.5, 0] });
+        addCollider(world, tile, {
+          shape: { type: 'box', halfExtents: [1.2, 0.5, 2] },
+          density: 1,
+        });
+      }
+      if (thirdY !== undefined) {
+        const tile3 = addBody(world, { type: 'static', position: [3.2, thirdY - 0.5, 0] });
+        addCollider(world, tile3, {
+          shape: { type: 'box', halfExtents: [1.2, 0.5, 2] },
+          density: 1,
+        });
+      }
+      return world;
+    };
+
+    const sphere = { type: 'sphere' as const, radius: 0.5 };
+
+    // Near-edge start produces a larger grazing normal tilt across the tile seam.
+    const nearEdge = moveCharacter(makeTiles(), sphere, [-0.201, 0.51, 0], [1, -0.1, 0], {
+      skin: 0.01,
+      maxSlides: 10,
+    });
+    expect(nearEdge.translation[0]).toBeCloseTo(1, 3);
+    expect(nearEdge.grounded).toBe(true);
+    expect(nearEdge.supported).toBe(true);
+
+    // Outward normalNudge crossing from tile 1 onto coplanar tile 2 stays grounded.
+    const nudged = moveCharacter(makeTiles(), sphere, [-0.5, 0.51, 0], [1, -0.1, 0], {
+      skin: 0.01,
+      normalNudge: 0.0001,
+      maxSlides: 10,
+    });
+    expect(nudged.translation[0]).toBeCloseTo(1, 3);
+    expect(nudged.grounded).toBe(true);
+    expect(nudged.supported).toBe(true);
+
+    // Crossing tile 1 -> tile 2 -> coplanar tile 3 stays grounded even when tile 3 is never hit.
+    const threeTiles = moveCharacter(makeTiles(0), sphere, [-0.5, 0.51, 0], [3.5, -0.1, 0], {
+      skin: 0.01,
+      maxSlides: 10,
+    });
+    expect(threeTiles.translation[0]).toBeCloseTo(3.5, 3);
+    expect(threeTiles.grounded).toBe(true);
+    expect(threeTiles.supported).toBe(true);
+
+    // Walking off the trailing edge into open air clears grounded and supported.
+    const offLedge = moveCharacter(makeTiles(), sphere, [-0.5, 0.51, 0], [3.5, -0.1, 0], {
+      skin: 0.01,
+      maxSlides: 10,
+    });
+    expect(offLedge.grounded).toBe(false);
+    expect(offLedge.supported).toBe(false);
+
+    // Walking onto a 1 mm lower tile without snapToGround clears grounded and supported.
+    const lowerTile = moveCharacter(makeTiles(-0.001), sphere, [-0.5, 0.51, 0], [3.5, -0.1, 0], {
+      skin: 0.01,
+      maxSlides: 10,
+    });
+    expect(lowerTile.grounded).toBe(false);
+    expect(lowerTile.supported).toBe(false);
+  });
+
   it('preserves deterministic oblique push response for compound-rotated boxes and non-box convex movers', () => {
     const makeWorld = (yaw: number) => {
       const world = createWorld({ dims: 3, gravity: [0, 0, 0] });

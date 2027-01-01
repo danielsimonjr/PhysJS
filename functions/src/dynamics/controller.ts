@@ -85,11 +85,20 @@ export interface CharacterProposal extends CharacterMove {
 const SLIDE_PLANE_TOL = 1e-7;
 const FLAT_NORMAL_EPS = 1e-5;
 const SLOPE_COS_TOL = 1e-6;
+const GRAZE_SIN_MAX = 0.01;
+const GRAZE_NORMAL_TOL = 1e-4;
 
 interface SlidePlane {
   readonly normal: number[];
   readonly anchor: number[];
   readonly collider: ShapeHit['collider'];
+}
+
+interface GrazingLift {
+  readonly normal: readonly number[];
+  readonly point: readonly number[];
+  readonly projected: readonly number[];
+  readonly lift: number;
 }
 
 /** Exact Euclidean projection of `rest` onto the convex cone { v : v . n_k >= 0 }. */
@@ -236,7 +245,9 @@ function proposeCharacter(
   let p = start,
     grounded = false,
     supported = false;
-  let supportProbe = 1e-7;
+  let nudgeProbe = 0;
+  let grazingProbe = 0;
+  const grazingLifts: GrazingLift[] = [];
   const jumping = dot(delta, up) > 0;
   const walkable = Math.cos(slope);
   const probe = (origin: number[], direction: number[]) =>
@@ -384,6 +395,8 @@ function proposeCharacter(
         p = stepUp.position;
         delta = stepUp.remaining;
         activePlanes.length = 0;
+        grazingLifts.length = 0;
+        grazingProbe = 0;
         continue;
       }
     }
@@ -437,12 +450,6 @@ function proposeCharacter(
             delta = sub(delta, scale(downhill, dot(delta, downhill)));
         }
       }
-      // Sweep the nudge with the next segment to respect nearby obstacles.
-      if (nudge) {
-        delta = add(delta, scale(hit.normal, nudge));
-        if (alignment > COLLISION_DEFAULTS.tolerance)
-          supportProbe = Math.max(supportProbe, nudge / alignment + COLLISION_DEFAULTS.tolerance);
-      }
     } else {
       delta = projectOntoPlanes(rest, activePlanes, world.dims);
       if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
@@ -461,14 +468,46 @@ function proposeCharacter(
       if (!platformDt && dot(delta, initialDelta) < -1e-9 * Math.max(1, length(initialDelta))) {
         delta = [0, 0, 0];
       }
-      if (nudge && length(delta) >= 1e-9) {
-        const outNudge = creaseNudge(activePlanes, nudge);
-        if (outNudge) {
-          delta = add(delta, outNudge);
-          const upNudge = dot(outNudge, up);
-          if (upNudge > COLLISION_DEFAULTS.tolerance) {
-            supportProbe = Math.max(supportProbe, upNudge + COLLISION_DEFAULTS.tolerance);
-          }
+    }
+    if (!jumping && alignment > COLLISION_DEFAULTS.tolerance && !steepHorizontal) {
+      const restLen = length(rest);
+      const closing = -dot(rest, hit.normal);
+      const liftedUp = dot(delta, up) > Math.max(0, dot(rest, up)) + 1e-12;
+      const grazedPrevSupport = hits.some(
+        (h, idx) =>
+          idx < hits.length - 1 &&
+          dot(up, h.normal) > COLLISION_DEFAULTS.tolerance &&
+          dot(h.normal, hit.normal) >= 1 - GRAZE_NORMAL_TOL
+      );
+      if (
+        restLen > 1e-9 &&
+        closing > 0 &&
+        closing <= restLen * GRAZE_SIN_MAX &&
+        (liftedUp || grazedPrevSupport)
+      ) {
+        grazingLifts.push({
+          normal: hit.normal,
+          point: hit.point,
+          projected: delta.slice(),
+          lift: closing,
+        });
+        grazingProbe += closing / alignment;
+      }
+    }
+    if (activePlanes.length === 1) {
+      // Sweep the nudge with the next segment to respect nearby obstacles.
+      if (nudge) {
+        delta = add(delta, scale(hit.normal, nudge));
+        if (alignment > COLLISION_DEFAULTS.tolerance)
+          nudgeProbe = Math.max(nudgeProbe, nudge / alignment);
+      }
+    } else if (nudge && length(delta) >= 1e-9) {
+      const outNudge = creaseNudge(activePlanes, nudge);
+      if (outNudge) {
+        delta = add(delta, outNudge);
+        const upNudge = dot(outNudge, up);
+        if (upNudge > COLLISION_DEFAULTS.tolerance) {
+          nudgeProbe = Math.max(nudgeProbe, upNudge);
         }
       }
     }
@@ -480,15 +519,40 @@ function proposeCharacter(
     if (repeatedZeroHit && !carryChanged && length(sub(delta, rest)) <= 1e-9) break;
   }
   if (!jumping) {
-    // Account for an outward nudge without increasing the requested snap.
-    const down = scale(up, -Math.max(snap, supportProbe));
+    // Account for an outward nudge or grazing-edge lift without increasing the requested snap.
+    const extraProbe =
+      nudgeProbe > 0 || grazingProbe > 0
+        ? nudgeProbe + grazingProbe + COLLISION_DEFAULTS.tolerance
+        : 0;
+    const down = scale(up, -Math.max(snap, Math.max(1e-7, extraProbe)));
     const support = probe(p, down);
-    // Only the face that supplied the nudge can use its extra separation.
+    const sameOrCoplanarHit = (h: CharacterHit, sup: ShapeCastHit) =>
+      h.collider === sup.collider ||
+      (dot(h.normal, sup.normal) >= 1 - GRAZE_NORMAL_TOL &&
+        Math.abs(dot(sub(sup.point, h.point), sup.normal)) <= COLLISION_DEFAULTS.tolerance);
+    let grazingMargin = 0;
+    if (support && grazingLifts.length) {
+      for (const g of grazingLifts) {
+        if (
+          dot(g.normal, support.normal) >= 1 - GRAZE_NORMAL_TOL &&
+          Math.abs(dot(sub(support.point, g.point), support.normal)) <=
+            COLLISION_DEFAULTS.tolerance * 2
+        ) {
+          const drift = dot(g.projected, sub(support.normal, g.normal));
+          if (drift > 0) grazingMargin += Math.min(g.lift, drift);
+        }
+      }
+    }
+    const normalGap = support ? support.distance * dot(up, support.normal) : Infinity;
+    const nudgeAllowance =
+      support && nudge > 0 && hits.some((h) => sameOrCoplanarHit(h, support)) ? nudge : 0;
+    // Only the face (or a coplanar continuation) that supplied the nudge or grazing lift
+    // can use its extra separation.
     const hit =
       support &&
       (support.distance <= Math.max(1e-7, snap) ||
-        (hits.some((h) => h.collider === support.collider) &&
-          support.distance * dot(up, support.normal) <= nudge + COLLISION_DEFAULTS.tolerance))
+        ((nudgeAllowance > 0 || grazingMargin > 0) &&
+          normalGap <= nudgeAllowance + grazingMargin + COLLISION_DEFAULTS.tolerance))
         ? support
         : undefined;
     supported = !!hit && dot(up, hit.normal) > COLLISION_DEFAULTS.tolerance;

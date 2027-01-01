@@ -1,0 +1,54 @@
+{
+  "usage": "interface ScenarioVoxelGrid",
+  "definition": "`interface ScenarioVoxelGrid` describes one voxel grid of a scenario asset. Each instance of the asset gets its own grid.",
+  "details": [
+    "`id` names the grid in its asset. `cells` holds cell indices, and `voxelSize` is the size of one cell in metres for each axis.",
+    "`neighbors` lists the IDs of adjacent grids on the same instance. The list cannot have duplicates.",
+    "The other fields are those of [`VoxelOptions`](VoxelOptions.md). `createScenario` passes them to `addVoxelGrid`.",
+    "The type accepts `userMaterialId`, but `createScenario` and `loadScenario` throw a `TypeError` when a grid has it, because `addVoxelGrid` does not support it."
+  ],
+  "members": {
+    "id": "Name of the grid, unique in the asset.",
+    "cells": "Cell indices, one row for each occupied cell.",
+    "voxelSize": "Size of one cell in metres, with one value for each axis.",
+    "userMaterialId": "Not supported here at run time. The type gets this field from `ColliderDescriptor`, but `createScenario` and `loadScenario` throw a `TypeError` when it is present."
+  },
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getScenarioVoxelGrid, getVoxelGrid } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Put a grid with 2 cells in an asset and read it from the instance.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2 },\n  assets: [\n    {\n      id: 'tile',\n      body: { type: 'static' },\n      voxelGrids: [{ id: 'floor', cells: [[0, 0], [1, 0]], voxelSize: [1, 1] }],\n    },\n  ],\n  instances: [{ id: 'a', asset: 'tile' }],\n});\nconst cells = getVoxelGrid(scene.world, getScenarioVoxelGrid(scene, 'a', 'floor'))?.cells;\nassert.deepEqual(cells, [[0, 0], [1, 0]]);\nconsole.log(cells);",
+      "executed": true,
+      "output": "[[0,0],[1,0]]"
+    },
+    {
+      "section": "Scope",
+      "description": "Collider settings are fields of the grid. The friction of the loaded grid is 0.9.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2 },\n  assets: [\n    {\n      id: 'tile',\n      body: { type: 'static' },\n      voxelGrids: [{ id: 'floor', cells: [[0, 0], [1, 0]], voxelSize: [1, 1], friction: 0.9 }],\n    },\n  ],\n  instances: [{ id: 'a', asset: 'tile' }],\n});\nconst friction = getVoxelGrid(scene.world, getScenarioVoxelGrid(scene, 'a', 'floor'))?.settings.friction;\nassert.equal(friction, 0.9);\nconsole.log(friction);",
+      "executed": true,
+      "output": "0.9"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each instance has its own grid. The scene with 2 instances has 2 different handles.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2 },\n  assets: [\n    {\n      id: 'tile',\n      body: { type: 'static' },\n      voxelGrids: [{ id: 'floor', cells: [[0, 0], [1, 0]], voxelSize: [1, 1] }],\n    },\n  ],\n  instances: [\n    { id: 'a', asset: 'tile' },\n    { id: 'b', asset: 'tile', position: [0, 4] },\n  ],\n});\nconst handles = ['a', 'b'].map((id) => getScenarioVoxelGrid(scene, id, 'floor'));\nconst count = new Set(handles).size;\nassert.equal(count, 2);\nconsole.log(count);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`userMaterialId` passes the type check, but the scenario does not load.",
+      "input": "const expected = { name: 'TypeError', message: /^voxel options has no field \"userMaterialId\"/ };\nassert.throws(() => {\n  createScenario({\n    version: 1,\n    world: { dims: 2 },\n    assets: [\n      {\n        id: 'tile',\n        body: { type: 'static' },\n        voxelGrids: [{ id: 'floor', cells: [[0, 0], [1, 0]], voxelSize: [1, 1], userMaterialId: 7 }],\n      },\n    ],\n    instances: [{ id: 'a', asset: 'tile' }],\n  });\n}, expected);\nconsole.log('createScenario throws a TypeError');",
+      "executed": true,
+      "output": "createScenario throws a TypeError"
+    }
+  ],
+  "seeAlsoText": "See [`createScenario`](createScenario.md) and [`loadScenario`](loadScenario.md), [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) for the handle, and [`VoxelOptions`](VoxelOptions.md) for the settings.",
+  "seeAlso": [
+    "createScenario",
+    "loadScenario",
+    "getScenarioVoxelGrid",
+    "VoxelOptions"
+  ]
+}

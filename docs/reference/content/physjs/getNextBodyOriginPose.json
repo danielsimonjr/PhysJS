@@ -1,0 +1,68 @@
+{
+  "usage": "getNextBodyOriginPose(world, body)",
+  "definition": "`getNextBodyOriginPose(world, body)` returns the pose that the origin of a `kinematic-position` body will have after the next step, as `{ position, rotation }`.",
+  "details": [
+    "The result is the pending target from `setKinematicTarget` or `setKinematicOriginTarget`. When no target is pending, the result is the current origin pose, the same as `getBodyOriginPose`.",
+    "`position` is in world coordinates, in metres, with 3 components in 3-D and 2 components in 2-D.",
+    "`rotation` is a unit quaternion `[w, x, y, z]` in 3-D, and `[angle]` about +z in radians in 2-D. The 2-D angle is between -pi and pi.",
+    "The pose is that of the body origin, not of the centre of mass. The two are different when the body has an automatic mass frame.",
+    "The function returns new arrays and does not change the world.",
+    "A step uses the target and removes it. The function then gives the pose that the body reached.",
+    "The step does not use the target of a disabled body. The target waits until the body is enabled again.",
+    "The body must have the type `kinematic-position`. Any other type throws a `RangeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodyOriginPose, getNextBodyOriginPose, getPosition, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Before a target the result is the current pose at `[0, 0]`. After a target it is the future pose at `[2, 1]`, but the body has not moved.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nconst before = getNextBodyOriginPose(world, lift).position;\nsetKinematicOriginTarget(world, lift, { position: [2, 1] });\nconst next = getNextBodyOriginPose(world, lift).position;\nassert.deepEqual([before, next], [[0, 0], [2, 1]]);\nassert.deepEqual(getPosition(world, lift), [0, 0]);\nconsole.log(before, next);",
+      "executed": true,
+      "output": "[0,0] [2,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D the rotation is a quaternion `[w, x, y, z]`. A turn of 1 rad about y gives `w = cos(0.5)` and `y = sin(0.5)`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, body, { rotation: [Math.cos(0.5), 0, Math.sin(0.5), 0] });\nconst { rotation } = getNextBodyOriginPose(world, body);\nassert.ok(Math.abs(rotation[0] - Math.cos(0.5)) < 1e-12);\nassert.ok(Math.abs(rotation[2] - Math.sin(0.5)) < 1e-12);\nconsole.log(rotation.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.877583\",\"0.000000\",\"0.479426\",\"0.000000\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The step reaches the pose that the function announced: `[2, 1]` with an angle of 0.5 rad.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);\nconst body = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, body, { position: [2, 1], rotation: [0.5] });\nconst next = getNextBodyOriginPose(world, body);\nstep(world, 0.1);\nconst reached = getBodyOriginPose(world, body);\nassert.ok(near(next.position, [2, 1]) && near(next.rotation, [0.5]));\nassert.ok(near(reached.position, next.position) && near(reached.rotation, next.rotation));\nconsole.log(reached.position, reached.rotation.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[2,1] [\"0.500000\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`setKinematicTarget` gives the pose of the mass centre, and this function converts it to the origin. The centre target `[3, 0]` gives the origin `[2, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });\nsetKinematicTarget(world, body, [3, 0]);\nconst origin = getNextBodyOriginPose(world, body).position;\nassert.deepEqual(origin, [2, 0]);\nconsole.log(origin);",
+      "executed": true,
+      "output": "[2,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 2-D angle comes back between -pi and pi. A target of 3.5 rad is read as about -2.783185 rad, which is the same orientation.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, body, { rotation: [3.5] });\nconst angle = getNextBodyOriginPose(world, body).rotation[0];\nassert.ok(Math.abs(angle - (3.5 - 2 * Math.PI)) < 1e-9);\nassert.ok(Math.abs(angle + 2.783185) < 1e-6);\nconsole.log(angle.toFixed(6));",
+      "executed": true,
+      "output": "-2.783185"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` reads the pose `[4, 0]` of an unrelated body of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'kinematic-position' });\naddBody(b, { type: 'kinematic-position', position: [4, 0] });\nconst p = getNextBodyOriginPose(b, fromA).position;\nassert.deepEqual(p, [4, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[4,0]"
+    }
+  ],
+  "seeAlsoText": "See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) and [`setKinematicTarget`](setKinematicTarget.md) to set the target, [`getBodyOriginPose`](getBodyOriginPose.md) for the current pose, [`getKinematicMotion`](getKinematicMotion.md) for the velocity of the last command, and [`step`](step.md).",
+  "seeAlso": [
+    "setKinematicOriginTarget",
+    "setKinematicTarget",
+    "getBodyOriginPose",
+    "getKinematicMotion",
+    "step"
+  ]
+}

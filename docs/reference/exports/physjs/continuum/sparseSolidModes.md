@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:716`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L716)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:716`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L716)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Lowest undamped modes. The Chrono 10 convention freezes frame rotation for this 
 import { sparseSolidModes } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function sparseSolidModes(s: SparseSolid, count: number, options?: SparseModeOptions): { modes: StructuralMode[]; report: SparseModeReport; }
@@ -37,6 +39,6 @@ function sparseSolidModes(s: SparseSolid, count: number, options?: SparseModeOpt
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L716`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L716)
+- Source [`functions/src/continuum/solid.ts#L716`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L716)
 
 <!-- END GENERATED -->

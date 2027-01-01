@@ -1,0 +1,59 @@
+{
+  "usage": "setAdditionalMass(world, body, value)",
+  "definition": "`setAdditionalMass(world, body, value)` adds mass to the mass that a dynamic body gets from its colliders. `value` is a mass in kg, or a record `{ mass, inertia, centroid?, rotation? }`.",
+  "details": [
+    "A number keeps the centre of mass and the radius of gyration: the inertia grows by the factor `1 + value / colliderMass`.",
+    "A number on a body without mass-bearing colliders gives the body the mass `value` and infinite inertia. The body can move but it cannot turn.",
+    "A record adds its own inertia, in kg m^2, about its own `centroid`, in the authored body frame. The total must keep the centre of mass and the principal axes of the body, or `massFrame` must be `\"automatic\"`.",
+    "The value stays when colliders change. A later call replaces it. The value 0 removes it.",
+    "The body wakes, and the stored contact impulses are cleared. The value 0 on a body without an addition does nothing.",
+    "The total replaces an explicit `mass` of the body descriptor and values from `setMassProperties`, because it starts from the colliders.",
+    "A body that is not dynamic throws a `RangeError`. A negative or non-finite mass throws a `RangeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getAdditionalMass, getBodyMassProperties, getMass, setAdditionalMass } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add 3 kg to a square of 1 kg. The mass is 4 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nconst own = getMass(world, body);\nsetAdditionalMass(world, body, 3);\nconst mass = getMass(world, body);\nassert.equal(own, 1);\nassert.equal(mass, 4);\nconsole.log(mass);",
+      "executed": true,
+      "output": "4"
+    },
+    {
+      "section": "Scope",
+      "description": "A record adds its own moment. The square has 1/6 kg m^2, and the record adds 2 kg m^2 for a total of 2.166667.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nconst own = getBodyMassProperties(world, body).principalInertia[0];\nassert.ok(Math.abs(own - 1 / 6) < 1e-12);\nsetAdditionalMass(world, body, { mass: 1, inertia: [2] });\nconst { mass, principalInertia } = getBodyMassProperties(world, body);\nassert.equal(mass, 2);\nassert.ok(Math.abs(principalInertia[0] - 13 / 6) < 1e-12);\nconsole.log(mass, principalInertia[0].toFixed(6));",
+      "executed": true,
+      "output": "2 2.166667"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A number keeps the radius of gyration. The ratio of inertia to mass stays 1/6 = 0.166667.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nconst ratio = () => {\n  const { mass, principalInertia } = getBodyMassProperties(world, body);\n  return principalInertia[0] / mass;\n};\nconst before = ratio();\nsetAdditionalMass(world, body, 3);\nconst after = ratio();\nassert.ok(Math.abs(before - 1 / 6) < 1e-12 && Math.abs(after - 1 / 6) < 1e-12);\nconsole.log(before.toFixed(6), after.toFixed(6));",
+      "executed": true,
+      "output": "0.166667 0.166667"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The function ignores an explicit body mass of 5 kg. Without colliders the mass becomes 2 kg, and after the value 0 it is `Infinity`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nsetAdditionalMass(world, body, 2);\nconst added = getMass(world, body);\nsetAdditionalMass(world, body, 0);\nconst cleared = getMass(world, body);\nassert.equal(added, 2);\nassert.equal(cleared, Infinity);\nconsole.log(added, String(cleared));",
+      "executed": true,
+      "output": "2 Infinity"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body handle carries no world identity. A handle from world `a` adds 3 kg to the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic' });\nconst other = addBody(b, { type: 'dynamic' });\nsetAdditionalMass(b, fromA, 3);\nconst added = [getAdditionalMass(a, fromA), getAdditionalMass(b, other)];\nassert.deepEqual(added, [0, 3]);\nconsole.log(added);",
+      "executed": true,
+      "output": "[0,3]"
+    }
+  ],
+  "seeAlsoText": "See [`getAdditionalMass`](getAdditionalMass.md) to read the value, [`setMassProperties`](setMassProperties.md) to set the full mass, [`setDensity`](setDensity.md), and [`getBodyMassProperties`](getBodyMassProperties.md).",
+  "seeAlso": [
+    "getAdditionalMass",
+    "setMassProperties",
+    "setDensity",
+    "getBodyMassProperties"
+  ]
+}

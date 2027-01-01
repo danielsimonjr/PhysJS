@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/lifecycle.ts#L45)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/lifecycle.ts#L45)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A negative ChangeState response is a valid result from the service.
 import { readRos2ChangeState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function readRos2ChangeState(data: Uint8Array): boolean
@@ -30,13 +32,13 @@ function readRos2ChangeState(data: Uint8Array): boolean
 
 ## See Also
 
-[`readRos2State`](readRos2State.md) · [`ros2ChangeState`](ros2ChangeState.md) · [`ros2GetState`](ros2GetState.md) · [`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md)
+[`readRos2ChangeStateRequest`](readRos2ChangeStateRequest.md) · [`readRos2State`](readRos2State.md) · [`ros2ChangeState`](ros2ChangeState.md) · [`ros2ChangeStateResponse`](ros2ChangeStateResponse.md) · [`ros2GetState`](ros2GetState.md) · [`ros2StateResponse`](ros2StateResponse.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/lifecycle.ts#L45)
+- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/lifecycle.ts#L45)
 
 <!-- END GENERATED -->

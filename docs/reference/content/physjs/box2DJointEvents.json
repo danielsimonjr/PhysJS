@@ -1,0 +1,72 @@
+{
+  "usage": "box2DJointEvents(world, thresholds?)",
+  "definition": "`box2DJointEvents(world, thresholds?)` returns the load of each joint in the last step of a 2-D world that used `box2DContactHooks`.",
+  "details": [
+    "Each event has `step`, the `joint` handle, the `force` in N and the `torque` in N m. When the step had more than one substep, it also has `substep`, which counts from 1.",
+    "Without `thresholds`, the result has one event for each solved joint. With a map, a joint is in the result only when its force or its torque is equal to or greater than its threshold. A joint that is not in the map is left out.",
+    "A threshold record needs `forceThreshold`, `torqueThreshold` or both. A negative value, or a record without a value, throws a `RangeError`.",
+    "With substeps, the event has the first substep that meets a threshold, not the highest load.",
+    "The loads are read from the last step. If that step did not use the ordered solver, the result is an empty array. A joint is not solved when neither body can move, for example when the body that it holds is asleep. It then has no event.",
+    "The function does not change the world. A second call returns the same events. They are not in the queue of `drainEvents`.",
+    "The result is sorted by joint handle. A world of the other dimension throws a `RangeError`.",
+    "A joint handle belongs to one world. It holds no world identity, so in another world it can name an unrelated joint."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, box2DContactHooks, box2DJointEvents, createWorld, isSleeping, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A fixed joint holds a body of 1 kg against a gravity of 10 m/s^2. After the load settles, the joint force is 10 N.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nfor (let i = 0; i < 200; i++) step(world, 0.01, hooks);\nconst [event] = box2DJointEvents(world);\nassert.equal(event.joint, joint);\nassert.equal(event.step, 200);\nassert.ok(Math.abs(event.force - 10) < 0.01);\nconsole.log(event.step, event.force.toFixed(1));",
+      "executed": true,
+      "output": "200 10.0"
+    },
+    {
+      "section": "Scope",
+      "description": "Use thresholds. A limit of 5 N gives 1 event and a limit of 100 N gives 0 events.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nfor (let i = 0; i < 200; i++) step(world, 0.01, hooks);\nconst counts = [5, 100].map((forceThreshold) => box2DJointEvents(world, new Map([[joint, { forceThreshold }]])).length);\nassert.deepEqual(counts, [1, 0]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The call does not consume the events. Two calls give equal lists of 1 event.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nstep(world, 0.01, hooks);\nconst first = box2DJointEvents(world);\nconst second = box2DJointEvents(world);\nassert.deepEqual(second, first);\nassert.equal(first.length, 1);\nconsole.log(first.length);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A normal step has no joint report. The list is empty although the joint carries the load.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nstep(world, 0.01, hooks);\nstep(world, 0.01);\nconst count = box2DJointEvents(world).length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body that falls asleep has no joint event. With automatic sleep, the count after 200 steps is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nfor (let i = 0; i < 200; i++) step(world, 0.01, hooks);\nconst asleep = isSleeping(world, load);\nconst count = box2DJointEvents(world).length;\nassert.equal(asleep, true);\nassert.equal(count, 0);\nconsole.log(asleep, count);",
+      "executed": true,
+      "output": "true 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A threshold record without a value throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nlet message = '';\ntry {\n  box2DJointEvents(world, new Map([[joint, {}]]));\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: invalid Box2D joint event threshold');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: invalid Box2D joint event threshold"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A joint handle carries no world identity. The first joint of each world has the handle 1, so a map with a handle from another world selects the joint of this world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\nconst joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nconst hooks = box2DContactHooks(world);\nconst other = createWorld({ dims: 2 });\nconst foreign = addJoint(other, { type: 'fixed', bodyA: addBody(other, { type: 'static' }), bodyB: addBody(other, { type: 'dynamic', mass: 1 }), anchorA: [0, 0] });\nstep(world, 0.01, hooks);\nconst count = box2DJointEvents(world, new Map([[foreign, { forceThreshold: 0 }]])).length;\nassert.equal(foreign, joint);\nassert.equal(foreign, 1);\nassert.equal(count, 1);\nconsole.log(foreign, count);",
+      "executed": true,
+      "output": "1 1"
+    }
+  ],
+  "seeAlsoText": "See [`box2DContactHooks`](box2DContactHooks.md) for the necessary step hooks, [`box3DJointEvents`](box3DJointEvents.md) for a 3-D world, and [`drainEvents`](drainEvents.md) for the contact events.",
+  "seeAlso": [
+    "box2DContactHooks",
+    "box3DJointEvents",
+    "drainEvents"
+  ]
+}

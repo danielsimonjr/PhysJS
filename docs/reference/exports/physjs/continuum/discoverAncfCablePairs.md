@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-discovery.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-discovery.ts#L194)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-discovery.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-discovery.ts#L194)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Query current bounds, or swept bounds from the accepted displacement to a trial 
 import { discoverAncfCablePairs } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function discoverAncfCablePairs(m: Model, trial?: Float64Array): AncfCableDiscovery
@@ -37,6 +39,6 @@ function discoverAncfCablePairs(m: Model, trial?: Float64Array): AncfCableDiscov
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-discovery.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-discovery.ts#L194)
+- Source [`functions/src/continuum/ancf-discovery.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-discovery.ts#L194)
 
 <!-- END GENERATED -->

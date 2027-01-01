@@ -1,0 +1,57 @@
+{
+  "usage": "setTriangleMeshVertices(world, mesh, vertices)",
+  "definition": "`setTriangleMeshVertices(world, mesh, vertices)` moves the vertices of a mesh that `addTriangleMesh` made. The triangles, the collider handles and the materials stay.",
+  "details": [
+    "`mesh` is the binding from `addTriangleMesh`. It holds the body, the face handles, the index triples and the number of vertices.",
+    "`vertices` is the full list of `[x, y, z]` points in body coordinates, in metres. Its length must be equal to `mesh.vertexCount`.",
+    "The geometry of each face is computed again from the stored indices.",
+    "The binding stays valid. Use it again for the next edit.",
+    "All faces must still be live triangles on the original body, or the call throws a `RangeError`.",
+    "The operation is atomic. A triangle without area throws, and the mesh does not change.",
+    "The binding holds handles without a world identity. With another world, it can change unrelated triangles of that world."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addTriangleMesh, createWorld, getCollider, raycast, setTriangleMeshVertices } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Lift a triangle by 2 m. A ray from 10 m above then travels 8 m.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst mesh = addTriangleMesh(world, body, [[0, 0, 0], [0, 0, 3], [3, 0, 0]], [0, 1, 2]);\nsetTriangleMeshVertices(world, mesh, [[0, 2, 0], [0, 2, 3], [3, 2, 0]]);\nconst { distance } = raycast(world, [0.5, 10, 0.5], [0, -1, 0]);\nassert.ok(Math.abs(distance - 8) < 1e-9);\nconsole.log(distance.toFixed(6));",
+      "executed": true,
+      "output": "8.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "Animate a mesh with 4 vertices and 2 faces in 3 edits. The last height is 3 m, and the first offset is 3 m high.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst grid = (y) => [[0, y, 0], [0, y, 1], [1, y, 1], [1, y, 0]];\nconst mesh = addTriangleMesh(world, body, grid(0), [0, 1, 2, 0, 2, 3]);\nfor (const y of [1, 2, 3]) setTriangleMeshVertices(world, mesh, grid(y));\nconst height = getCollider(world, mesh.handles[0]).offset[1];\nassert.equal(mesh.handles.length, 2);\nassert.equal(height, 3);\nconsole.log(height);",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The friction of 0.9 stays after an edit.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst mesh = addTriangleMesh(world, body, [[0, 0, 0], [0, 0, 1], [1, 0, 0]], [0, 1, 2], { friction: 0.9 });\nsetTriangleMeshVertices(world, mesh, [[0, 1, 0], [0, 1, 1], [1, 1, 0]]);\nconst { friction } = getCollider(world, mesh.handles[0]);\nassert.equal(friction, 0.9);\nconsole.log(friction);",
+      "executed": true,
+      "output": "0.9"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The number of vertices cannot change. A mesh of 3 vertices does not accept 4.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst mesh = addTriangleMesh(world, body, [[0, 0, 0], [0, 0, 1], [1, 0, 0]], [0, 1, 2]);\nlet message = '';\ntry {\n  setTriangleMeshVertices(world, mesh, [[0, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1]]);\n} catch (error) {\n  message = error.message;\n}\nassert.equal(message, 'mesh vertex count must be unchanged');\nassert.equal(mesh.vertexCount, 3);\nconsole.log(message);",
+      "executed": true,
+      "output": "mesh vertex count must be unchanged"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A binding carries no world identity. The binding from world `a` moves the unrelated mesh of world `b` up by 5 m.",
+      "input": "const a = createWorld({ dims: 3 });\nconst b = createWorld({ dims: 3 });\nconst points = [[0, 0, 0], [0, 0, 3], [3, 0, 0]];\nconst ma = addTriangleMesh(a, addBody(a, { type: 'static' }), points, [0, 1, 2]);\nconst mb = addTriangleMesh(b, addBody(b, { type: 'static' }), points, [0, 1, 2]);\nsetTriangleMeshVertices(b, ma, points.map(([x, y, z]) => [x, y + 5, z]));\nconst heights = [getCollider(a, ma.handles[0]).offset[1], getCollider(b, mb.handles[0]).offset[1]];\nassert.deepEqual(heights, [0, 5]);\nconsole.log(heights);",
+      "executed": true,
+      "output": "[0,5]"
+    }
+  ],
+  "seeAlsoText": "See [`addTriangleMesh`](addTriangleMesh.md) for the binding, [`setTerrainGeometry`](setTerrainGeometry.md) for a list of descriptors, and [`triangleMesh`](triangleMesh.md).",
+  "seeAlso": [
+    "addTriangleMesh",
+    "setTerrainGeometry",
+    "triangleMesh"
+  ]
+}

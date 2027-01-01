@@ -1,0 +1,47 @@
+{
+  "usage": "getBodyType(world, handle)",
+  "definition": "`getBodyType(world, handle)` returns the type name of a body: `\"static\"`, `\"dynamic\"`, `\"kinematic-position\"` or `\"kinematic-velocity\"`.",
+  "details": [
+    "The result follows `setBodyType`.",
+    "The names are the `name` values of `BODY_TYPES`, which also has the flags of each type.",
+    "The type does not show if a body is enabled or asleep. Use `isBodyEnabled` and `isSleeping`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, BODY_TYPES, createWorld, getBodyType, setBodyType } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the type of a body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst type = getBodyType(world, body);\nassert.equal(type, 'dynamic');\nconsole.log(type);",
+      "executed": true,
+      "output": "dynamic"
+    },
+    {
+      "section": "Scope",
+      "description": "The result changes with `setBodyType`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyType(world, body, 'static');\nconst type = getBodyType(world, body);\nassert.equal(type, 'static');\nconsole.log(type);",
+      "executed": true,
+      "output": "static"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Find the flags of the type in `BODY_TYPES`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-velocity' });\nconst row = BODY_TYPES.find((t) => t.name === getBodyType(world, body));\nconst flags = [row.integrates, row.dynamic];\nassert.deepEqual(flags, [true, false]);\nconsole.log(flags);",
+      "executed": true,
+      "output": "[true,false]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle of the static body in world `a` reads the type of the unrelated dynamic body in world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'dynamic', mass: 1 });\nconst type = getBodyType(b, fromA);\nassert.equal(type, 'dynamic');\nconsole.log(type);",
+      "executed": true,
+      "output": "dynamic"
+    }
+  ],
+  "seeAlsoText": "See [`setBodyType`](setBodyType.md) to change the type, [`BODY_TYPES`](BODY_TYPES.md) for the flags, and [`addBody`](addBody.md).",
+  "seeAlso": [
+    "setBodyType",
+    "BODY_TYPES",
+    "addBody"
+  ]
+}

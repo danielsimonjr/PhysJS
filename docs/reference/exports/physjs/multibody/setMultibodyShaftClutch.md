@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-shafts.ts#L73)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-shafts.ts#L73)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Change clutch limits or modulation between accepted steps.
 import { setMultibodyShaftClutch } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setMultibodyShaftClutch(network: MultibodyShaftNetwork, id: string, settings: ClutchSettings): void
@@ -37,6 +39,6 @@ function setMultibodyShaftClutch(network: MultibodyShaftNetwork, id: string, set
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-shafts.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-shafts.ts#L73)
+- Source [`functions/src/multibody/scene-shafts.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-shafts.ts#L73)
 
 <!-- END GENERATED -->

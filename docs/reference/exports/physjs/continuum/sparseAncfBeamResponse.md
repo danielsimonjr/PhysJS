@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:217`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L217)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:217`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-beam.ts#L217)
 
 **Usage**
 
 ```ts
-sparseAncfBeamResponse(s, u, velocity)
+sparseAncfBeamResponse(s, u?, velocity?)
 ```
 
 Return the complete response with CSR tangent and material damping.
@@ -27,7 +27,7 @@ import { sparseAncfBeamResponse } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function sparseAncfBeamResponse(s: SparseAncfBeam, u?: Float64Array<ArrayBufferLike>, velocity?: Float64Array<ArrayBufferLike>): { tangent: CsrMatrix; dampingMatrix: CsrMatrix; kinetic: number; internal: Float64Array<ArrayBufferLike>; strainEnergy: number; materialPower: number; }
+function sparseAncfBeamResponse(s: SparseAncfBeam, u?: Float64Array<ArrayBufferLike>, velocity?: Float64Array<ArrayBufferLike>): { internal: Float64Array<ArrayBufferLike>; strainEnergy: number; materialPower: number; kinetic: number; tangent: CsrMatrix; dampingMatrix: CsrMatrix; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function sparseAncfBeamResponse(s: SparseAncfBeam, u?: Float64Array<ArrayBufferL
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L217`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L217)
+- Source [`functions/src/continuum/ancf-beam.ts#L217`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-beam.ts#L217)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:510`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L510)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:532`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L532)
 
 **Usage**
 
@@ -187,6 +187,6 @@ See [`overlap`](overlap.md) for a list, [`visitPointHits`](visitPointHits.md) fo
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L510`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L510)
+- Source [`functions/src/collision/queries.ts#L532`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L532)
 
 <!-- END GENERATED -->

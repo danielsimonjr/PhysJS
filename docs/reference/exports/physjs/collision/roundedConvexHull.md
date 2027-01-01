@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L84)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/shapes.ts#L84)
 
 **Usage**
 
@@ -37,7 +37,7 @@ import { roundedConvexHull } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function roundedConvexHull(vertices: RoundedConvexPolyhedronShape["vertices"], borderRadius: number): RoundedConvexPolyhedronShape
+function roundedConvexHull(vertices: RoundedConvexPolyhedronShape['vertices'], borderRadius: number): RoundedConvexPolyhedronShape
 ```
 
 ## Examples
@@ -268,6 +268,6 @@ See [`roundedTriangle`](roundedTriangle.md) for the dedicated solid triangle on 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L84)
+- Source [`functions/src/collision/shapes.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/shapes.ts#L84)
 
 <!-- END GENERATED -->

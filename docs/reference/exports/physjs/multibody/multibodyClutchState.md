@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:621`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/model.ts#L621)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:731`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L731)
 
 **Usage**
 
@@ -153,6 +153,6 @@ See [`setMultibodyClutch`](setMultibodyClutch.md) and [`getClutchState`](../join
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L621`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/model.ts#L621)
+- Source [`functions/src/multibody/model.ts#L731`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L731)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:494`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L494)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:494`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/plastic.ts#L494)
 
 **Usage**
 
 ```ts
-plasticResponse(s, displacement)
+plasticResponse(s, displacement?)
 ```
 
 Trial stress, strain, energy and tangent without advancing history.
@@ -39,6 +39,6 @@ function plasticResponse(s: Plastic, displacement?: Float64Array): PlasticRespon
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L494`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L494)
+- Source [`functions/src/continuum/plastic.ts#L494`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/plastic.ts#L494)
 
 <!-- END GENERATED -->

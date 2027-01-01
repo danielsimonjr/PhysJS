@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:1575`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/joints.ts#L1575)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:1581`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/joints.ts#L1581)
 
 **Usage**
 
@@ -30,7 +30,7 @@ import { getJointReaction } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function getJointReaction(world: World, handle: JointHandle, source?: "motor" | "spring" | "steering" | "mimic" | "planetary" | "clutch" | "torqueConverter" | "shaftEngine" | "shaftGearbox"): { force: number[]; torque: number[]; }
+function getJointReaction(world: World, handle: JointHandle, source?: 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter' | 'shaftEngine' | 'shaftGearbox'): { force: number[]; torque: number[]; }
 ```
 
 ## Examples
@@ -142,6 +142,6 @@ See [`getJointCoordinate`](getJointCoordinate.md) and [`getJoint`](getJoint.md) 
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L1575`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/joints.ts#L1575)
+- Source [`functions/src/joints/joints.ts#L1581`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/joints.ts#L1581)
 
 <!-- END GENERATED -->

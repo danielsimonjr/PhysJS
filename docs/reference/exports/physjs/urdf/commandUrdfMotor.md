@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/urdf-motor.ts#L27)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-motor.ts#L27)
 
 **Usage**
 
@@ -33,7 +33,7 @@ import { commandUrdfMotor } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCommand): number
+function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCommand): number | undefined
 ```
 
 ## Examples
@@ -213,6 +213,6 @@ See [`commandUrdfActuator`](commandUrdfActuator.md) to command through a `Simple
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-motor.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/urdf-motor.ts#L27)
+- Source [`functions/src/urdf-motor.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-motor.ts#L27)
 
 <!-- END GENERATED -->

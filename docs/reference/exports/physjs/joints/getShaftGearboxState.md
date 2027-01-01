@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:450`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/shaft-gearbox.ts#L450)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:450`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/shaft-gearbox.ts#L450)
 
 **Usage**
 
@@ -151,6 +151,6 @@ See [`addShaftGearbox`](addShaftGearbox.md), [`setShaftGearbox`](setShaftGearbox
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-gearbox.ts#L450`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/shaft-gearbox.ts#L450)
+- Source [`functions/src/joints/shaft-gearbox.ts#L450`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/shaft-gearbox.ts#L450)
 
 <!-- END GENERATED -->

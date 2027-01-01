@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:987`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L987)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:987`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L987)
 
 **Usage**
 
 ```ts
-spatialShellResponse(s, displacement, rotation, r, t, contactStep)
+spatialShellResponse(s, displacement?, rotation?, r?, t?, contactStep?)
 ```
 
 Evaluate the shell response without advancing history. Plastic panels allow the center and the four Gauss stations (r, t = ±1/√3) as query coordinates. Pass contactStep in seconds to evaluate contact damping from the accepted state to a trial pose. Omission gives a static increment.
@@ -39,6 +39,6 @@ function spatialShellResponse(s: SpatialShell, displacement?: Float64Array<Array
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L987`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L987)
+- Source [`functions/src/continuum/spatial-shell.ts#L987`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L987)
 
 <!-- END GENERATED -->

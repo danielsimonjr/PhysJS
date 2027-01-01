@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L44)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tracks.ts#L44)
 
 **Usage**
 
@@ -53,7 +53,7 @@ interface TrackedVehicleOptions
 <a id="member-friction"></a>
 - `readonly friction: number` — *Unverified: no doc comment*
 <a id="member-frictionrule"></a>
-- `readonly frictionRule?: "geometricMean" | "average" | "min" | "multiply" | "max"` — Optional rule combining track friction with rigid surface friction.
+- `readonly frictionRule?: "average" | "geometricMean" | "max" | "min" | "multiply"` — Optional rule combining track friction with rigid surface friction.
 <a id="member-longitudinal"></a>
 - `readonly longitudinal: number` — Longitudinal and lateral resistance per side, in N s/m of slip.
 <a id="member-lateral"></a>
@@ -76,6 +76,6 @@ interface TrackedVehicleOptions
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tracks.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L44)
+- Source [`functions/src/tracks.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tracks.ts#L44)
 
 <!-- END GENERATED -->

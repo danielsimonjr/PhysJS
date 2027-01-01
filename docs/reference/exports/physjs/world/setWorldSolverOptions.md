@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:343`](https://github.com/danielsimonjr/PhysJS/blob/b2e319433355f49e50df10341d2b8ff78dccc329/functions/src/world/mobility.ts#L343)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:358`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/mobility.ts#L358)
 
 **Usage**
 
@@ -31,7 +31,7 @@ import { setWorldSolverOptions } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function setWorldSolverOptions(world: World, patch: Partial<NonNullable<WorldOptions["solver"]>>): void
+function setWorldSolverOptions(world: World, patch: Partial<NonNullable<WorldOptions['solver']>>): void
 ```
 
 ## Examples
@@ -127,6 +127,6 @@ console.log(after.iterations, after.sleeping);
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L343`](https://github.com/danielsimonjr/PhysJS/blob/b2e319433355f49e50df10341d2b8ff78dccc329/functions/src/world/mobility.ts#L343)
+- Source [`functions/src/world/mobility.ts#L358`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/mobility.ts#L358)
 
 <!-- END GENERATED -->

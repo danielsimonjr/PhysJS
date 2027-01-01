@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:195`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene.ts#L195)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:197`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene.ts#L197)
 
 **Usage**
 
@@ -33,15 +33,15 @@ interface MultibodySceneContact
 ## Public Members
 
 <a id="member-scenea"></a>
-- `readonly sceneA: number` — *Unverified: no doc comment*
+- `readonly sceneA: number | undefined` — *Unverified: no doc comment*
 <a id="member-sceneb"></a>
-- `readonly sceneB: number` — *Unverified: no doc comment*
+- `readonly sceneB: number | undefined` — *Unverified: no doc comment*
 <a id="member-substep"></a>
 - `readonly substep?: { readonly offset: number; readonly dt: number; }` — Time from the start of a continuous scene step and duration of this contact solve, in seconds.
 <a id="member-linka"></a>
-- `readonly linkA: string` — A missing link ID denotes an ordinary world body.
+- `readonly linkA: string | undefined` — A missing link ID denotes an ordinary world body.
 <a id="member-linkb"></a>
-- `readonly linkB: string` — *Unverified: no doc comment*
+- `readonly linkB: string | undefined` — *Unverified: no doc comment*
 <a id="member-angularimpulse"></a>
 - `readonly angularImpulse: number[]` — Free angular impulse on B from rolling and twisting resistance.
 <a id="member-recycled"></a>
@@ -72,6 +72,6 @@ interface MultibodySceneContact
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene.ts#L195`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene.ts#L195)
+- Source [`functions/src/multibody/scene.ts#L197`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene.ts#L197)
 
 <!-- END GENERATED -->

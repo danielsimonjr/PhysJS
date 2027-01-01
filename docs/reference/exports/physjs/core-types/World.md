@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/world.ts#L64)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/world.ts#L64)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface World
 <a id="member-gravity"></a>
 - `readonly gravity: Float64Array<ArrayBufferLike>` — Gravity, m/s^2.
 <a id="member-integrator"></a>
-- `readonly integrator: "semi-implicit-euler" | "angular-momentum" | "gyroscopic-euler"` — Integrator used by `step`.
+- `readonly integrator: "angular-momentum" | "gyroscopic-euler" | "semi-implicit-euler"` — Integrator used by `step`.
 <a id="member-time"></a>
 - `time: number` — Simulated time, seconds.
 <a id="member-steps"></a>
@@ -68,6 +68,6 @@ interface World
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/world.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/world.ts#L64)
+- Source [`core/src/types/world.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/world.ts#L64)
 
 <!-- END GENERATED -->

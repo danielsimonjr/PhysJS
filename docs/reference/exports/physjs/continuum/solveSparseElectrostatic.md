@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:455`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/electrostatic.ts#L455)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:455`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/electrostatic.ts#L455)
 
 **Usage**
 
 ```ts
-solveSparseElectrostatic(s, options)
+solveSparseElectrostatic(s, options?)
 ```
 
 Solve the sparse Poisson equations with charge tolerances in C.
@@ -39,6 +39,6 @@ function solveSparseElectrostatic(s: SparseElectrostatic, options?: SparseSolver
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/electrostatic.ts#L455`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/electrostatic.ts#L455)
+- Source [`functions/src/continuum/electrostatic.ts#L455`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/electrostatic.ts#L455)
 
 <!-- END GENERATED -->

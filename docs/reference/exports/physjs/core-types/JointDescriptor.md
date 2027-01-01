@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L51)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/joint.ts#L51)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface JointDescriptor
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type: one of `JOINT_TYPES`.
+- `readonly type: "cylindrical" | "distance" | "filter" | "fixed" | "gear" | "generic" | "hinge" | "motor" | "mover" | "parallel" | "planar" | "pogo" | "pointOnLine" | "pointOnPlane" | "prismatic" | "pulley" | "rackPinion" | "revolute" | "rope" | "screw" | "spherical" | "spring" | "universal" | "wheel"` — Joint type: one of `JOINT_TYPES`.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>
@@ -55,11 +55,11 @@ interface JointDescriptor
 <a id="member-constraintdampingratio"></a>
 - `readonly constraintDampingRatio?: number` — Soft constraint damping ratio (>= 0). Requires `constraintHertz`.
 <a id="member-springmodel"></a>
-- `readonly springModel?: "force" | "acceleration" | "explicit"` — Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'.
+- `readonly springModel?: "acceleration" | "explicit" | "force"` — Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'.
 <a id="member-lockedaxes"></a>
 - `readonly lockedAxes?: number` — Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero.
 <a id="member-axiscontrols"></a>
-- `readonly axisControls?: Readonly<Partial<Record<"LinX" | "LinY" | "LinZ" | "AngX" | "AngY" | "AngZ", JointAxisControl>>>` — Per-axis controls for generic joints or the angular axes of spherical joints.
+- `readonly axisControls?: Readonly<Partial<Record<"AngX" | "AngY" | "AngZ" | "LinX" | "LinY" | "LinZ", JointAxisControl>>>` — Per-axis controls for generic joints or the angular axes of spherical joints.
 <a id="member-continuousaxis"></a>
 - `readonly continuousAxis?: "AngX" | "AngY" | "AngZ"` — Track turns on this generic or spherical angular coordinate. The other angular coordinates measure swing. Only AngZ is available in 2D.
 <a id="member-secondaryaxis"></a>
@@ -194,6 +194,6 @@ interface JointDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L51)
+- Source [`core/src/types/joint.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/joint.ts#L51)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-rocker-bogie.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-rocker-bogie.ts#L42)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-rocker-bogie.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-rocker-bogie.ts#L42)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface VehicleRockerBogieOptions
 <a id="member-bogie"></a>
 - `readonly bogie: VehicleRockerBogieLinkOptions` — *Unverified: no doc comment*
 <a id="member-bogieaxles"></a>
-- `readonly bogieAxles?: "midRear" | "frontMid"` — Which axle pair is carried by the bogie: 'midRear' (default: Curiosity/Perseverance/MER) or 'frontMid' (Sojourner).
+- `readonly bogieAxles?: "frontMid" | "midRear"` — Which axle pair is carried by the bogie: 'midRear' (default: Curiosity/Perseverance/MER) or 'frontMid' (Sojourner).
 <a id="member-differentialbacklash"></a>
 - `readonly differentialBacklash?: number` — Optional differential bar backlash half-width in radians. Defaults to 0.
 <a id="member-tiredamping"></a>
@@ -52,6 +52,6 @@ interface VehicleRockerBogieOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-rocker-bogie.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-rocker-bogie.ts#L42)
+- Source [`functions/src/vehicle-rocker-bogie.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-rocker-bogie.ts#L42)
 
 <!-- END GENERATED -->

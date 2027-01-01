@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:175`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene.ts#L175)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:177`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene.ts#L177)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface MultibodySceneEntry
 <a id="member-efforts"></a>
 - `readonly efforts?: NumericInput` — External generalized forces and torques, ordered like multibody.velocity.
 <a id="member-selfcollision"></a>
-- `readonly selfCollision?: "all" | "none" | "nonAdjacent"` — By default skip direct parent-child and loop-connected pairs.
+- `readonly selfCollision?: "all" | "nonAdjacent" | "none"` — By default skip direct parent-child and loop-connected pairs.
 
 ## See Also
 
@@ -54,6 +54,6 @@ interface MultibodySceneEntry
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene.ts#L175`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene.ts#L175)
+- Source [`functions/src/multibody/scene.ts#L177`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene.ts#L177)
 
 <!-- END GENERATED -->

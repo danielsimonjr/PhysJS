@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-material.ts#L63)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-material.ts#L63)
 
 **Usage**
 
 ```ts
-withMaterialMix(base, options)
+withMaterialMix(base, options?)
 ```
 
 Attach custom live material mixing callbacks and/or 2D normal-following tangent speeds to existing step hooks (such as `box2DContactHooks` or `preSolve`). Explicit `preSolve` overrides always take precedence over callback values.
@@ -39,6 +39,6 @@ function withMaterialMix(base: StepHooks | undefined, options?: MaterialMixOptio
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-material.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-material.ts#L63)
+- Source [`functions/src/box-material.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-material.ts#L63)
 
 <!-- END GENERATED -->

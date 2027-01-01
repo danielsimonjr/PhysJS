@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-linear.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-linear.ts#L28)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-linear.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-linear.ts#L28)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface SpatialLinearReport
 <a id="member-converged"></a>
 - `readonly converged: boolean` — *Unverified: no doc comment*
 <a id="member-reason"></a>
-- `readonly reason: "converged" | "iteration-limit" | "non-positive-diagonal" | "breakdown" | "residual"` — *Unverified: no doc comment*
+- `readonly reason: "breakdown" | "converged" | "iteration-limit" | "non-positive-diagonal" | "residual"` — *Unverified: no doc comment*
 <a id="member-iterations"></a>
 - `readonly iterations: number` — *Unverified: no doc comment*
 <a id="member-residual"></a>
@@ -60,6 +60,6 @@ interface SpatialLinearReport
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-linear.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-linear.ts#L28)
+- Source [`functions/src/continuum/spatial-linear.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-linear.ts#L28)
 
 <!-- END GENERATED -->

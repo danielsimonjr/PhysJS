@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:136`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L136)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:136`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/schedule.ts#L136)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface Fmi3Interval
 ## Public Members
 
 <a id="member-qualifier"></a>
-- `readonly qualifier: "unknown" | "unchanged" | "changed"` — *Unverified: no doc comment*
+- `readonly qualifier: "changed" | "unchanged" | "unknown"` — *Unverified: no doc comment*
 <a id="member-interval"></a>
 - `readonly interval: number` — *Unverified: no doc comment*
 
@@ -46,6 +46,6 @@ interface Fmi3Interval
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L136`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L136)
+- Source [`functions/src/fmi/schedule.ts#L136`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/schedule.ts#L136)
 
 <!-- END GENERATED -->

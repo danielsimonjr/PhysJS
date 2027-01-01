@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L152)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L152)
 
 **Usage**
 
@@ -36,18 +36,18 @@ interface AncfShell3833Options
 - `readonly family: "3833"` — *Unverified: no doc comment*
 <a id="member-nodes"></a>
 - `readonly nodes: readonly AncfShell3833Node[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping?: number` — *Unverified: no doc comment*
-<a id="member-gravity"></a>
-- `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-elements"></a>
 - `readonly elements: readonly AncfShellElement[]` — *Unverified: no doc comment*
-<a id="member-loadassembly"></a>
-- `readonly loadAssembly?: "consistent" | "chrono-10"` — Only select native active-node packing to reproduce Chrono 10 results.
 <a id="member-surfaceloads"></a>
 - `readonly surfaceLoads?: readonly AncfShellSurfaceLoad[]` — Additional pressure, traction and couple distributions at specified depths.
 <a id="member-spherecontact"></a>
 - `readonly sphereContact?: AncfShellSphereContact` — Optional prescribed or inertial rigid spheres on the shell.
+<a id="member-loadassembly"></a>
+- `readonly loadAssembly?: "chrono-10" | "consistent"` — Only select native active-node packing to reproduce Chrono 10 results.
+<a id="member-gravity"></a>
+- `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping?: number` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -58,6 +58,6 @@ interface AncfShell3833Options
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L152)
+- Source [`functions/src/continuum/ancf-shell.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L152)
 
 <!-- END GENERATED -->

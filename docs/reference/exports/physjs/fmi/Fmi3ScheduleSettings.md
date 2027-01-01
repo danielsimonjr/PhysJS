@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L150)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/schedule.ts#L150)
 
 **Usage**
 
@@ -47,9 +47,9 @@ interface Fmi3ScheduleSettings
 <a id="member-structuralparameters"></a>
 - `readonly structuralParameters?: Readonly<Record<string, bigint>>` — Override UInt64 structural parameters in configuration mode before initialization.
 <a id="member-parameters"></a>
-- `readonly parameters?: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly parameters?: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 <a id="member-inputs"></a>
-- `readonly inputs?: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly inputs?: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -60,6 +60,6 @@ interface Fmi3ScheduleSettings
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/schedule.ts#L150)
+- Source [`functions/src/fmi/schedule.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/schedule.ts#L150)
 
 <!-- END GENERATED -->

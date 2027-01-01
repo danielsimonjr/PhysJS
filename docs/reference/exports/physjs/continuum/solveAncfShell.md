@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:694`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L694)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:694`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L694)
 
 **Usage**
 
 ```ts
-solveAncfShell(s, options)
+solveAncfShell(s, options?)
 ```
 
 Incremental static equilibrium.
@@ -39,6 +39,6 @@ function solveAncfShell(s: AncfShell, options?: SolidSolverOptions): SolidSolveR
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L694`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L694)
+- Source [`functions/src/continuum/ancf-shell.ts#L694`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L694)
 
 <!-- END GENERATED -->

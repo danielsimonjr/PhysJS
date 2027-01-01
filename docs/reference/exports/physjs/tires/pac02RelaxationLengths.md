@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/pac02.ts#L549)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/pac02.ts#L549)
 
 **Usage**
 
@@ -182,6 +182,6 @@ See [`stepPac02Tire`](stepPac02Tire.md) to step transient PAC02 relaxation and [
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/pac02.ts#L549)
+- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/pac02.ts#L549)
 
 <!-- END GENERATED -->

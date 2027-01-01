@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tensor.ts#L70)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tensor.ts#L70)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface UptRotationObservation
 ## Public Members
 
 <a id="member-id"></a>
-- `readonly id: "CE-rotational-kinetic-energy" | "CE-angular-momentum" | "CE-torque" | "CE-moment-of-inertia"` — *Unverified: no doc comment*
+- `readonly id: "CE-angular-momentum" | "CE-moment-of-inertia" | "CE-rotational-kinetic-energy" | "CE-torque"` — *Unverified: no doc comment*
 <a id="member-axis"></a>
 - `readonly axis: number` — Principal axis for spin energy, world axis for the other rows. Planar rotation uses Z (2).
 <a id="member-inputs"></a>
@@ -52,6 +52,6 @@ interface UptRotationObservation
 - [Public API index](../../../API.md)
 - [Tensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tensor.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tensor.ts#L70)
+- Source [`functions/src/tensor.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tensor.ts#L70)
 
 <!-- END GENERATED -->

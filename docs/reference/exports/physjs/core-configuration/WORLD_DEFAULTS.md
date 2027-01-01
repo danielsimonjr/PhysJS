@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/config.ts#L26)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/config.ts#L26)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const WORLD_DEFAULTS: WorldDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/config.ts#L26)
+- Source [`core/src/config.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/config.ts#L26)
 
 <!-- END GENERATED -->

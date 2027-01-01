@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-network.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-network.ts#L19)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-network.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-network.ts#L19)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface TransmissionNetwork
 ```
 
-Linear multi-DOF transmission network relating N joints to M >= N actuators: a = R * (q - offsets), a_dot = R * q_dot, tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
+Linear multi-DOF transmission network relating N joints to M >= N actuators: a = R * (q - offsets),   a_dot = R * q_dot,   tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
 
 ## Import
 
@@ -52,6 +52,6 @@ interface TransmissionNetwork
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-network.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-network.ts#L19)
+- Source [`functions/src/urdf-network.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-network.ts#L19)
 
 <!-- END GENERATED -->

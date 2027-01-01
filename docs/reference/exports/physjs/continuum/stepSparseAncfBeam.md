@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:346`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L346)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:346`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-beam.ts#L346)
 
 **Usage**
 
 ```ts
-stepSparseAncfBeam(s, dt, options)
+stepSparseAncfBeam(s, dt, options?)
 ```
 
 Sparse LU backward Euler with consistent director inertia.
@@ -39,6 +39,6 @@ function stepSparseAncfBeam(s: SparseAncfBeam, dt: number, options?: SparseSpati
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L346`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L346)
+- Source [`functions/src/continuum/ancf-beam.ts#L346`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-beam.ts#L346)
 
 <!-- END GENERATED -->

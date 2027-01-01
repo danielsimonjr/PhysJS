@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L37)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-rows.ts#L37)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface MultibodySceneJointDescriptor
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "point" | "fixed" | "distance" | "rope" | "angular" | "pulley" | "gear" | "revolute" | "prismatic"` — *Unverified: no doc comment*
+- `readonly type: "angular" | "distance" | "fixed" | "gear" | "point" | "prismatic" | "pulley" | "revolute" | "rope"` — *Unverified: no doc comment*
 <a id="member-linkb"></a>
 - `readonly linkB: string` — *Unverified: no doc comment*
 <a id="member-length"></a>
@@ -64,12 +64,12 @@ interface MultibodySceneJointDescriptor
 - `readonly collideConnected?: boolean` — Include collisions between these two links. Defaults to false.
 <a id="member-id"></a>
 - `readonly id: string` — *Unverified: no doc comment*
+<a id="member-linka"></a>
+- `readonly linkA: string` — *Unverified: no doc comment*
 <a id="member-anchora"></a>
 - `readonly anchorA?: NumericInput` — Offsets in each link's COM frame, defaulting to the origin. Disallowed for angular loops.
 <a id="member-anchorb"></a>
 - `readonly anchorB?: NumericInput` — *Unverified: no doc comment*
-<a id="member-linka"></a>
-- `readonly linkA: string` — *Unverified: no doc comment*
 <a id="member-stabilization"></a>
 - `readonly stabilization?: number` — Fraction of closure error to remove per substep, in [0,1]. Defaults to 0.25.
 
@@ -82,6 +82,6 @@ interface MultibodySceneJointDescriptor
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-rows.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L37)
+- Source [`functions/src/multibody/scene-rows.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-rows.ts#L37)
 
 <!-- END GENERATED -->

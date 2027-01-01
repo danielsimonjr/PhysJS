@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L89)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-cluster.ts#L89)
 
 **Usage**
 
 ```ts
-addSoftCluster(body, selection, frame)
+addSoftCluster(body, selection, frame?)
 ```
 
 A cluster adds no mass. Shape matching is optional. Different clusters can share particles.
@@ -27,7 +27,7 @@ import { addSoftCluster } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function addSoftCluster(body: SoftBody, selection: NumericInput, frame?: "fit" | "cell"): SoftCluster
+function addSoftCluster(body: SoftBody, selection: NumericInput, frame?: 'fit' | 'cell'): SoftCluster
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function addSoftCluster(body: SoftBody, selection: NumericInput, frame?: "fit" |
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L89)
+- Source [`functions/src/continuum/soft-cluster.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-cluster.ts#L89)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L14)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/torque-converter.ts#L14)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface TorqueConverterMap
 <a id="member-speedreference"></a>
 - `readonly speedReference?: "pump" | "stator"` — Use pump speed as in Chrono 10 (default), or speed relative to the stator, for capacity.
 <a id="member-thermal"></a>
-- `readonly thermal?: Pick<ClutchThermalOptions, "heatCapacity" | "ambientTemperature" | "cooling" | "initialTemperature"> & { readonly capacityScale?: readonly NumericInput[]; }` — Oil reservoir, cooler and optional [°C, multiplier of K] calibration.
+- `readonly thermal?: Pick<ClutchThermalOptions, "ambientTemperature" | "cooling" | "heatCapacity" | "initialTemperature"> & { readonly capacityScale?: readonly NumericInput[]; }` — Oil reservoir, cooler and optional [°C, multiplier of K] calibration.
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface TorqueConverterMap
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/torque-converter.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/torque-converter.ts#L14)
+- Source [`functions/src/joints/torque-converter.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/torque-converter.ts#L14)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/planar-beam.ts#L445)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/planar-beam.ts#L445)
 
 **Usage**
 
 ```ts
-stepSparsePlanarBeam(s, dt, options)
+stepSparsePlanarBeam(s, dt, options?)
 ```
 
 Backward Euler with sparse LU and lumped translational and rotary inertia.
@@ -39,6 +39,6 @@ function stepSparsePlanarBeam(s: SparsePlanarBeam, dt: number, options?: SparseP
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/planar-beam.ts#L445)
+- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/planar-beam.ts#L445)
 
 <!-- END GENERATED -->

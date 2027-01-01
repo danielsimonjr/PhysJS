@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:133`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L133)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:133`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L133)
 
 **Usage**
 
 ```ts
-resolveBodyPose(world, body, position, rotation, frame, shift)
+resolveBodyPose(world, body, position?, rotation?, frame?, shift?)
 ```
 
 Resolve the solver-frame pose of `body` (optionally shifted by `-shift` before applying mass-frame offsets to preserve precision at large world coordinates).
@@ -39,6 +39,6 @@ function resolveBodyPose(world: World, body: BodyHandle, position?: NumericInput
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L133`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L133)
+- Source [`functions/src/collision/body-queries.ts#L133`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L133)
 
 <!-- END GENERATED -->

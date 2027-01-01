@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/numeric.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/numeric.ts#L7)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/numeric.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/numeric.ts#L7)
 
 **Usage**
 
@@ -32,6 +32,8 @@ interface NumericOutput
 
 ## Public Members
 
+<a id="member-index"></a>
+- `[key: number]: number` — *Unverified: no doc comment*
 <a id="member-length"></a>
 - `readonly length: number` — *Unverified: no doc comment*
 
@@ -44,6 +46,6 @@ interface NumericOutput
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/numeric.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/numeric.ts#L7)
+- Source [`core/src/types/numeric.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/numeric.ts#L7)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/solid.ts#L473)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/solid.ts#L473)
 
 **Usage**
 
 ```ts
-chronoHexaEASForces(s, index, dimensions, displacement)
+chronoHexaEASForces(s, index, dimensions, displacement?)
 ```
 
 Compare the eight local resistance vectors with the raw Project Chrono 10 EAS convention at an imposed configuration. Pass the nominal axis lengths used by SetInertFlexVec. The raw resistance can violate balance on skewed cells. Newton solves and reactions always use the energy derivative.
@@ -39,6 +39,6 @@ function chronoHexaEASForces(s: Solid | SparseSolid, index: number, dimensions: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/solid.ts#L473)
+- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/solid.ts#L473)
 
 <!-- END GENERATED -->

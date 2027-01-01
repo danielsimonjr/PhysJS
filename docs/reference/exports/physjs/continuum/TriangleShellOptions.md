@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L73)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/triangle-shell.ts#L73)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface TriangleShellOptions
 <a id="member-elements"></a>
 - `readonly elements: readonly TriangleShellElement[]` — *Unverified: no doc comment*
 <a id="member-loadassembly"></a>
-- `readonly loadAssembly?: "consistent" | "chrono-10"` — Scatter distributed loads to the face vertices (default) or reproduce the active-only local indexing of ChLoad in Chrono 10.
+- `readonly loadAssembly?: "chrono-10" | "consistent"` — Scatter distributed loads to the face vertices (default) or reproduce the active-only local indexing of ChLoad in Chrono 10.
 <a id="member-edgeloads"></a>
 - `readonly edgeLoads?: readonly TriangleShellEdgeLoad[]` — Distributed boundary forces in N/m.
 <a id="member-slopes"></a>
@@ -60,6 +60,6 @@ interface TriangleShellOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L73)
+- Source [`functions/src/continuum/triangle-shell.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/triangle-shell.ts#L73)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L142)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/articulated-track.ts#L142)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface ArticulatedTrackOptions
 <a id="member-pinbushing"></a>
 - `readonly pinBushing?: TrackPinBushingOptions` — Replace rigid pin translation and tilt constraints with compliant bearings.
 <a id="member-pinbending"></a>
-- `readonly pinBending?: { readonly integration?: "implicit" | "sampled"; readonly stiffness: number; readonly damping?: number; readonly restAngle?: number; }` — Optional torsional resistance at every physical hinge between track links.
+- `readonly pinBending?: { readonly integration?: 'implicit' | 'sampled'; readonly stiffness: number; readonly damping?: number; readonly restAngle?: number; }` — Optional torsional resistance at every physical hinge between track links.
 <a id="member-teeth"></a>
 - `readonly teeth: number` — Even number of teeth on the rear sprocket.
 <a id="member-straightshoes"></a>
@@ -88,6 +88,6 @@ interface ArticulatedTrackOptions
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L142)
+- Source [`functions/src/articulated-track.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/articulated-track.ts#L142)
 
 <!-- END GENERATED -->

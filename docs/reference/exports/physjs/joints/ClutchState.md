@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/clutch.ts#L29)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/clutch.ts#L29)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface ClutchState
 <a id="member-slipspeed"></a>
 - `readonly slipSpeed: number` — First speed minus second (rad/s).
 <a id="member-status"></a>
-- `readonly status: "locked" | "slipping" | "overrunning" | "released" | "disabled"` — *Unverified: no doc comment*
+- `readonly status: "disabled" | "locked" | "overrunning" | "released" | "slipping"` — *Unverified: no doc comment*
 <a id="member-positions"></a>
 - `readonly positions: number[]` — *Unverified: no doc comment*
 <a id="member-speeds"></a>
@@ -64,6 +64,6 @@ interface ClutchState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/clutch.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/clutch.ts#L29)
+- Source [`functions/src/joints/clutch.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/clutch.ts#L29)
 
 <!-- END GENERATED -->

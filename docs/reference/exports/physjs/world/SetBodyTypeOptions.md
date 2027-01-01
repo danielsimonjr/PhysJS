@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L39)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/mobility.ts#L49)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface SetBodyTypeOptions
 ```
 
-Options for {@link setBodyType}.
+Options for setBodyType.
 
 ## Import
 
@@ -33,7 +33,7 @@ interface SetBodyTypeOptions
 ## Public Members
 
 <a id="member-preservelocks"></a>
-- `readonly preserveLocks?: boolean` — Preserve existing motion locks across body type transitions instead of clearing them. Default false.
+- `readonly preserveLocks?: boolean` — Preserve existing motion locks across body type transitions instead of clearing them. They also act on a `kinematic-velocity` body. Default false.
 
 ## See Also
 
@@ -44,6 +44,6 @@ interface SetBodyTypeOptions
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L39)
+- Source [`functions/src/world/mobility.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/mobility.ts#L49)
 
 <!-- END GENERATED -->

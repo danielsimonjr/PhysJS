@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulics.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:336`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/hydraulics.ts#L336)
 
 **Usage**
 
@@ -33,7 +33,7 @@ import { hydraulicResponse } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function hydraulicResponse(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion): { force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
+function hydraulicResponse(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion): { force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; cavitating?: boolean[]; }
 ```
 
 ## Examples
@@ -150,6 +150,6 @@ See [`stepHydraulicActuator`](stepHydraulicActuator.md) and [`applyHydraulicActu
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulics.ts#L293)
+- Source [`functions/src/hydraulics.ts#L336`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/hydraulics.ts#L336)
 
 <!-- END GENERATED -->

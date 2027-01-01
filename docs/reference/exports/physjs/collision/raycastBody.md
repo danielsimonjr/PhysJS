@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:308`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L308)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:308`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L308)
 
 **Usage**
 
 ```ts
-raycastBody(world, body, origin, direction, maxDistance, options)
+raycastBody(world, body, origin, direction, maxDistance?, options?)
 ```
 
 Cast a ray directly against a single body's enabled colliders at its current pose or a hypothetical `bodyPosition`/`bodyRotation`. Works on disabled bodies without touching the broadphase and evaluates in query-origin relative coordinates for large-coordinate accuracy.
@@ -39,6 +39,6 @@ function raycastBody(world: World, body: BodyHandle, origin: NumericInput, direc
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L308`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L308)
+- Source [`functions/src/collision/body-queries.ts#L308`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L308)
 
 <!-- END GENERATED -->

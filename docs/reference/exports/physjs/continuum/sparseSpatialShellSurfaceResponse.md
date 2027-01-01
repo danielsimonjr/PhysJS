@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-surface.ts#L386)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-surface.ts#L386)
 
 **Usage**
 
 ```ts
-sparseSpatialShellSurfaceResponse(s, u, q)
+sparseSpatialShellSurfaceResponse(s, u?, q?)
 ```
 
 Sparse distributed load derivative, excluding uniform element pressure.
@@ -39,6 +39,6 @@ function sparseSpatialShellSurfaceResponse(s: SparseSpatialShell, u?: Float64Arr
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-surface.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-surface.ts#L386)
+- Source [`functions/src/continuum/spatial-surface.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-surface.ts#L386)
 
 <!-- END GENERATED -->

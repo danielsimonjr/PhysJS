@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L150)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L150)
 
 **Usage**
 
@@ -46,10 +46,10 @@ interface SpatialShellOptions
 - `readonly selfContact?: ShellSelfContact` — Automatic contact across nonincident thickened midsurfaces, frictionless by default.
 <a id="member-spherecontact"></a>
 - `readonly sphereContact?: ShellSphereContact` — Optional rigid spheres integrated with the panels.
-<a id="member-damping"></a>
-- `readonly damping?: number` — Mass-proportional damping coefficient in 1/s.
 <a id="member-gravity"></a>
 - `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping?: number` — Mass-proportional damping coefficient in 1/s.
 
 ## See Also
 
@@ -60,6 +60,6 @@ interface SpatialShellOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L150)
+- Source [`functions/src/continuum/spatial-shell.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L150)
 
 <!-- END GENERATED -->

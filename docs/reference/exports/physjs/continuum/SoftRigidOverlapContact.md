@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-recovery.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-recovery.ts#L59)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-recovery.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-recovery.ts#L59)
 
 **Usage**
 
@@ -38,16 +38,14 @@ interface SoftRigidOverlapContact
 - `readonly rigidBody: BodyHandle` — *Unverified: no doc comment*
 <a id="member-angularimpulse"></a>
 - `readonly angularImpulse: readonly number[]` — Reaction about the rigid body's origin before integration, in N m s.
-<a id="member-point"></a>
-- `readonly point: readonly number[]` — *Unverified: no doc comment*
-<a id="member-normal"></a>
-- `readonly normal: readonly number[]` — Separating direction for B relative to A and linearized intrusion in metres.
-<a id="member-impulse"></a>
-- `readonly impulse: readonly number[]` — Net impulse on B in N s. The default balanced law gives A its opposite.
 <a id="member-a"></a>
 - `readonly a: SoftOverlapSide` — *Unverified: no doc comment*
 <a id="member-measure"></a>
 - `readonly measure: number` — Intersection area (2D) or volume (3D) and centroid before integration.
+<a id="member-point"></a>
+- `readonly point: readonly number[]` — *Unverified: no doc comment*
+<a id="member-normal"></a>
+- `readonly normal: readonly number[]` — Separating direction for B relative to A and linearized intrusion in metres.
 <a id="member-depth"></a>
 - `readonly depth: number` — *Unverified: no doc comment*
 <a id="member-targetspeed"></a>
@@ -55,7 +53,9 @@ interface SoftRigidOverlapContact
 <a id="member-pressurecells"></a>
 - `readonly pressureCells?: number` — Number of independent pressure constraints when this patch was split.
 <a id="member-pairresponse"></a>
-- `readonly pairResponse?: "rapier-normal" | "rapier-gradient"` — *Unverified: no doc comment*
+- `readonly pairResponse?: "rapier-gradient" | "rapier-normal"` — *Unverified: no doc comment*
+<a id="member-impulse"></a>
+- `readonly impulse: readonly number[]` — Net impulse on B in N s. The default balanced law gives A its opposite.
 <a id="member-normalimpulse"></a>
 - `readonly normalImpulse: number` — *Unverified: no doc comment*
 
@@ -68,6 +68,6 @@ interface SoftRigidOverlapContact
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-recovery.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-recovery.ts#L59)
+- Source [`functions/src/continuum/soft-recovery.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-recovery.ts#L59)
 
 <!-- END GENERATED -->

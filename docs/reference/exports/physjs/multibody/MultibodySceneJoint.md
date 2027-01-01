@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-joints.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-joints.ts#L39)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-joints.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-joints.ts#L39)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface MultibodySceneJoint
 <a id="member-id"></a>
 - `readonly id: string` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "point" | "fixed" | "distance" | "rope" | "angular" | "pulley" | "gear" | "revolute" | "prismatic"` — *Unverified: no doc comment*
+- `readonly type: "angular" | "distance" | "fixed" | "gear" | "point" | "prismatic" | "pulley" | "revolute" | "rope"` — *Unverified: no doc comment*
 <a id="member-linka"></a>
 - `readonly linkA: string` — *Unverified: no doc comment*
 <a id="member-linkb"></a>
@@ -52,6 +52,6 @@ interface MultibodySceneJoint
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-joints.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-joints.ts#L39)
+- Source [`functions/src/multibody/scene-joints.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-joints.ts#L39)
 
 <!-- END GENERATED -->

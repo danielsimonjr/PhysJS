@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1131`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L1131)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1153`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L1153)
 
 **Usage**
 
 ```ts
-scanShapes(world, shape, origin, displacement, options, emit, maxFraction)
+scanShapes(world, shape, origin, displacement, options, emit?, maxFraction?)
 ```
 
 > **Unverified:** no doc comment in source.
@@ -27,7 +27,7 @@ import { scanShapes } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function scanShapes(world: World, shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options: CastOptions, emit?: (hit: ShapeCastHit) => number, maxFraction?: number): ShapeCastHit
+function scanShapes(world: World, shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options: CastOptions, emit?: (hit: ShapeCastHit) => number, maxFraction?: number): ShapeCastHit | undefined
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function scanShapes(world: World, shape: ShapeDescriptor, origin: NumericInput, 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L1131`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L1131)
+- Source [`functions/src/collision/queries.ts#L1153`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L1153)
 
 <!-- END GENERATED -->

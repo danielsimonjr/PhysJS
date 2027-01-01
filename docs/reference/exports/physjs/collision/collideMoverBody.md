@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L549)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L549)
 
 **Usage**
 
 ```ts
-collideMoverBody(world, body, shape, origin, options)
+collideMoverBody(world, body, shape, origin, options?)
 ```
 
 Gather contact planes for a finite mover directly against a single body's enabled colliders at its current pose or a hypothetical `bodyPosition`/`bodyRotation`. Matches `collideMover` plane conventions and supports optional `planeCapacity` truncation.
@@ -39,6 +39,6 @@ function collideMoverBody(world: World, body: BodyHandle, shape: ShapeDescriptor
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L549)
+- Source [`functions/src/collision/body-queries.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L549)
 
 <!-- END GENERATED -->

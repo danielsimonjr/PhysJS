@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-three-link.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-three-link.ts#L80)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-three-link.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-three-link.ts#L80)
 
 **Usage**
 
@@ -44,12 +44,12 @@ interface VehicleThreeLinkAxleState
 - `readonly triangle: VehicleAxleLinkState` — *Unverified: no doc comment*
 <a id="member-lower"></a>
 - `readonly lower: VehicleAxleLinkState` — *Unverified: no doc comment*
+<a id="member-center"></a>
+- `readonly center: Vec` — Tube centre, centre velocity and rightward bearing axis in world coordinates.
 <a id="member-velocity"></a>
 - `readonly velocity: Vec` — *Unverified: no doc comment*
 <a id="member-axle"></a>
 - `readonly axle: Vec` — *Unverified: no doc comment*
-<a id="member-center"></a>
-- `readonly center: Vec` — Tube centre, centre velocity and rightward bearing axis in world coordinates.
 <a id="member-carriergap"></a>
 - `readonly carrierGap: number` — *Unverified: no doc comment*
 <a id="member-carrierforce"></a>
@@ -66,6 +66,6 @@ interface VehicleThreeLinkAxleState
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-three-link.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-three-link.ts#L80)
+- Source [`functions/src/vehicle-three-link.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-three-link.ts#L80)
 
 <!-- END GENERATED -->

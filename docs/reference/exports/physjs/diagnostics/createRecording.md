@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/diagnostics.ts#L47)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/diagnostics.ts#L47)
 
 **Usage**
 
@@ -139,6 +139,6 @@ See [`recordFrame`](recordFrame.md) and [`recordStep`](recordStep.md) to append 
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/diagnostics.ts#L47)
+- Source [`functions/src/diagnostics.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/diagnostics.ts#L47)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:655`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L655)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:677`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L677)
 
 **Usage**
 
@@ -40,7 +40,7 @@ import { characterContacts } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function characterContacts(world: World, shape: ShapeDescriptor, position: NumericInput, options: MoverOptions, margin: number): any[]
+function characterContacts(world: World, shape: ShapeDescriptor, position: NumericInput, options: MoverOptions, margin: number): { collider: ColliderHandle; body: BodyHandle; normal: number[]; gap: number; point: number[]; }[]
 ```
 
 ## Examples
@@ -298,6 +298,6 @@ See [`collideMover`](collideMover.md) for the same proximity data as constraint 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L655`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L655)
+- Source [`functions/src/collision/queries.ts#L677`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L677)
 
 <!-- END GENERATED -->

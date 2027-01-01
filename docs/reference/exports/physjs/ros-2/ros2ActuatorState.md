@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/chrono.ts#L64)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/chrono.ts#L64)
 
 **Usage**
 
@@ -161,6 +161,6 @@ See [`ros2CraneState`](ros2CraneState.md), [`ros2BodyState`](ros2BodyState.md), 
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/chrono.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/chrono.ts#L64)
+- Source [`functions/src/ros2/chrono.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/chrono.ts#L64)
 
 <!-- END GENERATED -->

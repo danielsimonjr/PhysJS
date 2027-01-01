@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L50)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/wagner-frame.ts#L50)
 
 **Usage**
 
@@ -36,10 +36,10 @@ interface WagnerFrameOptions
 - `readonly nodes: readonly WagnerFrameNode[]` — *Unverified: no doc comment*
 <a id="member-elements"></a>
 - `readonly elements: readonly WagnerBeamElement[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping?: number` — *Unverified: no doc comment*
 <a id="member-gravity"></a>
 - `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping?: number` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface WagnerFrameOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/wagner-frame.ts#L50)
+- Source [`functions/src/continuum/wagner-frame.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/wagner-frame.ts#L50)
 
 <!-- END GENERATED -->

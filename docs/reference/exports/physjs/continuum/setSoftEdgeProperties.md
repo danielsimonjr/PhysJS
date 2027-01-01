@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:313`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L313)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:313`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-body.ts#L313)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { setSoftEdgeProperties } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function setSoftEdgeProperties(s: SoftBody, i: number, patch: Omit<SoftEdgeOverride, "edge"> | null): void
+function setSoftEdgeProperties(s: SoftBody, i: number, patch: Omit<SoftEdgeOverride, 'edge'> | null): void
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function setSoftEdgeProperties(s: SoftBody, i: number, patch: Omit<SoftEdgeOverr
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L313`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L313)
+- Source [`functions/src/continuum/soft-body.ts#L313`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-body.ts#L313)
 
 <!-- END GENERATED -->

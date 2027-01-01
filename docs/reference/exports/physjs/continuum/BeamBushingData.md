@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L39)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/beam-bushing.ts#L39)
 
 **Usage**
 
@@ -49,7 +49,7 @@ interface BeamBushingData
 <a id="member-preload"></a>
 - `readonly preload: readonly number[]` — *Unverified: no doc comment*
 <a id="member-convention"></a>
-- `readonly convention: "energy" | "chrono-10"` — *Unverified: no doc comment*
+- `readonly convention: "chrono-10" | "energy"` — *Unverified: no doc comment*
 <a id="member-angular"></a>
 - `readonly angular: boolean` — *Unverified: no doc comment*
 <a id="member-damped"></a>
@@ -64,6 +64,6 @@ interface BeamBushingData
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-bushing.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L39)
+- Source [`functions/src/continuum/beam-bushing.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/beam-bushing.ts#L39)
 
 <!-- END GENERATED -->

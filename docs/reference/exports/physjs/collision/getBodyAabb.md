@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/broadphase.ts:136`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/broadphase.ts#L136)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/broadphase.ts:136`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/broadphase.ts#L136)
 
 **Usage**
 
 ```ts
-getBodyAabb(world, body, margin)
+getBodyAabb(world, body, margin?)
 ```
 
 Union world bounding box of all enabled colliders attached to `body`, grown by `margin`. Returns `undefined` when the body has no enabled colliders. Side-effect free; inspects disabled bodies while skipping disabled colliders.
@@ -39,6 +39,6 @@ function getBodyAabb(world: World, body: BodyHandle, margin?: number): Aabb | un
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/broadphase.ts#L136`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/broadphase.ts#L136)
+- Source [`functions/src/collision/broadphase.ts#L136`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/broadphase.ts#L136)
 
 <!-- END GENERATED -->

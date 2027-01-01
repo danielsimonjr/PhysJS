@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-scene.ts#L68)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-scene.ts#L68)
 
 **Usage**
 
@@ -45,7 +45,7 @@ interface BoxSceneOptions
 <a id="member-excludesensors"></a>
 - `readonly excludeSensors?: boolean` — *Unverified: no doc comment*
 <a id="member-types"></a>
-- `readonly types?: readonly ("static" | "dynamic" | "kinematic-position" | "kinematic-velocity")[]` — *Unverified: no doc comment*
+- `readonly types?: readonly ("dynamic" | "kinematic-position" | "kinematic-velocity" | "static")[]` — *Unverified: no doc comment*
 <a id="member-predicate"></a>
 - `readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean` — *Unverified: no doc comment*
 
@@ -58,6 +58,6 @@ interface BoxSceneOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-scene.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-scene.ts#L68)
+- Source [`functions/src/box-scene.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-scene.ts#L68)
 
 <!-- END GENERATED -->

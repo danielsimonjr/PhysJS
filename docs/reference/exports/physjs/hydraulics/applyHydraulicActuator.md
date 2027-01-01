@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:458`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulics.ts#L458)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:569`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/hydraulics.ts#L569)
 
 **Usage**
 
@@ -32,7 +32,7 @@ import { applyHydraulicActuator } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function applyHydraulicActuator(world: World, attachment: HydraulicAttachment, options: HydraulicOptions, state: HydraulicState, command: number, dt: number): { stroke: number; speed: number; forceOnB: number[]; next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
+function applyHydraulicActuator(world: World, attachment: HydraulicAttachment, options: HydraulicOptions, state: HydraulicState, command: number, dt: number): { force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; cavitating?: boolean[]; next: { spool: number; pressures: number[]; }; stroke: number; speed: number; forceOnB: number[]; }
 ```
 
 ## Examples
@@ -155,6 +155,6 @@ See [`getHydraulicMotion`](getHydraulicMotion.md) for pin kinematics, [`stepHydr
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L458`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulics.ts#L458)
+- Source [`functions/src/hydraulics.ts#L569`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/hydraulics.ts#L569)
 
 <!-- END GENERATED -->

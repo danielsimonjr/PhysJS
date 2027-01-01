@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-joints.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/multibody/scene-joints.ts#L54)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-joints.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-joints.ts#L54)
 
 **Usage**
 
@@ -157,6 +157,6 @@ See [`multibodySceneJointState`](multibodySceneJointState.md), [`setMultibodySce
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-joints.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/multibody/scene-joints.ts#L54)
+- Source [`functions/src/multibody/scene-joints.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/scene-joints.ts#L54)
 
 <!-- END GENERATED -->

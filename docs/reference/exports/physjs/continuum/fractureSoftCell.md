@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-fracture.ts:248`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-fracture.ts#L248)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-fracture.ts:248`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-fracture.ts#L248)
 
 **Usage**
 
 ```ts
-fractureSoftCell(s, seed, options)
+fractureSoftCell(s, seed, options?)
 ```
 
 Request one tensile fracture at an intact simplex between steps. A missing tensile direction or feasible shared face leaves the mesh intact. Unlike a blade cut, the deformed seed determines the plane.
@@ -39,6 +39,6 @@ function fractureSoftCell(s: SoftBody, seed: number, options?: SoftFractureOptio
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-fracture.ts#L248`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-fracture.ts#L248)
+- Source [`functions/src/continuum/soft-fracture.ts#L248`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-fracture.ts#L248)
 
 <!-- END GENERATED -->

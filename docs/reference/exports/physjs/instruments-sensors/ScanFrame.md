@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/instruments.ts#L157)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/instruments.ts#L157)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface ScanFrame<T>
 <a id="member-height"></a>
 - `readonly height: number` — *Unverified: no doc comment*
 <a id="member-returns"></a>
-- `readonly returns: T[]` — Row-major, one entry per beam. Missing or out-of-range returns are undefined.
+- `readonly returns: (T | undefined)[]` — Row-major, one entry per beam. Missing or out-of-range returns are undefined.
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface ScanFrame<T>
 - [Public API index](../../../API.md)
 - [Instruments & Sensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/instruments.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/instruments.ts#L157)
+- Source [`functions/src/instruments.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/instruments.ts#L157)
 
 <!-- END GENERATED -->

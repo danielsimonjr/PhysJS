@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/dynamics.ts#L47)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/dynamics.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/dynamics.ts#L47)
 
 **Usage**
 
@@ -155,6 +155,6 @@ See [`inverseDynamics`](inverseDynamics.md), [`multibodyJacobian`](multibodyJaco
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/dynamics.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/dynamics.ts#L47)
+- Source [`functions/src/multibody/dynamics.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/dynamics.ts#L47)
 
 <!-- END GENERATED -->

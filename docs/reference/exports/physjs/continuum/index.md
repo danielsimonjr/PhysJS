@@ -666,8 +666,8 @@
 | [`SplineStation`](SplineStation.md) | interface | Material state at one Gauss station of a spline span. |
 | [`splitSoftCells`](splitSoftCells.md) | function | Separate an intact triangle or tetrahedron mesh along existing faces. The blade must cross the links between cell centres on opposite sides  |
 | [`splitSoftRope`](splitSoftRope.md) | function | Split a free interior node of a strand, sharing its mass and velocity between the two ends. Keep the old indices and append the duplicate. B |
-| [`stepAdaptive`](stepAdaptive.md) | function | Adapt the time step of a nonlinear structure using step doubling. The complete requested interval commits atomically, including plastic flow |
-| [`stepAdaptiveCoupledAncfShell`](stepAdaptiveCoupledAncfShell.md) | function | Advance a complete interval, subdividing missed sweeps, geometric contact transitions, large depth changes and failed implicit trials. The c |
+| [`stepAdaptive`](stepAdaptive.md) | function | Advance a supported nonlinear structure by adapting the time step over the requested interval. |
+| [`stepAdaptiveCoupledAncfShell`](stepAdaptiveCoupledAncfShell.md) | function | Advance a coupled rigid world and ANCF shell over an interval with adaptive compliant-contact substeps. |
 | [`stepAncfBeam`](stepAncfBeam.md) | function | Backward Euler with consistent director inertia. |
 | [`stepAncfCable`](stepAncfCable.md) | function | Advance a cable with the full consistent mass matrix and backward Euler. |
 | [`stepAncfShell`](stepAncfShell.md) | function | Implicit Euler including rate-dependent material response. |
@@ -678,7 +678,7 @@
 | [`stepCoupledShell`](stepCoupledShell.md) | function | Solve world loads and shell motion together over one step. Only a converged pair of trials updates the two states and their clocks. |
 | [`stepFinitePlastic`](stepFinitePlastic.md) | function | Advance a finite plasticity model by one time step. |
 | [`stepFluid`](stepFluid.md) | function | Advance equal substeps and publish pressure and density at the final positions. |
-| [`stepFrame`](stepFrame.md) | function | Reactions are sampled at the midpoint or end of the step, respectively. |
+| [`stepFrame`](stepFrame.md) | function | Advance the displacement, velocity and reaction of a linear beam frame by one time step. |
 | [`stepGranular`](stepGranular.md) | function | Advance the granular state over the requested substeps. |
 | [`stepPeridynamics`](stepPeridynamics.md) | function | Velocity Verlet with split exponential damping and irreversible tensile failure. |
 | [`stepPlanarBeam`](stepPlanarBeam.md) | function | Backward Euler with diagonal mass and nodal rotary inertia. |

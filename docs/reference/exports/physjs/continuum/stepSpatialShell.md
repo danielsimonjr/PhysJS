@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L1140)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L1140)
 
 **Usage**
 
 ```ts
-stepSpatialShell(s, dt, options)
+stepSpatialShell(s, dt, options?)
 ```
 
 Advance the spatial shell over a time step.
@@ -39,6 +39,6 @@ function stepSpatialShell(s: SpatialShell, dt: number, options?: SolidSolverOpti
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L1140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L1140)
+- Source [`functions/src/continuum/spatial-shell.ts#L1140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L1140)
 
 <!-- END GENERATED -->

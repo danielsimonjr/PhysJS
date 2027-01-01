@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:92`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L92)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:92`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/chrono-vehicle.ts#L92)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface ImportedChronoVehicle
 ```
 
-Output of {@link importChronoVehicleJson}, ready for `addBody` + `createVehicle`.
+Output of importChronoVehicleJson, ready for `addBody` + `createVehicle`.
 
 ## Import
 
@@ -56,6 +56,6 @@ interface ImportedChronoVehicle
 - [Public API index](../../../API.md)
 - [chrono category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-vehicle.ts#L92`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L92)
+- Source [`functions/src/chrono-vehicle.ts#L92`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/chrono-vehicle.ts#L92)
 
 <!-- END GENERATED -->

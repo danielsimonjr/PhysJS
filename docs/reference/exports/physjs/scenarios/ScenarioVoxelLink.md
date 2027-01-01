@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:273`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L273)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:273`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario.ts#L273)
 
 **Usage**
 
@@ -41,7 +41,7 @@ interface ScenarioVoxelLink
 <a id="member-gridb"></a>
 - `readonly gridB: string` — *Unverified: no doc comment*
 <a id="member-mode"></a>
-- `readonly mode?: "surface" | "lattice"` — Defaults to whole-cell lattice links. Surface links use the live poses.
+- `readonly mode?: "lattice" | "surface"` — Defaults to whole-cell lattice links. Surface links use the live poses.
 <a id="member-shift"></a>
 - `readonly shift?: NumericInput` — *Unverified: no doc comment*
 
@@ -54,6 +54,6 @@ interface ScenarioVoxelLink
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L273`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L273)
+- Source [`functions/src/scenario.ts#L273`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario.ts#L273)
 
 <!-- END GENERATED -->

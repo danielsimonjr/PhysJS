@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-cluster.ts#L24)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface SoftCluster
 <a id="member-body"></a>
 - `readonly body: SoftBody` — *Unverified: no doc comment*
 <a id="member-frame"></a>
-- `readonly frame?: "fit" | "cell"` — Use the corotated cell frame for exact simplex selections. Defaults to a mass-weighted fit.
+- `readonly frame?: "cell" | "fit"` — Use the corotated cell frame for exact simplex selections. Defaults to a mass-weighted fit.
 <a id="member-particles"></a>
 - `readonly particles: readonly number[]` — Unique particle indices on the parent lattice, in selection order.
 <a id="member-origin"></a>
@@ -52,6 +52,6 @@ interface SoftCluster
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L24)
+- Source [`functions/src/continuum/soft-cluster.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/soft-cluster.ts#L24)
 
 <!-- END GENERATED -->

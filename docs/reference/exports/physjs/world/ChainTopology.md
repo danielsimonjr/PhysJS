@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L41)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/chains.ts#L41)
 
 **Usage**
 
@@ -37,9 +37,9 @@ interface ChainTopology
 <a id="member-cornerpolicy"></a>
 - `readonly cornerPolicy?: ChainCornerPolicy` — Use independent Box2D-style segment contacts or unique radial ownership.
 <a id="member-ghostbefore"></a>
-- `readonly ghostBefore?: NumericInput` — Omit to preserve an open endpoint's neighbour, or pass null to clear it.
+- `readonly ghostBefore?: NumericInput | null` — Omit to preserve an open endpoint's neighbour, or pass null to clear it.
 <a id="member-ghostafter"></a>
-- `readonly ghostAfter?: NumericInput` — *Unverified: no doc comment*
+- `readonly ghostAfter?: NumericInput | null` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface ChainTopology
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L41)
+- Source [`functions/src/world/chains.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/world/chains.ts#L41)
 
 <!-- END GENERATED -->

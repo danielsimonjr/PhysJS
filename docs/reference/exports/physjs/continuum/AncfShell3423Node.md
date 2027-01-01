@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L157)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L157)
 
 **Usage**
 
@@ -38,14 +38,14 @@ interface AncfShell3423Node
 - `readonly load?: readonly number[]` — Translational forces (N) then conjugate director loads (N m).
 <a id="member-position"></a>
 - `readonly position: readonly number[]` — *Unverified: no doc comment*
+<a id="member-gradientz"></a>
+- `readonly gradientZ: readonly number[]` — *Unverified: no doc comment*
+<a id="member-prescribed"></a>
+- `readonly prescribed?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-velocity"></a>
 - `readonly velocity?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-mass"></a>
 - `readonly mass?: number` — *Unverified: no doc comment*
-<a id="member-prescribed"></a>
-- `readonly prescribed?: readonly number[]` — *Unverified: no doc comment*
-<a id="member-gradientz"></a>
-- `readonly gradientZ: readonly number[]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -56,6 +56,6 @@ interface AncfShell3423Node
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L157)
+- Source [`functions/src/continuum/ancf-shell.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell.ts#L157)
 
 <!-- END GENERATED -->

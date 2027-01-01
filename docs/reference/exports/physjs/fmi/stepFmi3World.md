@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/fmi/coupling.ts#L140)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/coupling.ts#L140)
 
 **Usage**
 
@@ -33,7 +33,7 @@ import { stepFmi3World } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function stepFmi3World(world: World, dt: number, links: readonly Fmi3Coupling[], advance?: typeof step): { loads: { body: BodyHandle; force: number[]; torque: number[]; }[]; time: number; steps: number; terminateSimulation: boolean; }[]
+function stepFmi3World(world: World, dt: number, links: readonly Fmi3Coupling[], advance?: typeof step): { time: number; steps: number; terminateSimulation: boolean; loads: { body: BodyHandle; force: number[] | undefined; torque: number[] | undefined; }[]; }[]
 ```
 
 ## Examples
@@ -192,6 +192,6 @@ See [`stepFmiWorld`](stepFmiWorld.md) for the FMI-version-neutral alias, [`start
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/coupling.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/fmi/coupling.ts#L140)
+- Source [`functions/src/fmi/coupling.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/coupling.ts#L140)
 
 <!-- END GENERATED -->

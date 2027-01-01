@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-brick.ts:274`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-brick.ts#L274)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-brick.ts:274`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-brick.ts#L274)
 
 **Usage**
 
 ```ts
-ancfBrickPointLoad(s, index, xi, eta, zeta, force, couple)
+ancfBrickPointLoad(s, index, xi, eta, zeta, force, couple?)
 ```
 
 Apply a world force and optional spatial couple by virtual translation and half the spatial curl at a material point in the current configuration.
@@ -39,6 +39,6 @@ function ancfBrickPointLoad(s: Model, index: number, xi: number, eta: number, ze
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-brick.ts#L274`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-brick.ts#L274)
+- Source [`functions/src/continuum/ancf-brick.ts#L274`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-brick.ts#L274)
 
 <!-- END GENERATED -->

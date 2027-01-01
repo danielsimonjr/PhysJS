@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:170`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L170)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:170`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L170)
 
 **Usage**
 
@@ -59,9 +59,9 @@ interface MultibodyNode
 <a id="member-inertia"></a>
 - `readonly inertia: number[]` — *Unverified: no doc comment*
 <a id="member-limits"></a>
-- `readonly limits: number[]` — *Unverified: no doc comment*
+- `readonly limits: number[] | undefined` — *Unverified: no doc comment*
 <a id="member-drive"></a>
-- `drive: MultibodyDrive` — *Unverified: no doc comment*
+- `drive: MultibodyDrive | undefined` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -72,6 +72,6 @@ interface MultibodyNode
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L170`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L170)
+- Source [`functions/src/multibody/model.ts#L170`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L170)
 
 <!-- END GENERATED -->

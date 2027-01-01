@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1005`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L1005)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1005`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L1005)
 
 **Usage**
 
 ```ts
-sparseSpatialShellResponse(s, displacement, rotation, r, t, contactStep)
+sparseSpatialShellResponse(s, displacement?, rotation?, r?, t?, contactStep?)
 ```
 
 Assemble the shell response and sparse tangent matrix without advancing history. With plastic plies, query the center or one of the four Gauss stations. Optional contactStep in seconds enables contact damping for this trial.
@@ -39,6 +39,6 @@ function sparseSpatialShellResponse(s: SparseSpatialShell, displacement?: Float6
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L1005`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-shell.ts#L1005)
+- Source [`functions/src/continuum/spatial-shell.ts#L1005`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/spatial-shell.ts#L1005)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:787`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L787)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:909`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/joints.ts#L909)
 
 **Usage**
 
 ```ts
-setCylindricalAngularLimits(world, handle, limits)
+setCylindricalAngularLimits(world, handle, limits?)
 ```
 
 Update or clear the rotary angle limits on a `cylindrical` joint.
@@ -39,6 +39,6 @@ function setCylindricalAngularLimits(world: World, handle: JointHandle, limits?:
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L787`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L787)
+- Source [`functions/src/joints/joints.ts#L909`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/joints.ts#L909)
 
 <!-- END GENERATED -->

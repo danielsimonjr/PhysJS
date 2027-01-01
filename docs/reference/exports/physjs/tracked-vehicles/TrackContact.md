@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L121)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tracks.ts#L121)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface TrackContact
 <a id="member-length"></a>
 - `readonly length: number` — Length of this shoe on the straight lower run.
 <a id="member-support"></a>
-- `readonly support: BodyHandle` — Rigid support, or undefined for a deformable-soil footprint.
+- `readonly support: BodyHandle | undefined` — Rigid support, or undefined for a deformable-soil footprint.
 <a id="member-point"></a>
 - `readonly point: number[]` — *Unverified: no doc comment*
 <a id="member-normal"></a>
@@ -66,6 +66,6 @@ interface TrackContact
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tracks.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L121)
+- Source [`functions/src/tracks.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tracks.ts#L121)
 
 <!-- END GENERATED -->

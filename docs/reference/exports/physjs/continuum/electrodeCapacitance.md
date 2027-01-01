@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:464`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/electrostatic.ts#L464)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:464`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/electrostatic.ts#L464)
 
 **Usage**
 
 ```ts
-electrodeCapacitance(s, options)
+electrodeCapacitance(s, options?)
 ```
 
 Maxwell capacitance matrix in F for the driven electrodes, with all floating electrode charges and external sources held fixed. Leaves the field unmodified.
@@ -39,6 +39,6 @@ function electrodeCapacitance(s: System, options?: SparseSolverOptions): { elect
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/electrostatic.ts#L464`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/electrostatic.ts#L464)
+- Source [`functions/src/continuum/electrostatic.ts#L464`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/electrostatic.ts#L464)
 
 <!-- END GENERATED -->

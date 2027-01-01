@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/service-host.ts:162`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/service-host.ts#L162)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/service-host.ts:162`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/service-host.ts#L162)
 
 **Usage**
 
 ```ts
-createRos2ServiceHost(socket, options)
+createRos2ServiceHost(socket, options?)
 ```
 
 Host ROS 2 services over a Foxglove WebSocket v1 server socket. Advertises CDR services, dispatches incoming `ServiceCallRequest` frames (opcode 2) concurrently to registered handlers, and replies with `ServiceCallResponse` (opcode 3) or `serviceCallFailure` control frames.
@@ -39,6 +39,6 @@ function createRos2ServiceHost(socket: Ros2Socket, options?: Ros2ServiceHostOpti
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/service-host.ts#L162`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/service-host.ts#L162)
+- Source [`functions/src/ros2/service-host.ts#L162`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/service-host.ts#L162)
 
 <!-- END GENERATED -->

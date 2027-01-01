@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell-impact.ts#L85)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 **Usage**
 
@@ -34,27 +34,19 @@ import { AncfShellImpactError } from '@danielsimonjr/physjs';
 
 ```ts
 class AncfShellImpactError
-new AncfShellImpactError(reason: "minimum-step" | "attempt-limit" | "no-progress", accepted: number, rejected: number, elapsed: number, cause?: unknown): AncfShellImpactError
+new AncfShellImpactError(reason: 'minimum-step' | 'attempt-limit' | 'no-progress', accepted: number, rejected: number, elapsed: number, cause?: unknown): AncfShellImpactError
 ```
 
 ## Public Members
 
 <a id="member-reason"></a>
-- `readonly reason: "minimum-step" | "attempt-limit" | "no-progress"` — `"minimum-step"`, `"attempt-limit"` or `"no-progress"`.
+- `readonly reason: "attempt-limit" | "minimum-step" | "no-progress"` — `"minimum-step"`, `"attempt-limit"` or `"no-progress"`.
 <a id="member-accepted"></a>
 - `readonly accepted: number` — Number of steps that succeeded before the error. Their results are discarded.
 <a id="member-rejected"></a>
 - `readonly rejected: number` — Number of steps that were tried and rejected.
 <a id="member-elapsed"></a>
 - `readonly elapsed: number` — Time in seconds that the accepted steps covered.
-<a id="member-name"></a>
-- `name: string` — `"AncfShellImpactError"`.
-<a id="member-message"></a>
-- `message: string` — *Unverified: no doc comment*
-<a id="member-stack"></a>
-- `stack?: string` — *Unverified: no doc comment*
-<a id="member-cause"></a>
-- `cause?: unknown` — The cause of the error.
 
 ## Examples
 
@@ -223,6 +215,6 @@ See [`stepAdaptiveCoupledAncfShell`](stepAdaptiveCoupledAncfShell.md), which thr
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell-impact.ts#L85)
+- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 <!-- END GENERATED -->

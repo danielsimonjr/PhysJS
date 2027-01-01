@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L185)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario.ts#L185)
 
 **Usage**
 
@@ -32,7 +32,7 @@ import { applyScenarioHydraulic } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function applyScenarioHydraulic(scene: LoadedScenario, id: string, command: number, dt: number): { stroke: number; speed: number; forceOnB: number[]; next: { spool: number; pressures: number[]; }; cavitating: boolean[]; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
+function applyScenarioHydraulic(scene: LoadedScenario, id: string, command: number, dt: number): { force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; cavitating?: boolean[]; next: { spool: number; pressures: number[]; }; stroke: number; speed: number; forceOnB: number[]; }
 ```
 
 ## Examples
@@ -225,6 +225,6 @@ See [`applyHydraulicActuator`](../hydraulics/applyHydraulicActuator.md) for the 
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L185)
+- Source [`functions/src/scenario.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario.ts#L185)
 
 <!-- END GENERATED -->

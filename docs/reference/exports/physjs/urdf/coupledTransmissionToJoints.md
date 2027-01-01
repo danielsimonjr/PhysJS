@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/urdf-coupled.ts#L80)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-coupled.ts#L80)
 
 **Usage**
 
@@ -147,6 +147,6 @@ See [`coupledTransmissionToActuators`](coupledTransmissionToActuators.md) for th
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-coupled.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/urdf-coupled.ts#L80)
+- Source [`functions/src/urdf-coupled.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-coupled.ts#L80)
 
 <!-- END GENERATED -->

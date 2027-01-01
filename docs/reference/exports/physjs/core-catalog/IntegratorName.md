@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L32)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/integrators.ts#L32)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 type IntegratorName
 ```
 
-An integrator name: one of {@link INTEGRATOR_CATALOG}.
+An integrator name: one of INTEGRATOR_CATALOG.
 
 ## Import
 
@@ -39,6 +39,6 @@ type IntegratorName = (typeof INTEGRATOR_CATALOG)[number]['name'];
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/integrators.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L32)
+- Source [`core/src/catalog/integrators.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/integrators.ts#L32)
 
 <!-- END GENERATED -->

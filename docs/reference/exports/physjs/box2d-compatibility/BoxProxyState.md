@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-proxies.ts:17`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-proxies.ts#L17)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-proxies.ts:17`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-proxies.ts#L17)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface BoxProxyState
 <a id="member-shapes"></a>
 - `readonly shapes: ReadonlyMap<bigint, BoxProxy>` — Shape keys and pair entries use the recording's stored shape IDs.
 <a id="member-traversal"></a>
-- `readonly traversal?: Pick<BoxSweepState, "dims" | "discovery" | "bodyShapes">` — Includes ungrouped leaves and internal nodes because they consume proxy indices too. Absent on older command-order checkpoints.
+- `readonly traversal?: Pick<BoxSweepState, "bodyShapes" | "dims" | "discovery">` — Includes ungrouped leaves and internal nodes because they consume proxy indices too. Absent on older command-order checkpoints.
 <a id="member-pairs"></a>
 - `readonly pairs: ReadonlyMap<bigint, ReadonlySet<bigint>>` — *Unverified: no doc comment*
 
@@ -48,6 +48,6 @@ interface BoxProxyState
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-proxies.ts#L17`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-proxies.ts#L17)
+- Source [`functions/src/box-proxies.ts#L17`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-proxies.ts#L17)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:91`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L91)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:91`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L91)
 
 **Usage**
 
@@ -32,10 +32,6 @@ interface BodyCastOptions
 
 ## Public Members
 
-<a id="member-groups"></a>
-- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
-<a id="member-skipinitial"></a>
-- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-flags"></a>
 - `readonly flags?: number` — Bitwise OR of QueryFilterFlags, applied alongside the other restrictions.
 <a id="member-excludebody"></a>
@@ -44,10 +40,14 @@ interface BodyCastOptions
 - `readonly excludeCollider?: ColliderHandle` — *Unverified: no doc comment*
 <a id="member-excludesensors"></a>
 - `readonly excludeSensors?: boolean` — *Unverified: no doc comment*
+<a id="member-groups"></a>
+- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
 <a id="member-types"></a>
-- `readonly types?: readonly ("static" | "dynamic" | "kinematic-position" | "kinematic-velocity")[]` — *Unverified: no doc comment*
+- `readonly types?: readonly ("dynamic" | "kinematic-position" | "kinematic-velocity" | "static")[]` — *Unverified: no doc comment*
 <a id="member-predicate"></a>
 - `readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean` — *Unverified: no doc comment*
+<a id="member-skipinitial"></a>
+- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-stopatpenetration"></a>
 - `readonly stopAtPenetration?: boolean` — Return an initial touch or penetration even when stationary or separating. Default true.
 <a id="member-trajectory"></a>
@@ -84,6 +84,6 @@ interface BodyCastOptions
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L91`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/body-queries.ts#L91)
+- Source [`functions/src/collision/body-queries.ts#L91`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/body-queries.ts#L91)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/interaction.ts#L42)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/interaction.ts#L42)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const QueryFilterFlags: { readonly NONE: 0; readonly EXCLUDE_FIXED: 1; readonly 
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/interaction.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/interaction.ts#L42)
+- Source [`core/src/catalog/interaction.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/interaction.ts#L42)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:460`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L460)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:460`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/thermoelastic.ts#L460)
 
 **Usage**
 
 ```ts
-solveThermoelastic(s, t, expansion, options)
+solveThermoelastic(s, t, expansion, options?)
 ```
 
 Structural equilibrium at the current temperature with external and expansion loads.
@@ -27,7 +27,7 @@ import { solveThermoelastic } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function solveThermoelastic(s: Mechanical, t: Field, expansion: ThermalExpansion, options?: SparseSolverOptions): { thermalLoad: Float64Array<ArrayBufferLike>; linear: SparseSolveReport; } | { thermalLoad: Float64Array<ArrayBufferLike>; linear?: undefined; }
+function solveThermoelastic(s: Mechanical, t: Field, expansion: ThermalExpansion, options?: SparseSolverOptions): { thermalLoad: Float64Array<ArrayBufferLike>; linear: SparseSolveReport; } | { linear?: never; thermalLoad: Float64Array<ArrayBufferLike>; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function solveThermoelastic(s: Mechanical, t: Field, expansion: ThermalExpansion
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L460`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L460)
+- Source [`functions/src/continuum/thermoelastic.ts#L460`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/thermoelastic.ts#L460)
 
 <!-- END GENERATED -->

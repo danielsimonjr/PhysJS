@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:566`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermal.ts#L566)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:566`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/thermal.ts#L566)
 
 **Usage**
 
 ```ts
-stepThermal(s, dt, method)
+stepThermal(s, dt, method?)
 ```
 
 Advance heat conduction by dt seconds.
@@ -39,6 +39,6 @@ function stepThermal(s: Thermal, dt: number, method?: ThermalIntegrator): Therma
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L566`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermal.ts#L566)
+- Source [`functions/src/continuum/thermal.ts#L566`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/thermal.ts#L566)
 
 <!-- END GENERATED -->

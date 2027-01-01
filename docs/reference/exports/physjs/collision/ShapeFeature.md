@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/projection.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/projection.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/projection.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/projection.ts#L11)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface ShapeFeature
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "vertex" | "edge" | "face"` — *Unverified: no doc comment*
+- `readonly type: "edge" | "face" | "vertex"` — *Unverified: no doc comment*
 <a id="member-id"></a>
 - `readonly id: number` — *Unverified: no doc comment*
 <a id="member-vertices"></a>
@@ -50,6 +50,6 @@ interface ShapeFeature
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/projection.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/projection.ts#L11)
+- Source [`functions/src/collision/projection.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/projection.ts#L11)
 
 <!-- END GENERATED -->

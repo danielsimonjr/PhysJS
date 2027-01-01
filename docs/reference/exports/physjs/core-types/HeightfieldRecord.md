@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L152)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/collider.ts#L152)
 
 **Usage**
 
@@ -47,7 +47,7 @@ interface HeightfieldRecord
 <a id="member-holes"></a>
 - `readonly holes?: Uint8Array<ArrayBufferLike>` — Optional cell-level hole mask (`1` = hole, `0` = solid).
 <a id="member-materials"></a>
-- `readonly materials?: readonly Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", number>>[]` — Optional material palette applied over `settings`.
+- `readonly materials?: readonly Partial<Record<"adhesion" | "friction" | "poissonRatio" | "restitution" | "rollingFriction" | "rollingResistance" | "spinningFriction" | "youngModulus", number>>[]` — Optional material palette applied over `settings`.
 <a id="member-materialids"></a>
 - `readonly materialIds?: Uint32Array<ArrayBufferLike>` — Optional per-cell palette index into `materials`.
 <a id="member-onesided"></a>
@@ -57,7 +57,7 @@ interface HeightfieldRecord
 <a id="member-clockwise"></a>
 - `readonly clockwise?: boolean` — 3D alternate cell diagonal split.
 <a id="member-settings"></a>
-- `readonly settings: Partial<Omit<ColliderDescriptor, "rotation" | "shape" | "offset" | "density" | "contributesMass" | "userData">>` — Shared surface defaults applied when creating or refilling cells.
+- `readonly settings: Partial<Omit<ColliderDescriptor, "contributesMass" | "density" | "offset" | "rotation" | "shape" | "userData">>` — Shared surface defaults applied when creating or refilling cells.
 <a id="member-cellhandles"></a>
 - `readonly cellHandles: Uint32Array<ArrayBufferLike>` — Per-cell handle table (`0` for holes; 1 entry per cell in 2D, 2 entries per cell in 3D).
 <a id="member-handles"></a>
@@ -72,6 +72,6 @@ interface HeightfieldRecord
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L152)
+- Source [`core/src/types/collider.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/collider.ts#L152)
 
 <!-- END GENERATED -->

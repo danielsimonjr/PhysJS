@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:685`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L685)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:707`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L707)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { characterContactPatches } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function characterContactPatches(world: World, shape: ShapeDescriptor, position: NumericInput, options: MoverOptions, margin: number): any[]
+function characterContactPatches(world: World, shape: ShapeDescriptor, position: NumericInput, options: MoverOptions, margin: number): { body: BodyHandle; collider: ColliderHandle; normal: number[]; contacts: { point: number[]; gap: number; }[]; }[]
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function characterContactPatches(world: World, shape: ShapeDescriptor, position:
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L685`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/queries.ts#L685)
+- Source [`functions/src/collision/queries.ts#L707`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/queries.ts#L707)
 
 <!-- END GENERATED -->

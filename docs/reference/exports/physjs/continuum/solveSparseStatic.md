@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:592`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/structure.ts#L592)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:592`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/structure.ts#L592)
 
 **Usage**
 
 ```ts
-solveSparseStatic(s, options)
+solveSparseStatic(s, options?)
 ```
 
 Solve sparse static equilibrium and clear velocities after convergence.
@@ -39,6 +39,6 @@ function solveSparseStatic(s: SparseStructure, options?: SparseSolverOptions): S
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/structure.ts#L592`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/structure.ts#L592)
+- Source [`functions/src/continuum/structure.ts#L592`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/structure.ts#L592)
 
 <!-- END GENERATED -->

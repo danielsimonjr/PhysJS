@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-coupling.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-coupling.ts#L83)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-coupling.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-coupling.ts#L83)
 
 **Usage**
 
 ```ts
-createAncfCableFrameCoupling(world, cable, frames, spheres)
+createAncfCableFrameCoupling(world, cable, frames, spheres?)
 ```
 
 Bind cable nodes to original body frames and optionally drive contact probes in the same reaction iteration.
@@ -39,6 +39,6 @@ function createAncfCableFrameCoupling(world: World, cable: Model, frames: readon
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-coupling.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-coupling.ts#L83)
+- Source [`functions/src/continuum/ancf-coupling.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-coupling.ts#L83)
 
 <!-- END GENERATED -->

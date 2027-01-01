@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:353`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/hexahedron.ts#L353)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:353`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/hexahedron.ts#L353)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { hexaCurvature } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function hexaCurvature(s: Mesh & Pick<Structure, "load" | "reaction">, index: number): { offset: number; rr: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; ss: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; tt: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; }
+function hexaCurvature(s: Mesh & Pick<Structure, 'load' | 'reaction'>, index: number): { offset: number; rr: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; ss: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; tt: { value: Float64Array<ArrayBufferLike>; rate: Float64Array<ArrayBufferLike>; load: Float64Array<ArrayBufferLike>; reaction: Float64Array<ArrayBufferLike>; }; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function hexaCurvature(s: Mesh & Pick<Structure, "load" | "reaction">, index: nu
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/hexahedron.ts#L353`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/hexahedron.ts#L353)
+- Source [`functions/src/continuum/hexahedron.ts#L353`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/hexahedron.ts#L353)
 
 <!-- END GENERATED -->

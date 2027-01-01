@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:146`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-material.ts#L146)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:146`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-material.ts#L146)
 
 **Usage**
 
 ```ts
-materialMixHooks(options)
+materialMixHooks(options?)
 ```
 
 Create step hooks for custom live friction/restitution mixing callbacks and 2D normal-following tangent speeds, usable directly with `step()` and `stepContinuous()` in 2D and 3D worlds.
@@ -39,6 +39,6 @@ function materialMixHooks(options?: MaterialMixOptions): StepHooks
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-material.ts#L146`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-material.ts#L146)
+- Source [`functions/src/box-material.ts#L146`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/box-material.ts#L146)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:501`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L501)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:501`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle.ts#L501)
 
 **Usage**
 
@@ -34,24 +34,6 @@ interface CVTVehicleOptions
 
 <a id="member-automatic"></a>
 - `readonly automatic: CVTTransmissionOptions` — *Unverified: no doc comment*
-<a id="member-restlength"></a>
-- `readonly restLength: number` — *Unverified: no doc comment*
-<a id="member-stiffness"></a>
-- `readonly stiffness: number` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping: number` — *Unverified: no doc comment*
-<a id="member-friction"></a>
-- `readonly friction: number` — *Unverified: no doc comment*
-<a id="member-radius"></a>
-- `readonly radius: number` — *Unverified: no doc comment*
-<a id="member-gears"></a>
-- `readonly gears: readonly number[]` — *Unverified: no doc comment*
-<a id="member-reverseratio"></a>
-- `readonly reverseRatio: number` — *Unverified: no doc comment*
-<a id="member-tirecontact"></a>
-- `readonly tireContact?: "ray" | "singlePoint" | "envelope" | "fourPoint"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Single-point, four-point and envelope methods use a +Y-up terrain. Default ray.
-<a id="member-tireintegration"></a>
-- `readonly tireIntegration?: "explicit" | "implicit"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit.
 <a id="member-wheelbase"></a>
 - `readonly wheelbase: number` — *Unverified: no doc comment*
 <a id="member-track"></a>
@@ -68,6 +50,16 @@ interface CVTVehicleOptions
 - `readonly rockerBogie?: VehicleRockerBogieOptions` — Physical 6-wheel rocker-bogie rover suspension with differential bar. Requires 3 axles and excludes suspension/shaftDrive.
 <a id="member-anchory"></a>
 - `readonly anchorY: number` — Height of the suspension mounts relative to the chassis origin.
+<a id="member-radius"></a>
+- `readonly radius: number` — *Unverified: no doc comment*
+<a id="member-restlength"></a>
+- `readonly restLength: number` — *Unverified: no doc comment*
+<a id="member-stiffness"></a>
+- `readonly stiffness: number` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-friction"></a>
+- `readonly friction: number` — *Unverified: no doc comment*
 <a id="member-cornering"></a>
 - `readonly cornering: number` — *Unverified: no doc comment*
 <a id="member-tire"></a>
@@ -76,16 +68,20 @@ interface CVTVehicleOptions
 - `readonly soilShear?: SoilContactShear` — Alternate tread shear law when the vehicle drives on deformable soil.
 <a id="member-mixedterrain"></a>
 - `readonly mixedTerrain?: boolean` — Split tire support between exposed pavement and soil. Requires suspension and tread strips.
+<a id="member-tirecontact"></a>
+- `readonly tireContact?: "envelope" | "fourPoint" | "ray" | "singlePoint"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Single-point, four-point and envelope methods use a +Y-up terrain. Default ray.
 <a id="member-treadstrips"></a>
 - `readonly treadStrips?: number` — Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration.
+<a id="member-tireintegration"></a>
+- `readonly tireIntegration?: "explicit" | "implicit"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit.
 <a id="member-spindletorque"></a>
-- `readonly spindleTorque?: "effectiveRadius" | "contactMoment"` — Wheel torque from the effective radius (default) or the projected hub moment of a single disc with explicit tire integration.
+- `readonly spindleTorque?: "contactMoment" | "effectiveRadius"` — Wheel torque from the effective radius (default) or the projected hub moment of a single disc with explicit tire integration.
 <a id="member-suspension"></a>
 - `readonly suspension?: VehicleSuspensionOptions` — Optional physical wheel carriers. Without these, suspension is massless.
 <a id="member-camber"></a>
 - `readonly camber?: readonly number[]` — Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala width.
 <a id="member-frictionrule"></a>
-- `readonly frictionRule?: "geometricMean" | "average" | "min" | "multiply" | "max"` — Optional tire/road friction mixing for the inertial model.
+- `readonly frictionRule?: "average" | "geometricMean" | "max" | "min" | "multiply"` — Optional tire/road friction mixing for the inertial model.
 <a id="member-wheelinertia"></a>
 - `readonly wheelInertia?: number` — Inertia of each wheel (kg m²), required with tire.
 <a id="member-drivetraininertia"></a>
@@ -104,6 +100,10 @@ interface CVTVehicleOptions
 - `readonly frontDrive: number` — *Unverified: no doc comment*
 <a id="member-torquecurve"></a>
 - `readonly torqueCurve: readonly (readonly number[])[]` — Ordered pairs of shaft rpm and full-throttle torque in N m.
+<a id="member-gears"></a>
+- `readonly gears: readonly number[]` — *Unverified: no doc comment*
+<a id="member-reverseratio"></a>
+- `readonly reverseRatio: number` — *Unverified: no doc comment*
 <a id="member-finaldrive"></a>
 - `readonly finalDrive: number` — *Unverified: no doc comment*
 <a id="member-efficiency"></a>
@@ -118,6 +118,6 @@ interface CVTVehicleOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L501`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L501)
+- Source [`functions/src/vehicle.ts#L501`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle.ts#L501)
 
 <!-- END GENERATED -->

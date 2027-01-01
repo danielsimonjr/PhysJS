@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/index.ts:113`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/index.ts#L113)
+**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/index.ts:118`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/index.ts#L118)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const PACKAGE_NAME: "@danielsimonjr/physjs"
 - [Public API index](../../../API.md)
 - [Package Root category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/index.ts#L113`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/index.ts#L113)
+- Source [`functions/src/index.ts#L118`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/index.ts#L118)
 
 <!-- END GENERATED -->

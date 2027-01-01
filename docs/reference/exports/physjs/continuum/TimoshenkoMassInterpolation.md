@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/timoshenko.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/timoshenko.ts#L94)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/timoshenko.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/timoshenko.ts#L94)
 
 **Usage**
 
@@ -50,6 +50,6 @@ interface TimoshenkoMassInterpolation
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/timoshenko.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/timoshenko.ts#L94)
+- Source [`functions/src/continuum/timoshenko.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/timoshenko.ts#L94)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/events.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/events.ts#L46)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/events.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/events.ts#L47)
 
 **Usage**
 
@@ -39,13 +39,13 @@ interface BodyEvent
 
 ## See Also
 
-[`ContactForceEvent`](ContactForceEvent.md) · [`HitEvent`](HitEvent.md) · [`PairEvent`](PairEvent.md) · [`PhysicsEvent`](PhysicsEvent.md)
+[`ContactForceEvent`](ContactForceEvent.md) · [`HitEvent`](HitEvent.md) · [`JointThresholdEvent`](JointThresholdEvent.md) · [`PairEvent`](PairEvent.md) · [`PhysicsEvent`](PhysicsEvent.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/events.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/events.ts#L46)
+- Source [`core/src/types/events.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/events.ts#L47)
 
 <!-- END GENERATED -->

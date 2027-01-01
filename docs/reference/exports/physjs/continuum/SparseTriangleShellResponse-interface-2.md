@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:167`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L167)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:167`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/triangle-shell.ts#L167)
 
 **Usage**
 
@@ -34,12 +34,12 @@ interface SparseTriangleShellResponse
 
 <a id="member-tangent"></a>
 - `tangent: CsrMatrix` — *Unverified: no doc comment*
-<a id="member-elements"></a>
-- `elements: TriangleShellResult[]` — *Unverified: no doc comment*
-<a id="member-internal"></a>
-- `internal: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-elastic"></a>
 - `elastic: number` — Integrated elastic energy in J. Diagnostic in the Chrono 10 convention.
+<a id="member-internal"></a>
+- `internal: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `elements: TriangleShellResult[]` — *Unverified: no doc comment*
 <a id="member-slopereactions"></a>
 - `slopeReactions: Float64Array<ArrayBufferLike>` — Support moments on the shell, in N m about the specified boundary edge directions.
 <a id="member-sloperotations"></a>
@@ -54,6 +54,6 @@ interface SparseTriangleShellResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L167`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L167)
+- Source [`functions/src/continuum/triangle-shell.ts#L167`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/triangle-shell.ts#L167)
 
 <!-- END GENERATED -->

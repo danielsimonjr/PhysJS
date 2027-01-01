@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:149`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/shape.ts#L149)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:155`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/shape.ts#L155)
 
 **Usage**
 
@@ -39,6 +39,7 @@ type ShapeDescriptor =
   | RoundedConvexPolyhedronShape
   | CylinderShape
   | ConeShape
+  | SegmentShape
   | Segment2dShape
   | TriangleShape
   | ConvexPolyhedronShape
@@ -60,6 +61,6 @@ type ShapeDescriptor =
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/shape.ts#L149`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/shape.ts#L149)
+- Source [`core/src/types/shape.ts#L155`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/types/shape.ts#L155)
 
 <!-- END GENERATED -->

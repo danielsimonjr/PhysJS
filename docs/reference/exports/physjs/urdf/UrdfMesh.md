@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-mesh.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-mesh.ts#L10)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface UrdfMesh
 <a id="member-indices"></a>
 - `readonly indices?: NumericInput` — Flat zero-based triples. Required for triangles and decomposition.
 <a id="member-mode"></a>
-- `readonly mode?: "triangles" | "points" | "convexHull" | "decompose"` — Surface triangle soup (default), solid hull, closed solid partition or sphere cloud.
+- `readonly mode?: "convexHull" | "decompose" | "points" | "triangles"` — Surface triangle soup (default), solid hull, closed solid partition or sphere cloud.
 <a id="member-pointradius"></a>
 - `readonly pointRadius?: number` — Sphere radius after mesh scaling in metres. Only for points. Default 0.002.
 
@@ -50,6 +50,6 @@ interface UrdfMesh
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-mesh.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-mesh.ts#L10)
+- Source [`functions/src/urdf-mesh.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/urdf-mesh.ts#L10)
 
 <!-- END GENERATED -->

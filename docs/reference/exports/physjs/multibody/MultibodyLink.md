@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L74)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L74)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface MultibodyLink
 <a id="member-parent"></a>
 - `readonly parent?: string` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "fixed" | "hinge" | "spherical" | "revolute" | "prismatic"` — *Unverified: no doc comment*
+- `readonly type: "fixed" | "hinge" | "prismatic" | "revolute" | "spherical"` — *Unverified: no doc comment*
 <a id="member-origin"></a>
 - `readonly origin?: NumericInput` — Position of the joint at zero displacement, in the parent's COM frame.
 <a id="member-rotation"></a>
@@ -80,6 +80,6 @@ interface MultibodyLink
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L74)
+- Source [`functions/src/multibody/model.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/multibody/model.ts#L74)
 
 <!-- END GENERATED -->

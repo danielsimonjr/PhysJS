@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `repo-tools api` builds the API reference, in the style of the MathTS reference. `bun run docs:api` writes the Markdown pages and the website. The settings and the categories are in `repo-tools.config.json`. The renderer in `tools/api-docs` is removed, and the link and signature check stays. The command needs TypeScript 7.1, and the bundler needs 7.0, so the new development dependency `typescript-api` holds 7.1.2.
+
 ### Fixed
 
 - The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.

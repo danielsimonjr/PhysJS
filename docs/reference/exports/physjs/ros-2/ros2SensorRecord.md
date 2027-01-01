@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/mcap.ts#L123)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/mcap.ts#L123)
 
 **Usage**
 
@@ -168,6 +168,6 @@ See [`createSensorManager`](../acquisition/createSensorManager.md), [`drainSenso
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/mcap.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/mcap.ts#L123)
+- Source [`functions/src/ros2/mcap.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/ros2/mcap.ts#L123)
 
 <!-- END GENERATED -->

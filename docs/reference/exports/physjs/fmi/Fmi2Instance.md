@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/fmi2.ts#L140)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/fmi2.ts#L140)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface Fmi2Instance
 <a id="member-getdirectionalderivative"></a>
 - `getDirectionalDerivative?: FmiDerivative` — *Unverified: no doc comment*
 <a id="member-getrealoutputderivatives"></a>
-- `getRealOutputDerivatives(ref: Uint32Array, orders: Int32Array): Float64Array` — *Unverified: no doc comment*
+- `getRealOutputDerivatives?(ref: Uint32Array, orders: Int32Array): Float64Array` — *Unverified: no doc comment*
 <a id="member-setupexperiment"></a>
 - `setupExperiment(tolerance: number | undefined, startTime: number, stopTime: number | undefined): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-enterinitializationmode"></a>
@@ -49,25 +49,25 @@ interface Fmi2Instance
 <a id="member-reset"></a>
 - `reset(): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getfmustate"></a>
-- `getFmuState(): Uint8Array` — *Unverified: no doc comment*
+- `getFmuState?(): Uint8Array` — *Unverified: no doc comment*
 <a id="member-setfmustate"></a>
-- `setFmuState(bytes: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
+- `setFmuState?(bytes: Uint8Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getreal"></a>
 - `getReal(ref: Uint32Array): Float64Array` — *Unverified: no doc comment*
 <a id="member-setreal"></a>
 - `setReal(ref: Uint32Array, data: Float64Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getinteger"></a>
-- `getInteger(ref: Uint32Array): Int32Array` — *Unverified: no doc comment*
+- `getInteger?(ref: Uint32Array): Int32Array` — *Unverified: no doc comment*
 <a id="member-setinteger"></a>
-- `setInteger(ref: Uint32Array, data: Int32Array): Fmi3Status` — *Unverified: no doc comment*
+- `setInteger?(ref: Uint32Array, data: Int32Array): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getboolean"></a>
-- `getBoolean(ref: Uint32Array): boolean[]` — *Unverified: no doc comment*
+- `getBoolean?(ref: Uint32Array): boolean[]` — *Unverified: no doc comment*
 <a id="member-setboolean"></a>
-- `setBoolean(ref: Uint32Array, data: boolean[]): Fmi3Status` — *Unverified: no doc comment*
+- `setBoolean?(ref: Uint32Array, data: boolean[]): Fmi3Status` — *Unverified: no doc comment*
 <a id="member-getstring"></a>
-- `getString(ref: Uint32Array): string[]` — *Unverified: no doc comment*
+- `getString?(ref: Uint32Array): string[]` — *Unverified: no doc comment*
 <a id="member-setstring"></a>
-- `setString(ref: Uint32Array, data: string[]): Fmi3Status` — *Unverified: no doc comment*
+- `setString?(ref: Uint32Array, data: string[]): Fmi3Status` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -78,6 +78,6 @@ interface Fmi2Instance
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/fmi2.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/fmi2.ts#L140)
+- Source [`functions/src/fmi/fmi2.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/fmi/fmi2.ts#L140)
 
 <!-- END GENERATED -->

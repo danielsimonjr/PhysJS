@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L38)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/chrono-vehicle.ts#L38)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type ChronoAxlePair<T> = T | readonly [T, T] | { readonly front: T; readonly rea
 - [Public API index](../../../API.md)
 - [chrono category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-vehicle.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L38)
+- Source [`functions/src/chrono-vehicle.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/chrono-vehicle.ts#L38)
 
 <!-- END GENERATED -->

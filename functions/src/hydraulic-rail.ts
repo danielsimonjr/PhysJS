@@ -17,7 +17,6 @@ import {
   checkCavitation,
   checkThermalOptions,
   checkThermalState,
-  effectiveBulkModulus,
   effectiveViscosity,
   stepHydraulicThermal,
   type HydraulicCavitationOptions,
@@ -25,7 +24,15 @@ import {
   type HydraulicThermalReport,
   type HydraulicThermalState,
 } from './hydraulic-fluid';
-import { flow, type Edge, type ChamberEquation, type HydraulicLinkReport } from './hydraulic-links';
+import { solveHose } from './hydraulic-hose-network';
+import {
+  flow,
+  type Edge,
+  type ChamberEquation,
+  type HydraulicLinkReport,
+  type LineElement,
+} from './hydraulic-links';
+import { mixtureLaw } from './hydraulic-mixture';
 import type { HydraulicOptions, HydraulicReliefValve } from './hydraulics';
 
 type ValveOptions = Pick<
@@ -213,12 +220,11 @@ export function checkRail(
     options.cavitation !== undefined ? checkCavitation(options.cavitation, bulk, tank) : undefined;
   const thermal = options.thermal !== undefined ? checkThermalOptions(options.thermal) : undefined;
   const thermalState = checkThermalState(state.thermal, thermal);
-  const effBulk = cavitation ? effectiveBulkModulus(state.pressure, bulk, cavitation) : bulk;
   const compliance = scalar(
     'rail compliance',
-    scalar('rail volume', options.volume) / scalar('rail bulk modulus', effBulk)
+    scalar('rail volume', options.volume) / scalar('rail bulk modulus', bulk)
   );
-  const cavCompliance = cavitation ? options.volume / cavitation.minBulk : undefined;
+  const mixture = cavitation && { law: mixtureLaw(cavitation, bulk), volume: options.volume };
   const viscosityUsed =
     options.hose !== undefined && thermal !== undefined && thermalState !== undefined
       ? effectiveViscosity(options.hose.viscosity ?? 0, thermalState.temperature, thermal)
@@ -238,7 +244,7 @@ export function checkRail(
     tank,
     compliance,
     cavitation,
-    cavCompliance,
+    mixture,
     thermal,
     thermalState,
     viscosityUsed,
@@ -287,8 +293,7 @@ export function connectRail(
   supplyPorts: number[],
   nodes: ChamberEquation[],
   edges: Edge[],
-  motions: readonly HydraulicMachineMotion[],
-  hoseCavities?: readonly boolean[]
+  motions: readonly HydraulicMachineMotion[]
 ) {
   const c = checkRailDrive(cylinders, rail, motions.length);
   const spool = stepSpool(c.endpoint, rail.state.spool, c.command, c.rate, dt);
@@ -299,16 +304,23 @@ export function connectRail(
   }
   const valve = meter(1),
     returnPort = meter(-1);
-  const line =
-    c.hose && reduceHose(c.hose, rail.state.pressure, c.compliance, c.tank, dt, hoseCavities);
+  const { pressure: start } = rail.state;
+  // Linear hoses condense once. Turbulent drag and mixtures need the end-of-step state.
+  const curved =
+    c.hose && (c.hose.turbulent || c.hose.mixture)
+      ? solveHose(c.hose, start, c.compliance, c.mixture, c.tank, dt)
+      : undefined;
+  const linear =
+    c.hose && !curved ? reduceHose(c.hose, start, c.compliance, c.tank, dt) : undefined;
+  const line = curved ?? linear;
   const inletDevice = (m: HydraulicMachineMotion) => line !== undefined && m.port === 'inlet';
   const drain = returnPort.coefficient > 0 ? { head: c.tank, port: returnPort } : undefined;
   // Fold machine leakage and the hose end admittances into the local
   // compliance. The two retained rows still exchange pressure increments.
   if (line) {
     const local = machineInlet(motions.filter(inletDevice), line.inletPressure - c.tank);
-    const factor = dt / (line.inletCompliance + dt * (local.conductance + line.inletDiagonal));
-    const base = line.inletPressure + factor * (local.inflow - line.inletFlow);
+    const factor = dt / (line.inletCompliance + dt * (local.conductance + (linear?.diagonal ?? 0)));
+    const base = line.inletPressure + factor * (local.inflow - (linear?.inletFlow ?? 0));
     nodes.push({
       isolated: base,
       base,
@@ -316,13 +328,11 @@ export function connectRail(
       head: c.supply,
       valve,
       relief: undefined,
-      ...(line.inletCavity && { cavities: [line.inletCavity] }),
+      ...(curved && { mixtures: curved.inletMixtures }),
       ...(drain && { drain }),
-      peer: {
-        node: nodes.length + 1,
-        reference: rail.state.pressure,
-        conductance: line.inletCross,
-      },
+      ...(linear && {
+        peer: { node: nodes.length + 1, reference: start, conductance: linear.cross },
+      }),
     });
   }
   const local = machineInlet(
@@ -332,16 +342,11 @@ export function connectRail(
   const index = nodes.length;
   const factor =
     dt /
-    ((line?.outletCompliance ?? c.compliance) +
-      dt * (local.conductance + (line?.outletDiagonal ?? 0)));
-  const base = rail.state.pressure + factor * (local.inflow + (line?.outletFlow ?? 0));
-  const railCav =
-    c.cavitation && c.cavCompliance !== undefined && c.cavCompliance > c.compliance
-      ? {
-          vaporPressure: c.cavitation.vaporPressure,
-          conductance: (c.cavCompliance - c.compliance) / dt,
-        }
-      : undefined;
+    ((line?.outletCompliance ?? c.compliance) + dt * (local.conductance + (linear?.diagonal ?? 0)));
+  const base = rail.state.pressure + factor * (local.inflow + (linear?.outletFlow ?? 0));
+  const mixtures =
+    curved?.outletMixtures ??
+    (c.mixture ? [{ law: c.mixture.law, rate: c.mixture.volume / dt, start }] : undefined);
   nodes.push({
     isolated: base,
     base,
@@ -349,12 +354,11 @@ export function connectRail(
     head: c.supply,
     valve: line ? { ...valve, coefficient: 0 } : valve,
     relief: c.relief,
-    cavities: [railCav, line?.outletCavity].filter((x) => x !== undefined),
-    ...(line
-      ? { peer: { node: index - 1, reference: line.inletPressure, conductance: line.cross } }
-      : drain
-        ? { drain }
-        : {}),
+    ...(mixtures && { mixtures }),
+    ...(linear && {
+      peer: { node: index - 1, reference: linear.inletPressure, conductance: linear.cross },
+    }),
+    ...(!line && drain && { drain }),
   });
   for (const b of supplyPorts) {
     const node = nodes[b]!;
@@ -402,9 +406,11 @@ export function connectRail(
       valvePower: (c.supply - inlet) * pumpFlow + (inlet - c.tank) * drainFlow,
       reliefPower: (pressure - c.tank) * reliefFlow,
       spoolRate: (c.command - spool) * c.rate,
-      pressureRate: line
-        ? (pressure - rail.state.pressure) / dt
-        : (q + machineFlow - demand - reliefFlow) / c.compliance,
+      // With a hose or a mixture this is the mean rate over the step.
+      pressureRate:
+        line || c.mixture
+          ? (pressure - rail.state.pressure) / dt
+          : (q + machineFlow - demand - reliefFlow) / c.compliance,
     };
     if (![pressure, spool, ...Object.values(rates)].every(Number.isFinite))
       throw new RangeError('nonfinite hydraulic rail response');
@@ -433,5 +439,10 @@ export function connectRail(
       ...(machines.length > 0 && { machines, machineFlow }),
     };
   };
-  return { finish, cavities: line?.cavities };
+  const element: LineElement | undefined = curved && {
+    inlet: index - 1,
+    outlet: index,
+    respond: curved.respond,
+  };
+  return { finish, element };
 }

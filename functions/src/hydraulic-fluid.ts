@@ -76,7 +76,7 @@ export interface HydraulicThermalReport {
 }
 
 /** Width of the transition above the vapor pressure, Pa. */
-const VAPOR_BAND = 1e4;
+export const VAPOR_BAND = 1e4;
 const LN10 = Math.LN10;
 
 /** Validate cavitation options against tank pressure and liquid bulk modulus. */
@@ -126,7 +126,11 @@ export function effectiveBulkModulus(
   cavitation: HydraulicCavitationOptions
 ): number {
   scalar('pressure', pressure, 'finite');
-  const c = checkCavitation(cavitation, liquidBulk);
+  return mixtureModulus(pressure, liquidBulk, checkCavitation(cavitation, liquidBulk));
+}
+
+/** effectiveBulkModulus for validated parameters. */
+export function mixtureModulus(pressure: number, liquidBulk: number, c: ResolvedCavitation) {
   if (pressure <= c.vaporPressure) return c.minBulk;
   // The gas follows the absolute pressure. The vapor pressure only sets the cavitation cutoff.
   const gasCompliance =
@@ -275,6 +279,8 @@ export function effectiveViscosity(
   options: HydraulicThermalOptions
 ): number {
   const thermal = checkThermalOptions(options);
+  scalar('viscosity', nominalViscosity, 'nonNegative');
+  scalar('temperature', temperature, 'finite');
   if (nominalViscosity === 0 || thermal.viscositySensitivity === 0) return nominalViscosity;
   const exponent = Math.max(
     -50,
@@ -292,7 +298,10 @@ export function stepHydraulicThermal(
   viscosityUsed?: number
 ): { next: HydraulicThermalState; report: HydraulicThermalReport } {
   const power = Math.max(0, scalar('hydraulic heatPower', heatPower, 'finite'));
-  const { heatCapacity, ambientTemperature, coolingConductance } = checkThermalOptions(options);
+  const thermal = checkThermalOptions(options);
+  const { heatCapacity, ambientTemperature, coolingConductance } = thermal;
+  checkThermalState(state, thermal);
+  scalar('hydraulic timestep', dt);
   const deltaT =
     (dt * (power - coolingConductance * (state.temperature - ambientTemperature))) /
     (heatCapacity + dt * coolingConductance);

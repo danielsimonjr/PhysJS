@@ -12,13 +12,42 @@ import {
   stepHydraulicNetwork,
   stepHydraulicThermal,
   stepScenarioHydraulics,
+  type HydraulicCavitationOptions,
   type HydraulicCircuit,
   type HydraulicHoseOptions,
   type HydraulicMachineMotion,
   type HydraulicOptions,
   type HydraulicRailOptions,
   type HydraulicRailState,
+  type HydraulicState,
 } from '../src/index';
+
+/** Volume strain between two pressures by Simpson's rule on dp / K, independent of the solver. */
+function strain(
+  from: number,
+  to: number,
+  bulk: number,
+  cavitation: HydraulicCavitationOptions
+): number {
+  if (to < from) return -strain(to, from, bulk, cavitation);
+  const pv = cavitation.vaporPressure ?? 0;
+  // Split at the joints of the law and refine toward the steep start of its ramp.
+  const joints = [from, to, pv, pv + 1e4];
+  for (let h = 1e4; h > 1e-3; h /= 2) joints.push(pv + h);
+  for (let h = 2e4; h < to; h *= 1.3) joints.push(pv + h);
+  const points = joints.filter((p) => p >= from && p <= to).sort((a, b) => a - b);
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!,
+      h = (points[i]! - a) / 256;
+    if (h === 0) continue;
+    for (let k = 0; k <= 256; k++) {
+      const weight = k === 0 || k === 256 ? 1 : k % 2 ? 4 : 2;
+      total += (weight * h) / 3 / effectiveBulkModulus(a + k * h, bulk, cavitation);
+    }
+  }
+  return total;
+}
 
 describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', () => {
   it('computes Cho-Merritt entrained-air and pure-vapor effective bulk modulus', () => {
@@ -84,7 +113,7 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(() => stepHydraulicThermal(state, { ...oil, heatCapacity: 0 }, 1, 0.5)).toThrow();
   });
 
-  it('prevents sub-vapor tension spikes during rapid cylinder extension and conserves cavity recovery', () => {
+  it('prevents sub-vapor tension spikes during rapid cylinder extension and recovers pressure', () => {
     const baseOpts: HydraulicOptions = {
       supply: 1.2e7,
       tank: 1e5,
@@ -98,7 +127,8 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       ...baseOpts,
       cavitation: {
         vaporPressure: 2000,
-        airFraction: 0.005,
+        // Little enough air that its expansion cannot fill the swept volume.
+        airFraction: 0.0005,
         polytropic: 1.4,
         minBulk: 1e6,
       },
@@ -123,6 +153,17 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(withCav.next.pressures[0]!).toBeGreaterThan(-5e4);
     expect(withCav.next.pressures[0]!).toBeLessThan(2000);
     expect(withCav.cavitating).toEqual([true, false]);
+
+    // Ten times more air fills the volume alone: a (patm / p)^(1 / n) grows by the swept strain.
+    const airy = stepHydraulicActuator(
+      { ...cavOpts, cavitation: { ...cavOpts.cavitation, airFraction: 0.005 } },
+      init,
+      { stroke: 0.002, speed: 2.0, command: 0 },
+      0.001
+    );
+    const air = (101325 / 1e5) ** (1 / 1.4) + Math.log(0.152 / 0.15) / 0.005;
+    expect((airy.next.pressures[0]! * air ** 1.4) / 101325).toBeCloseTo(1, 1);
+    expect(airy.cavitating).toEqual([false, false]);
 
     // Compressing back closes the piston vapor cavity and restores positive pressure cleanly.
     const recovered = stepHydraulicActuator(
@@ -174,7 +215,7 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       stepHydraulicActuator({ ...options, ...(cavitation && { cavitation }) }, state, motion, 0.001)
         .next.pressures[2]!;
     expect(line()).toBeLessThan(-5e5);
-    const soft = line({ vaporPressure: 2000, minBulk: 1e6 });
+    const soft = line({ vaporPressure: 2000, airFraction: 1e-4, minBulk: 1e6 });
     expect(soft).toBeGreaterThan(-5e4);
     expect(soft).toBeLessThan(2000);
   });
@@ -206,21 +247,271 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     };
     expect(Math.min(...run().pressures)).toBeLessThan(-1e5);
 
-    const cavitation = { vaporPressure, minBulk };
+    const cavitation = { vaporPressure, airFraction: 1e-4, minBulk };
     const { pressures, flows } = run(cavitation);
     const open = pressures.filter((p, i) => i > 0 && p < vaporPressure).length;
     expect(open).toBeGreaterThan(0);
     expect(open).toBeLessThan(sections - 1);
     expect(Math.min(...pressures)).toBeGreaterThan(-5e4);
-    // Each interior section stores its net inflow, with the soft branch only below vapor pressure.
-    const stiff = volume / effectiveBulkModulus(2e5, bulk, cavitation);
+    // Each interior section stores its net inflow by the integral of dp / K.
     for (let i = 1; i < sections; i++) {
-      const stored =
-        stiff * (pressures[i]! - 2e5) +
-        (volume / minBulk - stiff) * Math.min(0, pressures[i]! - vaporPressure);
+      const stored = volume * strain(2e5, pressures[i]!, bulk, cavitation);
       const inflow = (flows[i - 1]! - flows[i]!) * dt;
       expect(Math.abs(stored - inflow)).toBeLessThan(1e-12 * 1e-3);
     }
+  });
+
+  it('returns a shut rail to its pressure when withdrawn oil comes back in other steps', () => {
+    for (const airFraction of [0, 1e-5, 0.005]) {
+      const cavitation = { vaporPressure: 2000, airFraction };
+      const shift = (state: HydraulicRailState, volume: number) =>
+        stepHydraulicNetwork(
+          [],
+          [],
+          0.001,
+          { options: { supply: 2e7, tank: 1e5, volume: 0.001, cavitation }, state, command: 0 },
+          [{ speed: volume / 1e-3 / 1e-5, options: { displacement: 1e-5, leakage: 0 } }]
+        ).rail!;
+      const start: HydraulicRailState = { spool: 0, pressure: 1e5 };
+      const out = shift(start, -2e-6);
+      expect(out.cavitating).toBe(airFraction < 0.005);
+      let state = out.next;
+      for (const volume of [2e-7, 1.2e-6, 5e-7, 1e-7]) {
+        const { next, pressureRate } = shift(state, volume);
+        const stored = 0.001 * strain(state.pressure, next.pressure, 1.5e9, cavitation);
+        expect(Math.abs(stored - volume)).toBeLessThan(1e-9 * volume);
+        expect(pressureRate).toBeCloseTo((next.pressure - state.pressure) / 0.001, 3);
+        state = next;
+      }
+      expect(Math.abs(state.pressure - 1e5)).toBeLessThan(0.01);
+    }
+  });
+
+  it('returns shut cylinder chambers to their pressures when the piston comes back', () => {
+    for (const airFraction of [0, 0.0005]) {
+      const options: HydraulicOptions = {
+        supply: 1.2e7,
+        tank: 1e5,
+        hoses: [0, 0],
+        cavitation: { vaporPressure: 2000, airFraction },
+      };
+      let state: HydraulicState = { spool: 0, pressures: [1e5, 1e5] };
+      let stroke = 0;
+      for (const travel of [2e-3, -5e-4, -1.2e-3, -3e-4]) {
+        stroke += travel;
+        const motion = { stroke, speed: travel / 1e-3, command: 0 };
+        const { next, cavitating } = stepHydraulicActuator(options, state, motion, 1e-3);
+        if (travel > 0) expect(cavitating).toEqual([true, false]);
+        state = next;
+      }
+      const pressures = state.pressures as number[];
+      expect(Math.abs(pressures[0]! - 1e5)).toBeLessThan(0.1);
+      expect(Math.abs(pressures[1]! - 1e5)).toBeLessThan(0.1);
+    }
+  });
+
+  it('fills a throttle line and hose sections from vapor by their net inflow', () => {
+    const cavitation = { vaporPressure: 2000, airFraction: 1e-4 };
+    const throttle = { volume: 5e-6, diameter: 1e-3 };
+    const state = { spool: 1, pressures: [5e6, 5e6, -3000] };
+    const { results } = stepHydraulicNetwork(
+      [
+        {
+          options: { supply: 1.2e7, tank: 1e5, cavitation, throttle },
+          state,
+          motion: { stroke: 0, speed: 0, command: 1 },
+        },
+      ],
+      [],
+      0.001
+    );
+    const { flows, next } = results[0]!;
+    const end = (next.pressures as number[])[2]!;
+    expect(end).toBeGreaterThan(1e6);
+    const stored = 5e-6 * (strain(-3000, end, 1.5e9, cavitation) + (end + 3000) / 1.5e8);
+    expect(stored / 0.001 / (flows[0]! - flows[2]!)).toBeCloseTo(1, 9);
+
+    const sections = 6;
+    const hose: HydraulicHoseOptions = {
+      length: 2,
+      diameter: 0.012,
+      sections,
+      viscosity: 0.03,
+      turbulent: true,
+      cavitation,
+    };
+    const volume = (Math.PI * 0.006 ** 2 * 2) / sections;
+    const pressures = [1e6, -2000, 1500, -500, 1000, 1999];
+    const initial = { pressures, flows: [2e-3, 1e-3, 5e-4, 0, -5e-4, -1e-3] };
+    const line = stepHydraulicNetwork([], [], 1e-3, {
+      options: { supply: 2e7, tank: 1e5, volume: 0.0008, hose },
+      state: { spool: 0, pressure: 2e6, hose: initial },
+      command: 0,
+    }).rail!.next.hose!;
+    const final = line.pressures as number[],
+      q = line.flows as number[];
+    expect(Math.max(...final.slice(1))).toBeGreaterThan(12000);
+    for (let i = 1; i < sections; i++) {
+      const held = volume * strain(pressures[i]!, final[i]!, 1.5e9, cavitation);
+      expect(Math.abs(held - (q[i - 1]! - q[i]!) * 1e-3)).toBeLessThan(1e-15);
+    }
+  });
+
+  it('balances energy for turbulent flow from rest with open cavities', () => {
+    const cavitation = { vaporPressure: 2000, airFraction: 0.002 };
+    const tank = 1e5,
+      dt = 5e-4,
+      displacement = 1e-5;
+    for (const sections of [1, 7]) {
+      let state: HydraulicRailState = { spool: 0, pressure: 1.5e5 };
+      let previous: number | undefined,
+        opened = false,
+        turbulent = false;
+      for (let i = 0; i < 24; i++) {
+        const out = stepHydraulicNetwork(
+          [],
+          [],
+          dt,
+          {
+            options: {
+              supply: 2e7,
+              tank,
+              volume: 2e-5,
+              cavitation,
+              hose: {
+                length: 3,
+                diameter: 0.01,
+                sections,
+                viscosity: 0.01,
+                turbulent: true,
+                roughness: 5e-5,
+                inletVolume: 1e-5,
+              },
+            },
+            state,
+            command: 0,
+          },
+          [
+            // Oil passes from the inlet to the rail, then returns.
+            { port: 'inlet', speed: i < 12 ? 60 : -60, options: { displacement } },
+            { port: 'rail', speed: i < 12 ? -60 : 60, options: { displacement } },
+          ]
+        ).rail!;
+        const h = out.hose!;
+        const input = out.machines!.reduce((sum, m) => sum + m.hydraulicPower, 0) * dt;
+        if (previous !== undefined) {
+          const error = h.storedEnergy - previous + h.numericalLoss + h.lossPower * dt - input;
+          expect(Math.abs(error)).toBeLessThan(1e-9 * (Math.abs(input) + h.storedEnergy));
+        }
+        expect(h.numericalLoss).toBeGreaterThanOrEqual(0);
+        previous = h.storedEnergy;
+        state = out.next;
+        opened ||= Math.min(state.pressure, ...(state.hose!.pressures as number[])) < 2000;
+        turbulent ||= (4 * 850 * Math.abs(h.inletFlow)) / (Math.PI * 0.01 * 0.01) > 4000;
+      }
+      expect(opened).toBe(true);
+      expect(turbulent).toBe(true);
+    }
+  });
+
+  it('solves the momentum of a turbulent section that starts from rest', () => {
+    const area = Math.PI * 0.01 ** 2;
+    const out = stepHydraulicNetwork([], [], 0.01, {
+      options: {
+        supply: 2e7,
+        tank: 1e5,
+        volume: 1,
+        hose: {
+          length: 1,
+          diameter: 0.02,
+          sections: 1,
+          viscosity: 0.005,
+          turbulent: true,
+          roughness: 2e-4,
+          inletVolume: 1,
+        },
+      },
+      state: { spool: 0, pressure: 1e6, hose: { pressures: [2e6], flows: [0] } },
+      command: 0,
+    }).rail!;
+    const q = out.hose!.inletFlow;
+    const reynolds = (4 * 850 * q) / (Math.PI * 0.02 * 0.005);
+    expect(reynolds).toBeGreaterThan(4000);
+    const drop = (darcyFrictionFactor(reynolds, 0.01) * 50 * 850 * q * q) / (2 * area * area);
+    const head = out.hose!.inletPressure - out.next.pressure;
+    expect(((850 / area) * (q / 0.01) + drop) / head).toBeCloseTo(1, 10);
+    expect(out.hose!.lossPower / (drop * q)).toBeCloseTo(1, 10);
+  });
+
+  it('counts the valve loss once when a throttle line is present', () => {
+    const tank = 1e5,
+      dt = 0.001,
+      volume = 0.0005,
+      bulk = 1e9;
+    const run = (throttle?: HydraulicOptions['throttle']) => {
+      const pressures = [2e6, 2e6, ...(throttle ? [3e6] : [])];
+      return stepHydraulicNetwork(
+        [
+          {
+            options: { supply: 1.2e7, tank, ...(throttle && { throttle }) },
+            state: { spool: 0.8, pressures },
+            motion: { stroke: 0, speed: 0.05, command: 0.8 },
+          },
+        ],
+        [],
+        dt,
+        {
+          options: { volume, bulk, thermal: { heatCapacity: 2000, ambientTemperature: 300 } },
+          state: { spool: 0.9, pressure: 9e6 },
+          command: 0.9,
+        }
+      );
+    };
+    const { rail, results } = run({ volume: 4e-5, diameter: 2e-3 });
+    const { flows, next } = results[0]!;
+    const [piston, rod] = next.pressures as number[];
+    // Pump work becomes work on the chambers, rail compression and heat.
+    const chambers = (piston! - tank) * flows[0]! - (rod! - tank) * flows[1]!;
+    const end = rail!.next.pressure;
+    const compression =
+      ((volume / bulk) * ((end - tank) ** 2 - (9e6 - tank) ** 2 + (end - 9e6) ** 2)) / 2 / dt;
+    const heat = rail!.pumpPower - chambers - compression;
+    expect(rail!.thermal!.heatPower / heat).toBeCloseTo(1, 8);
+    expect(run().rail!.thermal!.heatPower).toBeCloseTo(rail!.thermal!.heatPower, 6);
+  });
+
+  it('reports linked pressure rates with the modulus of the final pressure', () => {
+    const cavitation = { vaporPressure: 2000, airFraction: 0.005 };
+    const options: HydraulicOptions = { supply: 1e7, tank: 1e5, hoses: [0, 0], cavitation };
+    const motion = { stroke: 0, speed: 0, command: 0 };
+    const { results } = stepHydraulicNetwork(
+      [
+        { options, state: { spool: 0, pressures: [6e5, 1e5] }, motion },
+        { options, state: { spool: 0, pressures: [1e3, 1e5] }, motion },
+      ],
+      [{ driveA: 0, chamberA: 'piston', driveB: 1, chamberB: 'piston', diameter: 5e-4 }],
+      0.001
+    );
+    const volume = (0.15 * Math.PI * 0.08 ** 2) / 4;
+    for (const { pressureRates, linkInflows, next } of results) {
+      const modulus = effectiveBulkModulus((next.pressures as number[])[0]!, 1.5e9, cavitation);
+      const rate = linkInflows[0]! / (volume * (1 / modulus + 1 / 3.15e10));
+      expect(pressureRates[0]! / rate).toBeCloseTo(1, 10);
+    }
+  });
+
+  it('balances atmospheric pressure on the rod when the circuit uses absolute pressures', () => {
+    const motion = { stroke: 0, speed: 0, command: 0 };
+    const state = { spool: 0, pressures: [101325, 101325] };
+    const force = (cavitation?: HydraulicOptions['cavitation']) =>
+      stepHydraulicActuator(
+        { supply: 1e7, tank: 1e5, ...(cavitation && { cavitation }) },
+        state,
+        motion,
+        0.001
+      ).force;
+    expect(force({})).toBeCloseTo(0, 9);
+    expect(force()).toBeCloseTo((101325 * Math.PI * 0.035 ** 2) / 4, 9);
   });
 
   it('matches Hagen-Poiseuille in laminar regime and Haaland Darcy-Weisbach in turbulent hose flow', () => {
@@ -487,6 +778,15 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(() => darcyFrictionFactor(0)).toThrow();
     expect(() => darcyFrictionFactor(-10)).toThrow();
     expect(() => darcyFrictionFactor(1e4, -0.01)).toThrow();
+    const oil = { heatCapacity: 2000, ambientTemperature: 300, viscositySensitivity: 0.02 };
+    const warm = { temperature: 320, generatedHeat: 0, rejectedHeat: 0 };
+    expect(() => effectiveViscosity(-0.04, 300, oil)).toThrow('viscosity');
+    expect(() => effectiveViscosity(0.04, Number.NaN, oil)).toThrow('temperature');
+    for (const dt of [0, -0.1, Number.NaN])
+      expect(() => stepHydraulicThermal(warm, oil, 100, dt)).toThrow('timestep');
+    expect(() => stepHydraulicThermal({ ...warm, generatedHeat: -1 }, oil, 100, 0.1)).toThrow(
+      'generatedHeat'
+    );
     expect(() => effectiveBulkModulus(1e5, 1.5e9, { airFraction: -0.01 })).toThrow();
     expect(() => effectiveBulkModulus(1e5, 1.5e9, { airFraction: 0.5 })).toThrow();
     expect(() => effectiveBulkModulus(1e5, 1.5e9, { polytropic: 0.5 })).toThrow();

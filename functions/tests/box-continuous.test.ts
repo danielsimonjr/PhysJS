@@ -10,6 +10,7 @@ import {
   createWorld,
   addBody,
   addCollider,
+  addJoint,
   addVoxelGrid,
   linkVoxelSurfaces,
   stepContinuous,
@@ -26,18 +27,12 @@ for (const dims of [2, 3] as const) {
   const bytes = load('ccd-callback');
   it(`keeps a solid ${dims}D voxel face when its linked neighbor is filtered out`, () => {
     const v = (x: number, y: number, z = 0) => [x, y, z].slice(0, dims);
-    const moverGroups = { membership: 1, filter: 1 };
-    const ignoredGroups = { membership: 2, filter: 2 };
     const positions = [false, true].map((linked) => {
       const w = createWorld({ dims, gravity: v(0, 0) });
       const left = addBody(w, { type: 'static', position: v(-1, 0) });
       const right = addBody(w, { type: 'static' });
-      const ignored = addVoxelGrid(w, left, [v(0, 0)], v(1, 1, 1), {
-        collisionGroups: ignoredGroups,
-      });
-      const target = addVoxelGrid(w, right, [v(0, 0)], v(1, 1, 1), {
-        collisionGroups: moverGroups,
-      });
+      const ignored = addVoxelGrid(w, left, [v(0, 0)], v(1, 1, 1));
+      const target = addVoxelGrid(w, right, [v(0, 0)], v(1, 1, 1));
       if (linked) linkVoxelSurfaces(w, ignored, target);
       const ball = addBody(w, {
         type: 'dynamic',
@@ -48,7 +43,15 @@ for (const dims of [2, 3] as const) {
         dims === 2
           ? { type: 'circle' as const, radius: 0.1 }
           : { type: 'sphere' as const, radius: 0.1 };
-      addCollider(w, ball, { shape, density: 1, collisionGroups: moverGroups });
+      addCollider(w, ball, { shape, density: 1 });
+      addJoint(w, {
+        type: 'spring',
+        bodyA: left,
+        bodyB: ball,
+        stiffness: 0,
+        damping: 0,
+        collideConnected: false,
+      });
       stepContinuous(w, 0.04, { mode: 'deferred' });
       return getPosition(w, ball)[0]!;
     });

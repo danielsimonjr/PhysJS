@@ -1,0 +1,45 @@
+{
+  "usage": "createParallelStepper(workers, options)",
+  "definition": "Create an asynchronous world stepper that can dispatch solver work to dedicated workers or message ports.",
+  "details": [
+    "Pass a nonempty list of distinct workers or message ports. The caller handles the workers' lifecycle.",
+    "With only one port, constraint solving stays local. The report distinguishes constraint jobs from collision jobs.",
+    "Do not overlap steps on the same world. The stepper reads and applies worker results to a private trial before publishing it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createParallelStepper, createWorld, addBody, addCollider, runPhysicsJob, getPosition, step } from '@danielsimonjr/physjs';\nimport { MessageChannel } from 'node:worker_threads';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Use a message port and await a step of an empty world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst { port1, port2 } = new MessageChannel();\ntry {\n  const advance = createParallelStepper([port1]);\n  const report = await advance(world, 0.25);\n  assert.equal(world.time, 0.25);\n  assert.equal(report.jobs, 0);\n  console.log(world.time, report.jobs);\n} finally {\n  port1.close();\n  port2.close();\n}",
+      "output": "0.25 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Dispatch two constraint islands across two message ports. The receivers call the physics job handler in the same process.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (const x of [0, 10]) {\n  const ground = addBody(world, { type: 'static', position: [x, 0] });\n  const body = addBody(world, { type: 'dynamic', position: [x, 1.5] });\n  addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n}\nconst channels = [new MessageChannel(), new MessageChannel()];\ntry {\n  for (const { port2 } of channels) {\n    port2.on('message', (job) => port2.postMessage(runPhysicsJob(job)));\n  }\n  const advance = createParallelStepper(channels.map(({ port1 }) => port1));\n  const report = await advance(world, 0.125);\n  assert.equal(report.islands, 2);\n  assert.ok(report.rows > 0);\n  assert.equal(report.jobs, 2);\n  console.log(report.islands, report.jobs);\n} finally {\n  for (const { port1, port2 } of channels) {\n    port1.close();\n    port2.close();\n  }\n}",
+      "output": "2 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With two constraint islands and one port, solve locally and compare both body positions with a discrete step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodies = [];\nfor (const x of [0, 10]) {\n  const ground = addBody(world, { type: 'static', position: [x, 0] });\n  const body = addBody(world, { type: 'dynamic', position: [x, 1.5] });\n  addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n  bodies.push(body);\n}\nconst comparison = structuredClone(world);\nconst { port1, port2 } = new MessageChannel();\ntry {\n  const advance = createParallelStepper([port1]);\n  const report = await advance(world, 0.125);\n  step(comparison, 0.125);\n  assert.equal(report.islands, 2);\n  assert.ok(report.rows > 0);\n  assert.equal(report.jobs, 0);\n  for (const body of bodies) {\n    assert.deepEqual(getPosition(world, body), getPosition(comparison, body));\n  }\n  console.log(report.islands, report.jobs);\n} finally {\n  port1.close();\n  port2.close();\n}",
+      "output": "2 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject the same port twice in a worker list.",
+      "input": "const { port1, port2 } = new MessageChannel();\ntry {\n  assert.throws(() => createParallelStepper([port1, port1]), RangeError);\n  console.log('duplicate port rejected');\n} finally {\n  port1.close();\n  port2.close();\n}",
+      "output": "duplicate port rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "runPhysicsJob",
+    "step",
+    "stepWithReports"
+  ]
+}

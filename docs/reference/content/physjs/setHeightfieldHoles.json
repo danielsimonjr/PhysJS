@@ -1,0 +1,45 @@
+{
+  "usage": "setHeightfieldHoles(world, handle, holes)",
+  "definition": "Replace the hole mask of a live heightfield, or clear it with `undefined`.",
+  "details": [
+    "Each mask entry describes a cell. A planar heightfield uses a flat mask and a spatial heightfield uses rows of cells.",
+    "A hole omits cell collider parts. The function rebuilds the parts using the new mask.",
+    "Passing `undefined` removes the explicit hole mask. Cells still need valid height samples to produce colliders."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { setHeightfieldHoles, createWorld, addBody, addHeightfield, getHeightfieldColliders, hasHeightfield } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove the first of two planar cell colliders.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nsetHeightfieldHoles(world, field, [true, false]);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 1);\nconsole.log(parts.length);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "For a spatial heightfield made from two rows of samples, use a mask row for the row of cells.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [[0, 0, 0], [0, 0, 0]]);\nsetHeightfieldHoles(world, field, [[true, false]]);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 2);\nconsole.log(parts.length);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Clear a mask to restore the missing cell without replacing the heightfield handle.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nsetHeightfieldHoles(world, field, [true, false]);\nsetHeightfieldHoles(world, field, undefined);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 2);\nassert.equal(hasHeightfield(world, field), true);\nconsole.log(parts.length);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A planar mask must have one entry per cell.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nassert.throws(() => setHeightfieldHoles(world, field, [true]), RangeError);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 2);\nconsole.log(parts.length);",
+      "output": "2",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "addHeightfield",
+    "getHeightfieldColliders",
+    "setHeightfieldHeights"
+  ]
+}

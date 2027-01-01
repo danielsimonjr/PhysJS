@@ -294,7 +294,8 @@ export function composeTransmissionNetworks(
           sum += term;
           noise += rounding * Math.abs(term);
         }
-        return Math.abs(sum) <= noise ? 0 : checkedFinite('composed matrix entry', sum);
+        // Check first: an overflowed sum is not larger than an overflowed noise bound.
+        return Math.abs(checkedFinite('composed matrix entry', sum)) <= noise ? 0 : sum;
       })
     );
     // Effective joint offset: q_eff = q_prev + R_prevAligned^+ * q_next.
@@ -521,6 +522,8 @@ export function commandUrdfTransmissionNetwork(
               return x;
             });
           })();
+    // Bound of the rounding error in a sum of products. A larger residual is a real effort.
+    const rounding = 8 * c.m * Number.EPSILON;
     for (let i = 0; i < c.n; i++) {
       const eff = mapped[i]!.effort;
       const jointLimit = Math.min(
@@ -530,7 +533,10 @@ export function commandUrdfTransmissionNetwork(
       // Opposing actuators can leave rounding noise in place of zero. It must not saturate a
       // cap. Only the terms of this joint set the scale: another channel can be far larger.
       // Scale each term first, because the plain sum of the magnitudes can overflow.
-      const noise = c.r.reduce((sum, row, k) => sum + 1e-12 * Math.abs(row[i]! * requested[k]!), 0);
+      const noise = c.r.reduce(
+        (sum, row, k) => sum + rounding * Math.abs(row[i]! * requested[k]!),
+        0
+      );
       if (Math.abs(eff) > noise) effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
     }
     if (actuatorCaps) {

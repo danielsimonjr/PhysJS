@@ -501,6 +501,33 @@ describe('General N x M URDF transmission networks', () => {
     for (const [i, x] of [15, -10, 10].entries()) expect(efforts[i]!).toBeCloseTo(x, 9);
   });
 
+  it('limits a small real effort that remains between large opposing actuators', () => {
+    const net = createTransmissionNetwork({
+      name: 'residual',
+      joints: ['j1'],
+      actuators: ['a1', 'a2'],
+      matrix: [[1], [1]],
+    });
+    const efforts = commandUrdfTransmissionNetwork(load(), net, {
+      mode: 'effort',
+      target: [1e12, -1e12 + 1],
+      maxJointEffort: [0.5],
+    })!;
+    expect(efforts[0]!).toBeCloseTo(5e11, 2);
+    expect(efforts[0]! + efforts[1]!).toBeCloseTo(0.5, 3);
+  });
+
+  it('refuses a composed reduction that overflows', () => {
+    const stage = (joints: string[], actuators: string[], matrix: number[][]) =>
+      createTransmissionNetwork({ name: 'stage', joints, actuators, matrix });
+    expect(() =>
+      composeTransmissionNetworks('chain', [
+        stage(['j'], ['p'], [[1e200]]),
+        stage(['p'], ['a1', 'a2'], [[1e200], [1]]),
+      ])
+    ).toThrow('composed matrix entry');
+  });
+
   it('scales by a saturated joint when another channel is many orders larger', () => {
     const net = createTransmissionNetwork({
       name: 'mixed',

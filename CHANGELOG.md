@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Character sweeps use face normals to order simultaneous slope hits.
 - Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
 - The multibody contact solver throws a `RangeError` when a bounded impulse search fails to converge.
 - The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.

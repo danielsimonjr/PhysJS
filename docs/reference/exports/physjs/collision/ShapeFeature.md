@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/projection.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/projection.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/projection.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/projection.ts#L11)
 
 **Usage**
 
@@ -43,13 +43,13 @@ interface ShapeFeature
 
 ## See Also
 
-[`SurfaceProjection`](SurfaceProjection.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md) · [`castShapePair`](castShapePair.md)
+[`SurfaceProjection`](SurfaceProjection.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md) · [`BodyMoverOptions`](BodyMoverOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/projection.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/projection.ts#L11)
+- Source [`functions/src/collision/projection.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/projection.ts#L11)
 
 <!-- END GENERATED -->

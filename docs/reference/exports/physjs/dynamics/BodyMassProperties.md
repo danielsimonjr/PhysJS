@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/dynamics/mass-properties.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/mass-properties.ts#L10)
 
 **Usage**
 
@@ -28,6 +28,7 @@ import type { BodyMassProperties } from '@danielsimonjr/physjs';
 - The names with `effective` include the axis locks of the body. The other names do not.
 - The vectors and matrices have 3 axes in 3-D. In 2-D the translation part has 2 axes and the rotation part has 1 axis, about z.
 - Contacts and joints are not included.
+- `rawInertiaTensor` is optional. The property is absent, not `undefined`, when the body has no authored tensor.
 
 ### TypeScript signatures
 
@@ -38,19 +39,21 @@ interface BodyMassProperties
 ## Public Members
 
 <a id="member-mass"></a>
-- `readonly mass: number` — Mass in kg. `Infinity` for a static or kinematic body.
+- `readonly mass: number` — Mass in kg. `Infinity` for a static or kinematic body, and for a dynamic body without a finite mass.
 <a id="member-inversemass"></a>
 - `readonly inverseMass: number` — `1 / mass`, in 1/kg. 0 for an infinite mass.
 <a id="member-effectiveinversemass"></a>
 - `readonly effectiveInverseMass: number[]` — One value in 1/kg for each world translation axis. A locked axis has 0.
 <a id="member-principalinertia"></a>
-- `readonly principalInertia: number[]` — Principal moments in the frame of `getRotation`, in kg m^2. With `massFrame: 'automatic'` this frame can differ from the authored frame. The array has 3 values in 3-D, 1 value in 2-D.
+- `readonly principalInertia: number[]` — Principal moments in the frame of `getRotation`, in kg m^2. With `massFrame: 'automatic'`, `inertiaTensor` or `setMassProperties`, this frame can differ from the authored frame. The array has 3 values in 3-D, 1 value in 2-D.
 <a id="member-inverseprincipalinertia"></a>
 - `readonly inversePrincipalInertia: number[]` — Reciprocals of the principal moments, in 1/(kg m^2). An infinite moment gives 0.
 <a id="member-effectiveworldinverseinertia"></a>
 - `readonly effectiveWorldInverseInertia: number[][]` — World-frame inverse inertia `R I^-1 R^T` with locked axes removed, as rows then columns, in 1/(kg m^2).
 <a id="member-effectiveangularinertia"></a>
 - `readonly effectiveAngularInertia: number[][]` — Pseudoinverse of `effectiveWorldInverseInertia` on the axes that can turn, in kg m^2. An axis without response has 0.
+<a id="member-rawinertiatensor"></a>
+- `readonly rawInertiaTensor?: number[][]` — Optional. The authored 3 x 3 inertia tensor in body coordinates, as rows, in kg m^2, made symmetric. A 3-D body has it after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. A type change, a removal and a mass computation from the colliders clear it.
 
 ## Examples
 
@@ -104,11 +107,29 @@ console.log(principalInertia, [m.length, m[0].length]);
 [1,2,4] [3,3]
 ```
 
+A body with an `inertiaTensor` has the authored rows in `rawInertiaTensor`. Its principal moments are 1, 2 and 4 kg m^2.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];
+const body = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });
+const { rawInertiaTensor, principalInertia } = getBodyMassProperties(world, body);
+const moments = principalInertia.toSorted((a, b) => a - b);
+assert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 3, 1], [0, 1, 3]]);
+assert.ok([1, 2, 4].every((x, i) => Math.abs(moments[i] - x) < 1e-9));
+console.log(rawInertiaTensor, moments.map((x) => x.toFixed(6)));
+```
+**Out[3]=**
+```text
+[[1,0,0],[0,3,1],[0,1,3]] ["1.000000","2.000000","4.000000"]
+```
+
 ### Properties and Relations
 
 A rotation lock changes the `effective` values only. The principal moment stays 4 kg m^2 and the effective response is 0.
 
-**In[3]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [4] });
@@ -118,7 +139,7 @@ assert.deepEqual(principalInertia, [4]);
 assert.deepEqual(effectiveWorldInverseInertia, [[0]]);
 console.log(principalInertia, effectiveWorldInverseInertia);
 ```
-**Out[3]=**
+**Out[4]=**
 ```text
 [4] [[0]]
 ```
@@ -127,7 +148,7 @@ console.log(principalInertia, effectiveWorldInverseInertia);
 
 The record does not follow the body. It still shows 1 kg after the mass changes to 5 kg.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
@@ -137,9 +158,27 @@ const masses = [record.mass, getMass(world, body)];
 assert.deepEqual(masses, [1, 5]);
 console.log(masses);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 [1,5]
+```
+
+`rawInertiaTensor` is not in each record. Three moments that can be inverted give no tensor. The singular moments `[1, 0, 4]` give a tensor with the diagonal 1, 0, 4.
+
+**In[6]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });
+const ordinary = getBodyMassProperties(world, body);
+setMassProperties(world, body, 1, [1, 0, 4]);
+const { rawInertiaTensor } = getBodyMassProperties(world, body);
+assert.equal('rawInertiaTensor' in ordinary, false);
+assert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 0, 0], [0, 0, 4]]);
+console.log('rawInertiaTensor' in ordinary, rawInertiaTensor);
+```
+**Out[6]=**
+```text
+false [[1,0,0],[0,0,0],[0,0,4]]
 ```
 
 ## See Also
@@ -153,6 +192,6 @@ See [`getBodyMassProperties`](getBodyMassProperties.md), which returns this reco
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/dynamics/mass-properties.ts#L10)
+- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/mass-properties.ts#L10)
 
 <!-- END GENERATED -->

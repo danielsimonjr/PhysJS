@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L54)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:96`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L96)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface ThermalOptions
 <a id="member-boundaries"></a>
 - `readonly boundaries?: readonly ThermalBoundary[]` — *Unverified: no doc comment*
 <a id="member-capacitymodel"></a>
-- `readonly capacityModel?: "consistent" | "lumped"` — Equal shares per element node by default.
+- `readonly capacityModel?: "consistent" | "lumped"` — Defaults to `'lumped'` for linear-only meshes and `'consistent'` when any order-2 (`tet10`, `hex20`) element is present. Explicit `'lumped'` is rejected on order-2 meshes.
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface ThermalOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L54)
+- Source [`functions/src/continuum/thermal.ts#L96`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L96)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soil.ts#L85)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soil.ts#L94)
 
 **Usage**
 
@@ -46,6 +46,10 @@ interface SoilSample
 - `rut: number` — *Unverified: no doc comment*
 <a id="member-shear"></a>
 - `shear: number[]` — Accumulated shear displacement in world axes, m.
+<a id="member-mixdepth"></a>
+- `mixDepth?: number` — Surface mixed-zone thickness in m (present when layerMixing is enabled).
+<a id="member-composition"></a>
+- `composition?: number[]` — Material volume fractions at the surface (present when layerMixing is enabled).
 
 ## See Also
 
@@ -56,6 +60,6 @@ interface SoilSample
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soil.ts#L85)
+- Source [`functions/src/soil.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soil.ts#L94)
 
 <!-- END GENERATED -->

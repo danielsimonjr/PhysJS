@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soil.ts#L68)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soil.ts#L73)
 
 **Usage**
 
@@ -46,6 +46,10 @@ interface Soil
 - `readonly pressure: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-shear"></a>
 - `readonly shear: Float64Array<ArrayBufferLike>` — One signed X,Z pair of shear displacements per cell.
+<a id="member-mixdepth"></a>
+- `readonly mixDepth?: Float64Array<ArrayBufferLike>` — Active surface mixed-zone thickness per cell in m (present when layerMixing is enabled).
+<a id="member-composition"></a>
+- `readonly composition?: Float64Array<ArrayBufferLike>` — Row-major per-cell material volume fractions (length count * materials.length, present when layerMixing is enabled).
 <a id="member-active"></a>
 - `readonly active: Set<number>` — Indices touched by the last footprint batch.
 <a id="member-time"></a>
@@ -53,13 +57,13 @@ interface Soil
 
 ## See Also
 
-[`applySoil`](applySoil.md) · [`createSoil`](createSoil.md) · [`PrescribedFootprint`](PrescribedFootprint.md) · [`previewSoil`](previewSoil.md) · [`previewSoilWheels`](previewSoilWheels.md) · [`SoilContact`](SoilContact.md)
+[`applySoil`](applySoil.md) · [`createSoil`](createSoil.md) · [`PrescribedFootprint`](PrescribedFootprint.md) · [`previewSoil`](previewSoil.md) · [`previewSoilWheels`](previewSoilWheels.md) · [`soilComposition`](soilComposition.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soil.ts#L68)
+- Source [`functions/src/soil.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soil.ts#L73)
 
 <!-- END GENERATED -->

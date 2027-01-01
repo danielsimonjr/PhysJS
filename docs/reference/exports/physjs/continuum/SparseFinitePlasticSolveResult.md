@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/finite-plastic.ts#L49)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/finite-plastic.ts#L50)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type SparseFinitePlasticSolveResult = SparsePlasticSolveResult;
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/finite-plastic.ts#L49)
+- Source [`functions/src/continuum/finite-plastic.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/finite-plastic.ts#L50)
 
 <!-- END GENERATED -->

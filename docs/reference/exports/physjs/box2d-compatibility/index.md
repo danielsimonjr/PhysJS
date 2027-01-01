@@ -4,13 +4,14 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-64 public exports in category **Box2D Compatibility**.
+65 public exports in category **Box2D Compatibility**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
 | [`applyWind`](applyWind.md) | function | Add projected pressure loads for the next step and return their world application points. |
 | [`box3DContactHooks`](box3DContactHooks.md) | function | Create step hooks for Box3D-style hull and terrain contact patches. Rebuild after adding or removing mesh members. Vertex edits preserve mem |
 | [`Box3DContactOptions`](Box3DContactOptions.md) | interface | Live Box3D rigid contact controls. A mesh is one group of triangle handles. |
+| [`Box3DMixCallback`](Box3DMixCallback.md) | type | Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches. |
 | [`BoxBodyCastOptions`](BoxBodyCastOptions.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyEvent`](BoxBodyEvent.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyFrame`](BoxBodyFrame.md) | interface | Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. |

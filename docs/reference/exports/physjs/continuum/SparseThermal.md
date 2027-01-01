@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:108`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L108)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:140`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L140)
 
 **Usage**
 
@@ -47,7 +47,7 @@ interface SparseThermal
 <a id="member-rest"></a>
 - `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-elements"></a>
-- `readonly elements: readonly ElementData[]` — *Unverified: no doc comment*
+- `readonly elements: readonly ScalarElementData[]` — *Unverified: no doc comment*
 <a id="member-load"></a>
 - `readonly load: Float64Array<ArrayBufferLike>` — Mutable input powers, W per node.
 <a id="member-reaction"></a>
@@ -57,7 +57,7 @@ interface SparseThermal
 <a id="member-rate"></a>
 - `readonly rate: Float64Array<ArrayBufferLike>` — Average temperature rates over the last step, K/s.
 <a id="member-boundaries"></a>
-- `readonly boundaries: readonly BoundaryData[]` — *Unverified: no doc comment*
+- `readonly boundaries: readonly ScalarBoundaryData[]` — *Unverified: no doc comment*
 <a id="member-steadysupported"></a>
 - `readonly steadySupported: boolean` — False if any connected component lacks a fixed node or convective surface.
 <a id="member-temperature"></a>
@@ -78,6 +78,6 @@ interface SparseThermal
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L108`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L108)
+- Source [`functions/src/continuum/thermal.ts#L140`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L140)
 
 <!-- END GENERATED -->

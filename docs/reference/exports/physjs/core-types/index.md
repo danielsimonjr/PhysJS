@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-58 public exports in category **Core Types**.
+62 public exports in category **Core Types**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -31,10 +31,14 @@
 | [`ContactPoint`](ContactPoint.md) | interface | One point of a contact manifold. |
 | [`ConvexPolyhedronShape`](ConvexPolyhedronShape.md) | interface | Solid convex hull of at least four noncoplanar local points. |
 | [`CylinderShape`](CylinderShape.md) | interface | Local +Y axis, centred on its mass centroid. |
+| [`GroupMask`](GroupMask.md) | type | Unsigned 32-bit integer or unsigned 64-bit bigint bitmask. |
 | [`HalfSpace2dShape`](HalfSpace2dShape.md) | interface | Closed half-plane through the local origin, with a two-component outward normal. |
 | [`HalfSpaceShape`](HalfSpaceShape.md) | interface | Closed half-space through the local origin. The normal points into free space. |
+| [`HeightfieldHandle`](HeightfieldHandle.md) | type | Opaque handle to a live editable 2D or 3D heightfield on a body. |
+| [`HeightfieldMaterial`](HeightfieldMaterial.md) | type | Material properties applied to one or more heightfield cells. |
+| [`HeightfieldRecord`](HeightfieldRecord.md) | interface | Stored state of a live 2D or 3D heightfield attached to a body. |
 | [`HitEvent`](HitEvent.md) | interface | A solved impact, reported at the fastest approaching point of a manifold. |
-| [`InteractionGroups`](InteractionGroups.md) | interface | Both unsigned 32-bit masks must accept the other collider's membership. |
+| [`InteractionGroups`](InteractionGroups.md) | interface | Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number` (`0..0xffffffff`) or an unsigned 64-bit `bigint` (`0n..0xff |
 | [`JointAxisControl`](JointAxisControl.md) | interface | Control settings for a single joint axis. |
 | [`JointAxisControls`](JointAxisControls.md) | type | Per-axis control settings for a joint. |
 | [`JointAxisMotor`](JointAxisMotor.md) | interface | A bounded speed command or implicit spring-damper for one coordinate. |

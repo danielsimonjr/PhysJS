@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:461`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/scenario-snapshot.ts#L461)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:495`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario-snapshot.ts#L495)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario-snapshot.ts#L461`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/scenario-snapshot.ts#L461)
+- Source [`functions/src/scenario-snapshot.ts#L495`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario-snapshot.ts#L495)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:421`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/shape-pair.ts#L421)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:421`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L421)
 
 **Usage**
 
@@ -29,7 +29,8 @@ import { timeOfImpact } from '@danielsimonjr/physjs';
 - `endRotation` is exclusive with `angularDisplacement`, `tangents` and `trajectory`. `tangents` and `trajectory` are exclusive with each other in the same motion. `pivot` is the initial centre of rotation in world coordinates and defaults to `position`.
 - `maxFraction` ends the closed search interval in `[0,1]` and defaults to one. The returned `fraction` is always a fraction of the full motion, not of the shortened interval. A contact beyond `maxFraction` returns `undefined`.
 - `targetDistance` sets the desired non-negative gap in metres reached at first approach (default 0, touching). `linearSlop` is the Box-style core clearance in metres, typically 0.005; it is exclusive with `targetDistance`. Its target separation is `max(linearSlop - radii, -linearSlop)`, where `radii` is the sum of the two sweep radii, so rounded shapes stop at a small overlap. A final pose within `linearSlop / 4` of that target also counts as a hit.
-- `stopAtPenetration` defaults to true and returns an initial touch or penetration even when the pair is stationary or separating. When it is false, an initial contact that is not closing is ignored. Shapes on straight paths with fixed orientations then return `undefined`. For a rotating or curved motion the search continues and can return a later impact.
+- `stopAtPenetration` defaults to true and returns an initial touch or penetration even when the pair is stationary or separating. When it is false, an initial contact that is closing still returns fraction 0, and an initial contact that is not closing is ignored. Shapes on straight paths with fixed orientations then return `undefined`. For a rotating or curved motion the search continues: it ignores the contact while the shapes separate, and it can return a later hit when they close again, either after they were apart or while they still overlap.
+- With `stopAtPenetration: false`, a later hit after an initial penetration is not always the first return contact. The search can step over the part of the path where the shapes are apart. It can then report a later pose that already overlaps, with a negative `separation` and `initialOverlap` false, or miss the return and give `undefined`. If the return matters, start a second query from a pose where the shapes are apart.
 - The result adds `fraction` and `initialOverlap` to the `ShapeDistance` fields: `distance` (unsigned, metres, zero on contact or penetration), `separation` (signed gap), `normal` (world unit vector from A toward B) and `pointA`/`pointB` (world witnesses at the time of impact). `initialOverlap` is true only for initial penetration beyond the collision tolerance of 1e-9 m, independent of `targetDistance`.
 - The search is iterative, so compare results with a tolerance. If you swap the arguments, the fraction agrees within that tolerance. When the closest points are unique, the witnesses swap and `normal` flips. Parallel faces, edges or capsules can give other witnesses. Cores that coincide at the start, such as concentric circles, are an exception, because they have no unique normal. The spin of a ball about its own centre does not change the impact.
 - `cache` accepts a `SimplexCache` reused across samples and successive queries. A query that throws leaves the supplied cache unchanged; a completed query updates it, also when the shapes miss.
@@ -228,11 +229,51 @@ console.log(gap < 1e-9);
 true
 ```
 
+A spinning cube starts 0.3 m deep in a block and moves away. By default the query stops at fraction 0 with `initialOverlap` true. With `stopAtPenetration: false` the separating overlap is ignored until the cube is clear, and the result is `undefined`.
+
+**In[10]:=**
+```ts
+const block = { shape: { type: 'box', halfExtents: [1, 1, 1] } };
+const cube = { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, position: [1.2, 0, 0], displacement: [1, 0, 0], angularDisplacement: [0, 0, 1.5] };
+const stopped = timeOfImpact(cube, block);
+const ignored = timeOfImpact(cube, block, { stopAtPenetration: false });
+assert.equal(stopped.fraction, 0);
+assert.equal(stopped.initialOverlap, true);
+assert.ok(Math.abs(stopped.separation + 0.3) < 1e-9);
+assert.equal(ignored, undefined);
+console.log(stopped.fraction, stopped.initialOverlap, stopped.separation.toFixed(4));
+console.log(ignored);
+```
+**Out[10]=**
+```text
+0 true -0.3000
+undefined
+```
+
+Two circles touch at the start. The first one moves away on a curved path and comes back. By default the result is the touch at fraction 0. With `stopAtPenetration: false` it is the return contact, at the root (13 - sqrt(89)) / 4 of the path equation.
+
+**In[11]:=**
+```ts
+const ball = { type: 'circle', radius: 0.5 };
+const loop = { shape: ball, position: [1, 0], displacement: [-0.2, 0], tangents: { linear: [[2, 0], [-2, 0]] } };
+const start = timeOfImpact(loop, { shape: ball });
+const later = timeOfImpact(loop, { shape: ball }, { stopAtPenetration: false });
+const expected = (13 - Math.sqrt(89)) / 4;
+assert.equal(start.fraction, 0);
+assert.ok(Math.abs(later.fraction - expected) < 1e-6);
+assert.equal(later.initialOverlap, false);
+console.log(start.fraction, later.fraction.toFixed(4), later.initialOverlap);
+```
+**Out[11]=**
+```text
+0 0.8915 false
+```
+
 ### Possible Issues
 
 Invalid option values throw before the solve with the documented error types.
 
-**In[10]:=**
+**In[12]:=**
 ```ts
 const ball = { type: 'circle', radius: 0.5 };
 const a = { shape: ball, position: [0, 0] };
@@ -265,7 +306,7 @@ assert.deepEqual(messages, [
   'stopAtPenetration must be boolean',
 ]);
 ```
-**Out[10]=**
+**Out[12]=**
 ```text
 RangeError
 RangeError
@@ -279,7 +320,7 @@ TypeError
 
 Conflicting rotation fields, non-finite motion vectors and two half-spaces throw RangeError.
 
-**In[11]:=**
+**In[13]:=**
 ```ts
 const ball = { type: 'circle', radius: 0.2 };
 const a = { shape: ball, position: [0, 0], displacement: [1, 0] };
@@ -300,7 +341,7 @@ const half = { type: 'halfSpace2d', normal: [0, 1] };
 attempt({ shape: half }, { shape: half });
 assert.deepEqual(names, ['RangeError', 'RangeError', 'RangeError', 'RangeError']);
 ```
-**Out[11]=**
+**Out[13]=**
 ```text
 RangeError
 RangeError
@@ -308,9 +349,9 @@ RangeError
 RangeError
 ```
 
-With stopAtPenetration false a stationary touch is discarded, but a closing touch still hits at fraction 0. An interval of zero length returns undefined for a separated pair.
+With stopAtPenetration false a stationary touch is discarded, but a closing touch still hits at fraction 0, and so does a penetration that gets deeper. An interval of zero length returns undefined for a separated pair.
 
-**In[12]:=**
+**In[14]:=**
 ```ts
 const ball = { type: 'circle', radius: 0.5 };
 const a = { shape: ball, position: [0, 0] };
@@ -318,22 +359,55 @@ const b = { shape: ball, position: [1, 0] };
 const touch = timeOfImpact(a, b);
 const still = timeOfImpact(a, b, { stopAtPenetration: false });
 const closing = timeOfImpact({ ...a, displacement: [1, 0] }, b, { stopAtPenetration: false });
+const deeper = timeOfImpact({ ...a, displacement: [0.2, 0] }, { shape: ball, position: [0.75, 0] }, { stopAtPenetration: false });
 const apart = timeOfImpact(a, { shape: ball, position: [4, 0] }, { maxFraction: 0 });
 assert.equal(touch.fraction, 0);
 assert.equal(still, undefined);
 assert.equal(closing.fraction, 0);
 assert.equal(apart, undefined);
+assert.equal(deeper.fraction, 0);
+assert.ok(Math.abs(deeper.separation + 0.25) < 1e-9);
 console.log(typeof touch);
 console.log(still);
 console.log(closing.fraction);
 console.log(apart);
+console.log(deeper.fraction);
 ```
-**Out[12]=**
+**Out[14]=**
 ```text
 object
 undefined
 0
 undefined
+0
+```
+
+After an initial penetration, the later hit can be late. This circle starts 0.25 m deep, which the default query reports at fraction 0. It then clears the other circle and touches it again at fraction (2 + sqrt(2)) / 4, about 0.8536. The query reports a later fraction, with the shapes already overlapped. A second query over the second half of the path starts clear and finds the correct contact.
+
+**In[15]:=**
+```ts
+const ball = { type: 'circle', radius: 0.5 };
+const loop = { shape: ball, position: [0.75, 0], tangents: { linear: [[2, 0], [-2, 0]] } };
+const start = timeOfImpact(loop, { shape: ball });
+const late = timeOfImpact(loop, { shape: ball }, { stopAtPenetration: false });
+const expected = (2 + Math.SQRT2) / 4;
+assert.equal(start.fraction, 0);
+assert.ok(Math.abs(start.separation + 0.25) < 1e-9);
+assert.ok(late.fraction > expected + 0.01);
+assert.ok(late.separation < -0.01);
+assert.equal(late.initialOverlap, false);
+// The same path from fraction 0.5 to 1. The endpoint derivatives scale with the half length.
+const back = { shape: ball, position: [1.25, 0], displacement: [-0.5, 0], tangents: { linear: [[0, 0], [-1, 0]] } };
+const hit = timeOfImpact(back, { shape: ball });
+const fraction = 0.5 + 0.5 * hit.fraction;
+assert.ok(Math.abs(fraction - expected) < 1e-6);
+console.log(late.fraction > expected, late.separation < 0, late.initialOverlap);
+console.log(fraction.toFixed(4));
+```
+**Out[15]=**
+```text
+true true false
+0.8536
 ```
 
 ## See Also
@@ -347,6 +421,6 @@ See [`castShapePair`](castShapePair.md) for fixed-orientation sweeps in seconds 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L421`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/shape-pair.ts#L421)
+- Source [`functions/src/collision/shape-pair.ts#L421`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L421)
 
 <!-- END GENERATED -->

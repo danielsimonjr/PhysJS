@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/sparse-solver.ts#L50)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/sparse-solver.ts#L50)
 
 **Usage**
 
@@ -58,6 +58,6 @@ interface SparseSolveReport
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-solver.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/sparse-solver.ts#L50)
+- Source [`functions/src/continuum/sparse-solver.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/sparse-solver.ts#L50)
 
 <!-- END GENERATED -->

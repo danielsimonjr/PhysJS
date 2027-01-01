@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/terrain.ts#L110)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:160`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/terrain.ts#L160)
 
 **Usage**
 
@@ -25,10 +25,11 @@ import { triangleMesh } from '@danielsimonjr/physjs';
 ## Details
 
 - `vertices` is a plain array of at least three `[x, y, z]` points in metres. Each point can be a plain array or a typed array. `indices` is a flat zero-based list, plain or typed, whose length is a positive multiple of three. Each index must be a safe integer in `[0, vertices.length)`. The function copies the coordinates, so a later change of the input arrays does not change the descriptors.
-- The vertex order of a triple `(a, b, c)` sets the winding normal `(b - a) x (c - a)`. A triangle is two-sided: a ray can hit it from either side, and the hit normal faces the ray origin whatever the winding.
+- The vertex order of a triple `(a, b, c)` sets the winding normal `(b - a) x (c - a)`. By default a triangle is two-sided: a ray can hit it from either side, and the hit normal faces the ray origin whatever the winding. With `oneSided: true`, only the front side is solid, which is the side that the winding normal points to. A ray, a shape query or a contact from the back is ignored. A `oneSided` value that is not a boolean throws a `TypeError`.
+- `fixInternalEdges: true` is for a mesh that bodies slide over. Faces with this option on the same body are neighbours when they share an edge or a vertex and have the same contact skin, one-sided setting and masks. A contact at a flat or concave shared edge then never gets a sideways normal, and only one face reports a contact on a convex edge. A pair with a sensor does not use this option.
 - Each descriptor stores its triangle centred on the vertex mean: `offset` is the mean of the three vertices in body coordinates, and `shape.vertices` are relative to `offset`. Each descriptor has `density: 1` and `contributesMass: false`, so the attached faces do not change the mass or the inertia of the body. The builder sets no `rotation`, so the faces attach with the identity rotation.
-- The `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `triangleMesh` does not validate these options. The attach call, such as `addColliders`, validates them. Use `setColliderMaterial` or `setSensor` to change one face after the attach call.
-- Each index triple gives a separate descriptor with its own copy of its vertices, so the result holds no shared-vertex connectivity. Repeated or overlapping triples stay as separate faces. `heightfield` calls `triangleMesh` with a generated grid. `addTriangleMesh` attaches the faces and returns a binding that keeps the indices for `setTriangleMeshVertices`. `setTerrainGeometry` applies new descriptors to live faces and keeps their handles.
+- The other `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `youngModulus`, `poissonRatio`, `adhesion`, `userMaterialId`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `triangleMesh` does not validate these `SurfaceOptions`. The attach call, such as `addColliders`, validates them. Use `setColliderMaterial` or `setSensor` to change one face after the attach call.
+- Each index triple gives a separate descriptor with its own copy of its vertices, so the result holds no shared-vertex connectivity. Repeated or overlapping triples stay as separate faces. `heightfield` gives the same faces for a grid, and it can also omit cells and give each cell its own material. `addTriangleMesh` attaches the faces and returns a binding that keeps the indices for `setTriangleMeshVertices`. `setTerrainGeometry` applies new descriptors to live faces and keeps their handles.
 - Vertex errors: a `vertices` value that is not an array or has fewer than three points throws `RangeError: expected at least 3 vertices`. A point of the wrong length throws a `TypeError` and a non-finite component throws a `RangeError`, and both messages name `vertices[i]`. Every vertex is checked, also one that no triple uses.
 - Index errors: an empty list, or a length that is not a multiple of three, throws `RangeError: expected complete triangle index triples`. An index that is negative, out of range or not a safe integer throws `RangeError: invalid vertex index at i`, where `i` is the position in `indices`. A triple whose vertices are collinear or repeated throws `RangeError: triangle requires three non-collinear vertices`.
 - The function takes no world. The `triangle` shape is 3-D, so an attach call in a 2-D world throws `RangeError: triangle is a 3-D shape; this world is 2-D`. In a 2-D world, use `chain2d`.
@@ -36,7 +37,7 @@ import { triangleMesh } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function triangleMesh(vertices: readonly NumericInput[], indices: NumericInput, options?: SurfaceOptions): ColliderDescriptor[]
+function triangleMesh(vertices: readonly NumericInput[], indices: NumericInput, options?: TriangleMeshOptions): ColliderDescriptor[]
 ```
 
 ## Examples
@@ -45,7 +46,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addColliders, createScenario, createWorld, getCollider, heightfield, loadScenario, raycast, serializeScenario, triangleMesh } from '@danielsimonjr/physjs';
+import { addBody, addCollider, addColliders, createScenario, createWorld, findContacts, getCollider, heightfield, loadScenario, raycast, serializeScenario, triangleMesh } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -133,11 +134,28 @@ console.log(JSON.stringify({ type: colliders[0].shape.type, hit: hit !== undefin
 {"type":"triangle","hit":true,"distance":3}
 ```
 
-### Properties and Relations
-
-`heightfield` is `triangleMesh` with generated vertices and indices: the same grid written by hand gives the same 2 descriptors.
+With `oneSided: true`, only the front side is solid. The winding normal of this face points along +y. A ray from above hits it at 3 m, and a ray from below misses it.
 
 **In[5]:=**
+```ts
+const world = createWorld({ dims: 3 });
+addColliders(world, addBody(world, { type: 'static' }), triangleMesh([[0, 0, 0], [0, 0, 2], [2, 0, 0]], [0, 1, 2], { oneSided: true }));
+const above = raycast(world, [0.5, 3, 0.5], [0, -1, 0]);
+const below = raycast(world, [0.5, -3, 0.5], [0, 1, 0]);
+assert.ok(Math.abs(above.distance - 3) < 1e-9);
+assert.equal(below, undefined);
+console.log(above.distance.toFixed(6), below === undefined);
+```
+**Out[5]=**
+```text
+3.000000 true
+```
+
+### Properties and Relations
+
+`heightfield` gives the same 2 descriptors as `triangleMesh` with the grid written by hand.
+
+**In[6]:=**
 ```ts
 const grid = triangleMesh([[0, 0, 0], [1, 1, 0], [0, 0, 1], [1, 1, 1]], [0, 2, 3, 0, 3, 1]);
 const field = heightfield([[0, 1], [0, 1]]);
@@ -145,14 +163,14 @@ const result = [grid.length, field.length, JSON.stringify(grid) === JSON.stringi
 assert.deepEqual(result, [2, 2, true]);
 console.log(JSON.stringify(result));
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 [2,2,true]
 ```
 
 The winding normal of this face points along -y, but the face is two-sided. A ray from above gets a normal with y = 1, and a ray from below gets a normal with y = -1. Both rays start 3 m from the face.
 
-**In[6]:=**
+**In[7]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const ground = addBody(world, { type: 'static' });
@@ -166,16 +184,37 @@ assert.ok(Math.abs(fromAbove.normal[1] - 1) < 1e-9);
 assert.ok(Math.abs(fromBelow.normal[1] + 1) < 1e-9);
 console.log(JSON.stringify([r(fromAbove.distance), r(fromAbove.normal[1]), r(fromBelow.normal[1])]));
 ```
-**Out[6]=**
+**Out[7]=**
 ```text
 [3,1,-1]
+```
+
+`fixInternalEdges` removes the false contact at the diagonal of a flat square. A sphere near the diagonal has 2 contacts without the option and 1 contact with it.
+
+**In[8]:=**
+```ts
+const count = (fixInternalEdges) => {
+  const world = createWorld({ dims: 3 });
+  const square = [[0, 0, 0], [0, 0, 2], [2, 0, 2], [2, 0, 0]];
+  addColliders(world, addBody(world, { type: 'static' }), triangleMesh(square, [0, 1, 2, 0, 2, 3], { fixInternalEdges }));
+  const body = addBody(world, { type: 'dynamic', position: [0.9, 0.45, 1.1] });
+  addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+  return findContacts(world).length;
+};
+const counts = [count(false), count(true)];
+assert.deepEqual(counts, [2, 1]);
+console.log(counts);
+```
+**Out[8]=**
+```text
+[2,1]
 ```
 
 ### Possible Issues
 
 The indices must be complete triples of safe integers that are in range. The error gives the position of the wrong index.
 
-**In[7]:=**
+**In[9]:=**
 ```ts
 const vertices = [[0, 0, 0], [1, 0, 0], [1, 1, 0]];
 const attempt = (indices) => {
@@ -196,7 +235,7 @@ assert.deepEqual(results, [
 ]);
 for (const line of results) console.log(line);
 ```
-**Out[7]=**
+**Out[9]=**
 ```text
 RangeError: expected complete triangle index triples
 RangeError: expected complete triangle index triples
@@ -207,7 +246,7 @@ RangeError: invalid vertex index at 0
 
 The vertices must be at least three complete, finite `[x, y, z]` points.
 
-**In[8]:=**
+**In[10]:=**
 ```ts
 const attempt = (verts) => {
   try {
@@ -229,7 +268,7 @@ assert.deepEqual(results, [
 ]);
 for (const line of results) console.log(line);
 ```
-**Out[8]=**
+**Out[10]=**
 ```text
 RangeError: expected at least 3 vertices
 TypeError: vertices[2] must be an array of 3 numbers; got [1,2]
@@ -238,7 +277,7 @@ RangeError: vertices[2][0] must be a finite number; got Infinity
 
 A collinear face or a face with repeated vertices throws when the descriptors are built. The world dimension is checked only when the faces are attached.
 
-**In[9]:=**
+**In[11]:=**
 ```ts
 const attempt = (run) => {
   try {
@@ -263,7 +302,7 @@ assert.deepEqual(results, [
 ]);
 for (const line of results) console.log(line);
 ```
-**Out[9]=**
+**Out[11]=**
 ```text
 RangeError: triangle requires three non-collinear vertices
 RangeError: triangle requires three non-collinear vertices
@@ -281,6 +320,6 @@ See [`addTriangleMesh`](addTriangleMesh.md) to attach the faces and keep a bindi
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/terrain.ts#L110)
+- Source [`functions/src/collision/terrain.ts#L160`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/terrain.ts#L160)
 
 <!-- END GENERATED -->

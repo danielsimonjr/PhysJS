@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:773`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L773)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:839`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L839)
 
 **Usage**
 
 ```ts
-removeColliders(world, handles)
+removeColliders(world, handles, options?)
 ```
 
-`removeColliders(world, handles)` detaches every named collider in one atomic pass: it validates all handles, re-aggregates the mass of each affected body against the remainder, and only then deletes the records and retires the stale contact caches.
+`removeColliders(world, handles, options?)` detaches every named collider in one atomic pass: it validates all handles, by default re-aggregates the mass of each affected body against the remainder, and only then deletes the records and retires the stale contact caches.
 
 ## Import
 
@@ -25,12 +25,13 @@ import { removeColliders } from '@danielsimonjr/physjs';
 ## Details
 
 - `handles` is an array of `ColliderHandle`s; duplicates collapse into one removal, an empty array does nothing, and handles may belong to different bodies - each affected body is checked and then updated within the single call.
-- Validation runs for the whole batch before anything changes. A handle that names no live collider in `world`, such as an already-removed handle, throws `RangeError: collider handle <N> is not live in this world`. A collider packed by a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`, and a chain segment throws `RangeError: remove the parent chain instead of its segment`; both must be removed through their owners.
+- Validation runs for the whole batch before anything changes. A handle that names no live collider in `world`, such as an already-removed handle, throws `RangeError: collider handle <N> is not a live collider in this world`. A collider packed by a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`, a chain segment throws `RangeError: remove the parent chain instead of its segment`, and a collider of a live heightfield throws `RangeError: remove the parent heightfield instead of its collider`. Remove these parts through their owners.
 - A collider handle is a counter that starts at 1 in every world, and it carries no world identity. A handle from another world is not detected when `world` holds a live collider with the same number: the call then deletes that unrelated collider.
-- For each dynamic body that loses a mass-bearing part (`contributesMass` not `false`), the remaining parts plus any additional mass are re-summed. The result depends on the `massFrame` of the body.
+- By default, for each dynamic body that loses a mass-bearing part (`contributesMass` not `false`), the remaining parts plus any additional mass are re-summed. The result depends on the `massFrame` of the body.
+- `options.updateMass` is `true` by default. With `{ updateMass: false }`, the call removes the parts and does no mass work: the mass, the inertia and the automatic mass frame of each body stay, and there is no check of the remainder. The next collider edit that computes the mass of the body, or a call of `applyMassFromShapes`, uses all the mass-bearing colliders and does the check then. An unknown option field throws a `TypeError`, and so does an `updateMass` value that is not a boolean.
 - With the default `massFrame: 'principal'`, the remainder must keep the centre of mass on the body origin (relative tolerance 1e-12). Otherwise the call throws `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false`. In a 3-D world the body axes must also stay principal inertia axes. Otherwise the call throws `RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia`.
 - With `massFrame: 'automatic'`, an off-centre remainder is not rejected. The call fits a new centre of mass and new principal axes, so `getPosition` and `getRotation` can change, while the authored origin (`getBodyOriginPose`) and the world poses of the remaining colliders stay the same.
-- Removal of the last mass-bearing part of a dynamic body restores the default mass and inertia (`Infinity`) only when the body has no additional mass. A positive scalar from `setAdditionalMass` stays as the mass, with infinite inertia. A full additional-mass object supplies both the mass and the inertia.
+- By default, removal of the last mass-bearing part of a dynamic body restores the default mass and inertia (`Infinity`) only when the body has no additional mass. A positive scalar from `setAdditionalMass` stays as the mass, with infinite inertia. A full additional-mass object supplies both the mass and the inertia.
 - Removing a `contributesMass: false` part runs no aggregation, so explicit `addBody` mass and inertia survive a removal of only massless parts. Static and `kinematic-velocity` bodies skip the mass step, and so do `kinematic-position` bodies with the default mass frame. A `kinematic-position` body with `massFrame: 'automatic'` is recentred on the remainder, but its mass still reads `Infinity`.
 - The commit clears the cached contact impulses and manifolds of every pair that involves a removed collider. For each removed collider that is enabled and is not a sensor, it wakes the owning body and the body of every non-sensor collider that touched it at the last step, so a sleeping body that rests on a removed support is awake as soon as the call returns.
 - Removal of a sensor or a disabled collider does not wake the owning body or the touching bodies. One exception exists: a removal that refits an automatic mass frame always wakes the refitted body.
@@ -40,7 +41,7 @@ import { removeColliders } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function removeColliders(world: World, handles: readonly ColliderHandle[]): void
+function removeColliders(world: World, handles: readonly ColliderHandle[], options?: MassUpdateOptions): void
 ```
 
 ## Examples
@@ -49,7 +50,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addCollider, addColliders, createWorld, getBodyOriginPose, getCollider, getLinearVelocity, getMass, getPosition, isSleeping, removeColliders, setAdditionalMass, sleepBody, step } from '@danielsimonjr/physjs';
+import { addBody, addCollider, addColliders, applyMassFromShapes, createWorld, getBodyOriginPose, getCollider, getLinearVelocity, getMass, getPosition, isSleeping, removeColliders, setAdditionalMass, sleepBody, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -247,11 +248,39 @@ console.log(String(after));
 2.25
 ```
 
+`updateMass: false` delays the mass step and its check. The removal of one of two 4 kg parts keeps the mass at 8 kg. `applyMassFromShapes` then rejects the remainder, and the mass stays 8 kg.
+
+**In[9]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const shape = { type: 'rectangle', halfExtents: [1, 1] };
+const [a, b] = addColliders(world, body, [-2, 2].map((x) => ({ shape, density: 1, offset: [x, 0] })));
+removeColliders(world, [a], { updateMass: false });
+const deferred = getMass(world, body);
+let threw = false;
+try {
+  applyMassFromShapes(world, body);
+} catch (error) {
+  threw = error instanceof RangeError;
+}
+assert.equal(getCollider(world, b).mass, 4);
+assert.equal(getCollider(world, a), undefined);
+assert.equal(deferred, 8);
+assert.equal(threw, true);
+assert.equal(getMass(world, body), 8);
+console.log(deferred, threw);
+```
+**Out[9]=**
+```text
+8 true
+```
+
 ### Possible Issues
 
 With the default mass frame, a remainder that unbalances the body is rejected before any mutation - the mass and the records are unchanged, and the balanced full removal then succeeds.
 
-**In[9]:=**
+**In[10]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic' });
@@ -273,7 +302,7 @@ removeColliders(world, [a, b]);
 assert.equal(getMass(world, body), Infinity);
 console.log(String(getMass(world, body)));
 ```
-**Out[9]=**
+**Out[10]=**
 ```text
 8
 RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false
@@ -283,7 +312,7 @@ Infinity
 
 In a 3-D world a balanced remainder can still fail on its axes. Four 1 kg spheres at the corners of a square have principal axes along x, y and z. Removal of one diagonal pair keeps the centre but tilts the principal axes, so the call throws a different message and the mass stays at 4 kg.
 
-**In[10]:=**
+**In[11]:=**
 ```ts
 const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
 const body = addBody(world, { type: 'dynamic' });
@@ -303,7 +332,7 @@ assert.ok(Math.abs(getMass(world, body) - 4) < 1e-6);
 assert.notEqual(getCollider(world, parts[2]), undefined);
 console.log(String(getMass(world, body)) + ' ' + String(getCollider(world, parts[2]) !== undefined));
 ```
-**Out[10]=**
+**Out[11]=**
 ```text
 RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia
 4 true
@@ -311,7 +340,7 @@ RangeError: compound axes must be principal inertia axes; use contributesMass: f
 
 Removal is not idempotent: a second call with the same handle, and a call with a never-minted value, both reject as not live.
 
-**In[11]:=**
+**In[12]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const ground = addBody(world, { type: 'static' });
@@ -326,20 +355,20 @@ for (const attempt of [h, 5]) {
   }
 }
 assert.deepEqual(errors, [
-  'RangeError: collider handle 1 is not live in this world',
-  'RangeError: collider handle 5 is not live in this world',
+  'RangeError: collider handle 1 is not a live collider in this world',
+  'RangeError: collider handle 5 is not a live collider in this world',
 ]);
 console.log(errors.join('\n'));
 ```
-**Out[11]=**
+**Out[12]=**
 ```text
-RangeError: collider handle 1 is not live in this world
-RangeError: collider handle 5 is not live in this world
+RangeError: collider handle 1 is not a live collider in this world
+RangeError: collider handle 5 is not a live collider in this world
 ```
 
 Removal of a sensor does not wake its sleeping body. Removal of an enabled solid part does.
 
-**In[12]:=**
+**In[13]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
@@ -355,7 +384,7 @@ assert.deepEqual([afterSensor, afterSolid], [true, false]);
 console.log(String(afterSensor));
 console.log(String(afterSolid));
 ```
-**Out[12]=**
+**Out[13]=**
 ```text
 true
 false
@@ -363,7 +392,7 @@ false
 
 A handle from another world is not always rejected. The first collider of every new world has the handle 1, so a call with the wrong world deletes the unrelated collider there and leaves the intended collider in place.
 
-**In[13]:=**
+**In[14]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -377,7 +406,7 @@ const left = [getCollider(b, unrelated) !== undefined, getCollider(a, intended) 
 assert.deepEqual(left, [false, true]);
 console.log(left.map(String).join(' '));
 ```
-**Out[13]=**
+**Out[14]=**
 ```text
 false true
 ```
@@ -393,6 +422,6 @@ See [`removeCollider`](removeCollider.md) for the one-part form, [`addColliders`
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L773`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L773)
+- Source [`functions/src/world/colliders.ts#L839`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L839)
 
 <!-- END GENERATED -->

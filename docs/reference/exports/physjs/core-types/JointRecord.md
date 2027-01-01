@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:154`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/joint.ts#L154)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:172`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/joint.ts#L172)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface JointRecord
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "filter" | "wheel" | "revolute" | "prismatic" | "cylind...` — Joint type.
+- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | ... 7 more ... | "p...` — Joint type.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>
@@ -61,7 +61,11 @@ interface JointRecord
 <a id="member-mimic"></a>
 - `readonly mimic?: { readonly joint: JointHandle; readonly multiplier: number; readonly offset: number; readonly backlash?: number; }` — Relative coordinate tracks multiplier * source coordinate + offset.
 <a id="member-transmission"></a>
-- `readonly transmission?: { readonly kind: "gear"; readonly ratio: number; } | { readonly kind: "pulley"; readonly radiusA: number; readonly radiusB: number; }` — Ideal rolling connection between shafts, with centres at the anchors.
+- `readonly transmission?: { readonly kind: "gear"; readonly ratio: number; } | { readonly kind: "pulley"; readonly radiusA: number; readonly radiusB: number; } | { readonly kind: "rackPinion"; readonly pitchRadius: number; }` — Ideal rolling connection between shafts or rack-and-pinion pairs.
+<a id="member-pitch"></a>
+- `readonly pitch?: number` — Signed helical lead in metres per revolution for `screw` joints.
+<a id="member-rotary"></a>
+- `readonly rotary?: { readonly limits?: readonly [number, number]; readonly motor?: { readonly speed: number; readonly maxEffort: number; }; readonly servo?: { readonly target: number; readonly stiffness: number; read...` — Optional rotary axis controls for dual-actuated `cylindrical` joints.
 <a id="member-localsecondarya"></a>
 - `readonly localSecondaryA?: readonly number[]` — Generic joint frame Y direction in body A.
 <a id="member-lockedaxes"></a>
@@ -76,6 +80,10 @@ interface JointRecord
 - `readonly unwrappedAngle?: number` — Last completed step's continuous hinge angle or twist.
 <a id="member-collideconnected"></a>
 - `readonly collideConnected: boolean` — Whether the bodies collide with each other.
+<a id="member-enabled"></a>
+- `readonly enabled?: boolean` — Omitted when enabled; false while paused via setJointEnabled.
+<a id="member-springmodel"></a>
+- `readonly springModel?: "force" | "acceleration"` — Integration model for spring joints. Omitted for explicit force loads.
 <a id="member-stiffness"></a>
 - `readonly stiffness: number` — Spring, elastic rope or wheel stiffness in N/m.
 <a id="member-damping"></a>
@@ -130,6 +138,6 @@ interface JointRecord
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L154`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/joint.ts#L154)
+- Source [`core/src/types/joint.ts#L172`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/joint.ts#L172)
 
 <!-- END GENERATED -->

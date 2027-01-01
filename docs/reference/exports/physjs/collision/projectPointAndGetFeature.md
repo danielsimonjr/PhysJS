@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:609`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L609)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:901`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L901)
 
 **Usage**
 
@@ -32,6 +32,7 @@ import { projectPointAndGetFeature } from '@danielsimonjr/physjs';
 - `feature` names a `vertex`, an `edge` or a `face` of the sharp core with a local `id`. The side of a 2-D shape is a `face`. Polygons, segments, triangles and convex polyhedra also report `vertices`, the indices into `shape.vertices`, and `weights`, the interpolation weights of these vertices.
 - For a rounded shape, the function first finds the closest point of the sharp core. Then it moves the surface point by `borderRadius` along the normal and subtracts `borderRadius` from the signed distance.
 - If two colliders are at exactly the same absolute distance, the collider with the lowest handle wins.
+- With 8 or more colliders in the world, the search uses a tree of bounding boxes and visits the nearer boxes first. It skips a collider whose box is farther away than the best projection. The result is the same. A `predicate` then runs for fewer colliders and in a different order, so do not depend on the number or the order of its calls.
 - Disabled colliders and the colliders of disabled bodies are skipped. Sensors are included unless the filter excludes them.
 - The filter accepts all the `QueryFilter` rules: `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate`. `flags` is a bitwise OR of `QueryFilterFlags`, an integer from 0 to 31.
 - A half-space has an unbounded solid side. Each point projects to its perpendicular foot on the plane, and a point on the plane or on the solid side is inside.
@@ -253,9 +254,30 @@ console.log(hit.collider === first, hit.distance);
 true 0.5
 ```
 
-A point on either side of a half-space projects to its perpendicular foot on the plane. The point 2 m above is outside, and the point 3 m below is inside.
+The rule for equal distances is the same in a world with 9 colliders, where the search uses a tree. The circles 3 and 7 are both 2 m away, and the result is the collider 3 with the surface point `[2, 0, 0]`.
 
 **In[9]:=**
+```ts
+const world = createWorld({ dims: 2 });
+for (const x of [9, -9, 3, 8, -8, 7, -3, -7, 6]) {
+  const body = addBody(world, { type: 'static', position: [x, 0] });
+  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+}
+const hit = projectPointAndGetFeature(world, [0, 0]);
+assert.deepEqual([hit.collider, hit.distance], [3, 2]);
+assert.equal(JSON.stringify(hit.point), '[2,0,0]');
+const next = projectPointAndGetFeature(world, [0, 0], { excludeCollider: 3 });
+assert.deepEqual([next.collider, next.distance], [7, 2]);
+console.log(hit.collider, hit.distance, JSON.stringify(hit.point));
+```
+**Out[9]=**
+```text
+3 2 [2,0,0]
+```
+
+A point on either side of a half-space projects to its perpendicular foot on the plane. The point 2 m above is outside, and the point 3 m below is inside.
+
+**In[10]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 addCollider(world, addBody(world, { type: 'static' }), {
@@ -270,7 +292,7 @@ for (const { point, normal } of [above, buried]) assert.equal(JSON.stringify([po
 console.log(above.distance, JSON.stringify(above.point), JSON.stringify(above.normal));
 console.log(buried.distance, buried.inside, JSON.stringify(buried.point), JSON.stringify(buried.normal));
 ```
-**Out[9]=**
+**Out[10]=**
 ```text
 2 [0,0,0] [0,1,0]
 3 true [0,0,0] [0,1,0]
@@ -278,7 +300,7 @@ console.log(buried.distance, buried.inside, JSON.stringify(buried.point), JSON.s
 
 A query index keeps the captured distance of 1.75 m after the body moves. After index.refresh(), it returns 3.75 m, the same as the direct call.
 
-**In[10]:=**
+**In[11]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 const body = addBody(world, { type: 'static', position: [2, 0] });
@@ -294,7 +316,7 @@ assert.deepEqual(index.projectPointAndGetFeature([0, 0]), projectPointAndGetFeat
 console.log(distances.join('\n'));
 console.log(JSON.stringify(index.projectPointAndGetFeature([0, 0])) === JSON.stringify(projectPointAndGetFeature(world, [0, 0])));
 ```
-**Out[10]=**
+**Out[11]=**
 ```text
 1.75
 1.75
@@ -306,7 +328,7 @@ true
 
 A non-finite component, an invalid flags mask and a point with the wrong length throw, even in an empty world. A valid call in an empty world returns undefined.
 
-**In[11]:=**
+**In[12]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 const errors = [];
@@ -329,7 +351,7 @@ console.log(errors.join('\n'));
 assert.equal(projectPointAndGetFeature(world, [0, 0]), undefined);
 console.log(projectPointAndGetFeature(world, [0, 0]));
 ```
-**Out[11]=**
+**Out[12]=**
 ```text
 RangeError: point[0] must be a finite number; got NaN
 RangeError: flags contains an invalid mask
@@ -339,7 +361,7 @@ undefined
 
 Sensors are included by default. Here the sensor and a solid sphere have the same surface, and the sensor wins because its handle is lower. Filters select the solid sphere, and then the half-space.
 
-**In[12]:=**
+**In[13]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const body = addBody(world, { type: 'static' });
@@ -360,7 +382,7 @@ const found = [
 assert.deepEqual(found, [true, true, true]);
 console.log(found.join('\n'));
 ```
-**Out[12]=**
+**Out[13]=**
 ```text
 true
 true
@@ -369,7 +391,7 @@ true
 
 The feature belongs to the sharp core. For a rounded rectangle with a border radius of 0.25 m, the core side is at x = 1 m, but the surface point is at x = 1.25 m.
 
-**In[13]:=**
+**In[14]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 addCollider(world, addBody(world, { type: 'static' }), {
@@ -385,7 +407,7 @@ console.log(hit.distance, hit.inside, hit.signedDistance);
 console.log(JSON.stringify(hit.point), JSON.stringify(hit.localPoint), JSON.stringify(hit.normal));
 console.log(JSON.stringify(hit.feature));
 ```
-**Out[13]=**
+**Out[14]=**
 ```text
 1.75 false 1.75
 [1.25,0,0] [1.25,0,0] [1,0,0]
@@ -394,7 +416,7 @@ console.log(JSON.stringify(hit.feature));
 
 The excludeBody and excludeCollider handles are compared by number, without a check that they are live or belong to this world. Here a handle from another world has the same number as the local collider, so it excludes that collider.
 
-**In[14]:=**
+**In[15]:=**
 ```ts
 const circle = { shape: { type: 'circle', radius: 1 }, density: 1 };
 const other = createWorld({ dims: 2 });
@@ -406,7 +428,7 @@ assert.equal(foreign, local);
 assert.equal(hit, undefined);
 console.log(foreign === local, hit);
 ```
-**Out[14]=**
+**Out[15]=**
 ```text
 true undefined
 ```
@@ -422,6 +444,6 @@ See [`projectPoint`](projectPoint.md) for the solid search, which leaves an inte
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L609`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L609)
+- Source [`functions/src/collision/queries.ts#L901`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L901)
 
 <!-- END GENERATED -->

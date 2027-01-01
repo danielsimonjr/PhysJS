@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:729`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L729)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1118`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1118)
 
 **Usage**
 
@@ -27,9 +27,13 @@ import { visitShapeHits } from '@danielsimonjr/physjs';
 - The calls are in collider order, not in distance order.
 - A hit has `collider`, `body`, `fraction` (0 to 1 of the motion), `distance` (m), the obstacle `point`, the `shapePoint` on the moving shape, the unit `normal` that points from the obstacle to the shape, and `initialOverlap`.
 - The visitor returns a number. -1 ignores the hit, 0 stops the search, 1 continues, and a value between 0 and 1 limits the rest of the search to that fraction of the full translation. Another value throws a `RangeError`.
-- The result is `{ visited, accepted, maxFraction, stopped }`. `accepted` counts the calls that did not return -1. `maxFraction` is the last limit.
-- `options` can have a start `rotation`, a `skin` (m) at which the cast stops before the surface, `skipInitial`, `slide`, and the fields of a query filter.
+- The result is `{ visited, accepted, maxFraction, stopped }`. `accepted` counts the calls that did not return -1. `maxFraction` is the smallest number that the visitor returned, not counting -1. It is 1 if there is no such number.
+- `options` can have a start `rotation` (`[angle]` in 2-D or a quaternion `[w, x, y, z]` in 3-D), a `skin` (m) at which the cast stops before the surface, `skipInitial`, `stopAtPenetration`, `slide`, `tangents` or `trajectory` for a curved path, and the fields of a query filter.
 - `angularDisplacement` turns the shape during the motion: `[angle]` in 2-D, or the rotation vector `axis * angle` in 3-D, in world axes and radians. The turn is about `pivot`, a world point, which is the shape origin by default. `endRotation` is an alternative.
+- A shape that already overlaps or touches an obstacle gives a hit with a fraction of 0. With `stopAtPenetration: false` (the default is `true`), the cast ignores this hit when the shape is stationary, or moves away from or along the surface. A motion that goes deeper into the obstacle still gives the hit. The test uses the `normal` and the velocity of the contact point of the shape at the start, which includes a turn: a velocity against that `normal` goes deeper. The visitor does not receive an ignored hit, and `visited` does not count it.
+- `skipInitial: true` ignores all hits with a fraction of 0, also for a deeper motion. `slide: true` ignores the same hits as `stopAtPenetration: false`, and it also filters contacts at the shared faces of voxels and of `fixInternalEdges` colliders.
+- On a rotating or curved path, `stopAtPenetration: false` and `slide: true` ignore the overlap until the shape is clear or starts to go deeper. Do not rely on a later return to the same obstacle: the cast can report it late or miss it. Use a separate cast for the return part.
+- A `stopAtPenetration` or `skipInitial` that is not a boolean throws a `TypeError`.
 - Do not change the world in the visitor.
 - Sensors are found, unless the filter excludes them.
 - The hits and the visitor calls give collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body.
@@ -90,11 +94,57 @@ console.log(stats.visited, stats.stopped, stats.maxFraction);
 1 true 0
 ```
 
+The shape starts in an overlap with the collider behind it. The default calls the visitor 2 times. For a motion away from that collider, `stopAtPenetration: false` makes 1 call, for collider 2. For a motion deeper into it, the 1 call is for collider 1.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [behind, ahead] = [-0.5, 4].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+const visit = (displacement, options) => {
+  const handles = [];
+  const { visited } = visitShapeHits(world, shape, [0, 0], displacement, (hit) => {
+    handles.push(hit.collider);
+    return 1;
+  }, options);
+  return [visited, handles];
+};
+const all = visit([10, 0]);
+const away = visit([10, 0], { stopAtPenetration: false });
+const deeper = visit([-10, 0], { stopAtPenetration: false });
+assert.deepEqual([behind, ahead], [1, 2]);
+assert.deepEqual(all, [2, [1, 2]]);
+assert.deepEqual(away, [1, [2]]);
+assert.deepEqual(deeper, [1, [1]]);
+console.log(JSON.stringify([all, away, deeper]));
+```
+**Out[3]=**
+```text
+[[2,[1,2]],[1,[2]],[1,[1]]]
+```
+
 ### Properties and Relations
+
+`maxFraction` keeps the smallest returned limit. The visitor returns 0.9 for the first hit and 1 for the others. The result still has 0.9, and all 3 colliders are visited.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+for (const x of [5, 10, 15]) addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 });
+let calls = 0;
+const { visited, maxFraction } = visitShapeHits(world, shape, [0, 0], [20, 0], () => (calls++ === 0 ? 0.9 : 1));
+assert.deepEqual([visited, maxFraction], [3, 0.9]);
+console.log(visited, maxFraction);
+```
+**Out[4]=**
+```text
+3 0.9
+```
 
 Return the fraction to find the nearest hit, as `shapeCast` does. The distance is 3 m.
 
-**In[3]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 1 };
@@ -109,7 +159,7 @@ assert.equal(nearest.collider, direct.collider);
 assert.ok(Math.abs(nearest.distance - 3) < 1e-6);
 console.log(nearest.collider === direct.collider, nearest.distance.toFixed(4));
 ```
-**Out[3]=**
+**Out[5]=**
 ```text
 true 3.0000
 ```
@@ -118,7 +168,7 @@ true 3.0000
 
 The limit is a fraction, not a distance. A return value of 3 throws.
 
-**In[4]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 1 };
@@ -132,14 +182,14 @@ try {
 assert.equal(message, 'RangeError: visitor must return -1 or a fraction in [0, 1]');
 console.log(message);
 ```
-**Out[4]=**
+**Out[6]=**
 ```text
 RangeError: visitor must return -1 or a fraction in [0, 1]
 ```
 
 A hit handle carries no world identity. The handle 1 also names the unrelated first collider of another world.
 
-**In[5]:=**
+**In[7]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 1 };
@@ -155,7 +205,7 @@ const { radius } = getCollider(other, handle).shape;
 assert.deepEqual([handle, radius], [1, 9]);
 console.log(handle, radius);
 ```
-**Out[5]=**
+**Out[7]=**
 ```text
 1 9
 ```
@@ -171,6 +221,6 @@ See [`shapeCast`](shapeCast.md) for the first hit, [`shapeCastAll`](shapeCastAll
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L729`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L729)
+- Source [`functions/src/collision/queries.ts#L1118`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1118)
 
 <!-- END GENERATED -->

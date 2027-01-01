@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:232`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/voxels.ts#L232)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:233`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/voxels.ts#L233)
 
 **Usage**
 
@@ -155,6 +155,6 @@ See [`addVoxelGrid`](addVoxelGrid.md) to attach a grid, [`getVoxelGrid`](getVoxe
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L232`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/voxels.ts#L232)
+- Source [`functions/src/world/voxels.ts#L233`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/voxels.ts#L233)
 
 <!-- END GENERATED -->

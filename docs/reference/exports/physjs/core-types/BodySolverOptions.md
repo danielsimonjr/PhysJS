@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/solver.ts:81`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/solver.ts#L81)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/solver.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/solver.ts#L88)
 
 **Usage**
 
@@ -62,6 +62,6 @@ interface BodySolverOptions
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/solver.ts#L81`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/solver.ts#L81)
+- Source [`core/src/types/solver.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/solver.ts#L88)
 
 <!-- END GENERATED -->

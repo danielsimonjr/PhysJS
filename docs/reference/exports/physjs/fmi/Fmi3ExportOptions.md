@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/fmi/export.ts#L27)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/export.ts#L51)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface Fmi3ExportOptions
 <a id="member-modelidentifier"></a>
 - `readonly modelIdentifier: string` — *Unverified: no doc comment*
 <a id="member-ports"></a>
-- `readonly ports: readonly (Fmi3ExportPort | Fmi3LinkPort)[]` — *Unverified: no doc comment*
+- `readonly ports: readonly (Fmi3ExportPort | Fmi3LinkPort | Fmi3SubsystemPort)[]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -46,6 +46,6 @@ interface Fmi3ExportOptions
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/export.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/fmi/export.ts#L27)
+- Source [`functions/src/fmi/export.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/export.ts#L51)
 
 <!-- END GENERATED -->

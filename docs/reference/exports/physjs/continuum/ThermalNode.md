@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L19)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L22)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface ThermalNode
 ```
 
-Temperature in K or °C. Use one scale consistently throughout the simulation.
+Temperature in K or °C. Use one scale consistently throughout the simulation; two-way thermoelastic coupling requires `absoluteTemperature` in K.
 
 ## Import
 
@@ -52,6 +52,6 @@ interface ThermalNode
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L19)
+- Source [`functions/src/continuum/thermal.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L22)
 
 <!-- END GENERATED -->

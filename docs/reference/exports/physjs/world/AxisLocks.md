@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/mobility.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/mobility.ts#L25)
 
 **Usage**
 
@@ -39,13 +39,13 @@ interface AxisLocks
 
 ## See Also
 
-[`getAxisLocks`](getAxisLocks.md) · [`setAxisLocks`](setAxisLocks.md) · [`setBodyType`](setBodyType.md) · [`setDamping`](setDamping.md) · [`setGravity`](setGravity.md) · [`setGravityScale`](setGravityScale.md)
+[`getAxisLocks`](getAxisLocks.md) · [`getWorldSolverOptions`](getWorldSolverOptions.md) · [`MassPropertiesOptions`](MassPropertiesOptions.md) · [`setAxisLocks`](setAxisLocks.md) · [`SetAxisLocksOptions`](SetAxisLocksOptions.md) · [`setBodyType`](setBodyType.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/mobility.ts#L18)
+- Source [`functions/src/world/mobility.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/mobility.ts#L25)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/create-world.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/create-world.ts#L95)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/create-world.ts:133`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/create-world.ts#L133)
 
 **Usage**
 
@@ -27,10 +27,12 @@ import { createWorld } from '@danielsimonjr/physjs';
 - `dims` is required: 3, or 2 for the plane z = 0. A 2-D world uses `[x, y]` vectors and one angle about +z.
 - `gravity` is in m/s^2. The default is standard gravity along -y: 9.80665 m/s^2.
 - `integrator` is `"semi-implicit-euler"` (the default), `"angular-momentum"` or `"gyroscopic-euler"`. The last two include the gyroscopic effect in 3-D.
-- `solver` overrides solver settings, for example `iterations` (10), `sleeping` (true), `sleepTime` (0.5 s), `contactMargin` (0.02 m), `broadphase` (`"sweep"` or `"tree"`) and `frictionModel`.
+- `solver` overrides solver settings, for example `iterations` (10), `sleeping` (true), `sleepTime` (0.5 s), `contactMargin` (0.02 m), `broadphase` (`"sweep"` or `"tree"`) and `frictionModel`. A setting with the value `undefined` keeps its default.
+- `solver.maxLinearSpeed` (m/s, greater than 0) limits the speed of each moving body in each step. `solver.hitSpeedThreshold` (m/s, 0 or more) is the threshold for hit events of the colliders that have no threshold of their own. Without these settings there is no limit and no default threshold.
+- `solver.contactForceModel` (`"hertz"`, `"hooke"` or `"flores"`), `tangentialDisplacementModel` (`"none"`, `"oneStep"` or `"multiStep"`), `adhesionModel` (`"constant"` or `"dmt"`), `characteristicImpactVelocity` (m/s) and `characteristicRadius` (m) apply only to the smooth contacts of colliders with a finite `youngModulus`.
 - `initialBodyCapacity` is the number of body slots at the start. The default is 16. The store grows when it is full.
 - The world is a plain object with `time` and `steps` at 0. Change it only through the functions of the package.
-- An unknown option, a gravity of the wrong length or type, and a solver switch that is not a boolean throw a `TypeError`. A dimension, integrator or capacity that is not valid, and a solver number outside its range, throw a `RangeError`.
+- An unknown option, a gravity of the wrong length or type, a solver switch that is not a boolean, and a solver speed, distance or time that is not a number throw a `TypeError`. A dimension, integrator or capacity that is not valid, an unknown name for a solver model, and a solver number outside its range throw a `RangeError`. `contactDamping` without `contactStiffness` also throws a `RangeError`.
 - Handles from one world must not be used in another world. They hold no world identity, so the other world can accept them and use an unrelated object.
 
 ### TypeScript signatures
@@ -45,7 +47,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, bodyCount, createWorld, getBodyType, step } from '@danielsimonjr/physjs';
+import { addBody, bodyCount, createWorld, getBodyType, getLinearVelocity, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -95,11 +97,27 @@ console.log(iterations, sleeping, sleepTime);
 20 false 0.5
 ```
 
+Limit the speed in the world to 5 m/s. A body that starts at `[6, 8]` m/s, which is a speed of 10 m/s, keeps its direction and has `[3, 4]` m/s after the step.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0], solver: { maxLinearSpeed: 5 } });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [6, 8] });
+step(world, 1);
+const v = getLinearVelocity(world, body);
+assert.ok(Math.abs(v[0] - 3) < 1e-12 && Math.abs(v[1] - 4) < 1e-12);
+console.log(v.map((x) => x.toFixed(6)));
+```
+**Out[4]=**
+```text
+["3.000000","4.000000"]
+```
+
 ### Properties and Relations
 
 A new world has 0 bodies. `step` advances its time by `dt` and its step count by 1.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 const count = bodyCount(world);
@@ -107,7 +125,7 @@ step(world, 0.5);
 assert.deepEqual([count, world.time, world.steps], [0, 0.5, 1]);
 console.log(count, world.time, world.steps);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 0 0.5 1
 ```
@@ -116,7 +134,7 @@ console.log(count, world.time, world.steps);
 
 A 3-D gravity vector in a 2-D world throws.
 
-**In[5]:=**
+**In[6]:=**
 ```ts
 let message = '';
 try {
@@ -127,14 +145,32 @@ try {
 assert.equal(message, 'TypeError: gravity must be an array of 2 numbers; got [0,-10,0]');
 console.log(message);
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 TypeError: gravity must be an array of 2 numbers; got [0,-10,0]
 ```
 
+A solver number outside its range throws. The limit `maxLinearSpeed` must be greater than 0.
+
+**In[7]:=**
+```ts
+let message = '';
+try {
+  createWorld({ dims: 2, solver: { maxLinearSpeed: 0 } });
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: maxLinearSpeed must be a finite number > 0; got 0');
+console.log(message);
+```
+**Out[7]=**
+```text
+RangeError: maxLinearSpeed must be a finite number > 0; got 0
+```
+
 Handles carry no world identity. The first body of each world has the handle 0, so each of the two worlds accepts the handle of the other.
 
-**In[6]:=**
+**In[8]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -145,7 +181,7 @@ assert.deepEqual([ha, hb], [0, 0]);
 assert.deepEqual(types, ['static', 'dynamic']);
 console.log(types);
 ```
-**Out[6]=**
+**Out[8]=**
 ```text
 ["static","dynamic"]
 ```
@@ -161,6 +197,6 @@ See [`addBody`](addBody.md) to fill the world, [`step`](step.md) to advance it, 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/create-world.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/create-world.ts#L95)
+- Source [`functions/src/world/create-world.ts#L133`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/create-world.ts#L133)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export-exchange.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/fmi/export-exchange.ts#L41)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export-exchange.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/export-exchange.ts#L41)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportOptions)
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/export-exchange.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/fmi/export-exchange.ts#L41)
+- Source [`functions/src/fmi/export-exchange.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/export-exchange.ts#L41)
 
 <!-- END GENERATED -->

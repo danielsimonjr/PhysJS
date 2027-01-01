@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/simplex-cache.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/simplex-cache.ts#L51)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/simplex-cache.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/simplex-cache.ts#L51)
 
 **Usage**
 
@@ -29,7 +29,7 @@ import { createSimplexCache } from '@danielsimonjr/physjs';
 - `stats` returns a frozen `SimplexCacheStats` snapshot: `evaluations` (distance evaluations, including sweep advancement samples), `warmStarts` (evaluations answered by a saved simplex that reprojected and verified), `fallbacks` (saved simplices rejected at verification, which forced a fresh search), `iterations` (planar edge visits, spatial GJK passes and warm-start checks; excludes EPA) and `geometryChanged` (whether the ordered geometry changed since the previous completed query). A fresh cache reads all counters as 0 and `geometryChanged` as `false`.
 - The binding key covers the shape geometry only, in normalized catalog order including vertex order. Poses, velocities, rotations and other query options never reset the cache, so one cache follows a pair across pose changes and across the distance, sweep and contact queries. Any geometry edit, argument-order swap with different shapes or vertex reorder sets `geometryChanged` to `true` and discards the saved simplex (no warm start from it).
 - A verified warm start answers a distance evaluation in one counted iteration. A rejected one costs that iteration as well as the fresh search, and increments `fallbacks` instead. Pairs with no edge to search store no simplex at all: a 3-D pair of spheres or capsules, two circles, or any pair with a half-space. For these pairs `count` and `iterations` stay 0, while `evaluations` and `geometryChanged` still update.
-- The simplex separates the cores, which exclude the sweep radii. When the cores themselves overlap, no separating simplex exists: `count` reads 0 and the next separating query relearns. When only the radii overlap, as with a circle whose centre stays outside a rectangle, `separation` is negative but the simplex is kept. With the default `stopAtPenetration`, `timeOfImpact` on an initially overlapping pair returns `initialOverlap: true` and records one evaluation.
+- The simplex separates the cores, which exclude the sweep radii. When the cores themselves overlap, no separating simplex exists: `count` reads 0 and the next separating query relearns. When only the radii overlap, as with a circle whose centre stays outside a rectangle, `separation` is negative but the simplex is kept. With the default `stopAtPenetration`, `timeOfImpact` on an initially overlapping pair returns `initialOverlap: true` and records one evaluation. With `stopAtPenetration: false`, a rotating or curved sweep that leaves the overlap continues to sample poses, so one query can record several evaluations, also when it returns `undefined`.
 - A failed query leaves the cache intact: the `stats` object, the binding and the saved simplex persist, whether the input is rejected (for example `NaN` in a pose) or a sweep exhausts its convergence budget and throws. The next query can still warm-start.
 - Passing an object that is not a cache throws `TypeError: expected a cache from createSimplexCache`. `clear()` discards the saved simplex, the geometry binding and every counter; the next query is a cold search, and `stats` reads as on a fresh cache.
 - `createContactSimplexCache` serves world contact passes (`findContacts`) and continuous steps; a pair cache and a contact cache are not interchangeable.
@@ -207,11 +207,36 @@ console.log(cache.count, JSON.stringify(cache.stats) === JSON.stringify(createSi
 0 true
 ```
 
+A spinning cube starts inside a block and moves away. The default query stops at the overlap after 1 evaluation and saves no simplex. With `stopAtPenetration: false` the sweep samples more poses, finds no impact, and saves the simplex of the last clear pose.
+
+**In[7]:=**
+```ts
+const block = { shape: { type: 'box', halfExtents: [1, 1, 1] } };
+const cube = { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, position: [1.2, 0, 0], displacement: [1, 0, 0], angularDisplacement: [0, 0, 1.5] };
+const stopCache = createSimplexCache();
+const stopped = timeOfImpact(cube, block, { cache: stopCache });
+assert.equal(stopped.fraction, 0);
+assert.equal(stopCache.stats.evaluations, 1);
+assert.equal(stopCache.count, 0);
+console.log(stopped.fraction, stopCache.stats.evaluations, stopCache.count);
+const leaveCache = createSimplexCache();
+const cleared = timeOfImpact(cube, block, { cache: leaveCache, stopAtPenetration: false });
+assert.equal(cleared, undefined);
+assert.ok(leaveCache.stats.evaluations > 1);
+assert.ok(leaveCache.count > 0);
+console.log(cleared === undefined, leaveCache.stats.evaluations > 1, leaveCache.count > 0);
+```
+**Out[7]=**
+```text
+0 1 0
+true true true
+```
+
 ### Possible Issues
 
 A geometry change discards the saved simplex: the next query relearns, with geometryChanged true and no warm start.
 
-**In[7]:=**
+**In[8]:=**
 ```ts
 const cache = createSimplexCache();
 const ball = { shape: { type: 'circle', radius: 0.3 }, position: [2, 0] };
@@ -227,7 +252,7 @@ console.log(Math.round(before * 1e9) / 1e9);
 console.log(Math.round(after * 1e9) / 1e9);
 console.log(cache.stats.geometryChanged, cache.stats.warmStarts);
 ```
-**Out[7]=**
+**Out[8]=**
 ```text
 0.8
 0.5
@@ -236,7 +261,7 @@ true 0
 
 A negative separation does not always empty the cache. A circle that overlaps a rectangle by 0.3 m with its centre outside keeps a simplex of 2 vertex pairs; with its centre inside, the count falls to 0 and the query records 1 fallback.
 
-**In[8]:=**
+**In[9]:=**
 ```ts
 const cache = createSimplexCache();
 const block = { shape: { type: 'rectangle', halfExtents: [1, 1] } };
@@ -251,7 +276,7 @@ assert.equal(cache.count, 0);
 assert.equal(cache.stats.fallbacks, 1);
 console.log(Math.round(deep.separation * 1e9) / 1e9, cache.count, cache.stats.fallbacks);
 ```
-**Out[8]=**
+**Out[9]=**
 ```text
 -0.3 2
 -1 0 1
@@ -259,7 +284,7 @@ console.log(Math.round(deep.separation * 1e9) / 1e9, cache.count, cache.stats.fa
 
 A sweep that exhausts its convergence budget throws, but the cache keeps its prior snapshot and simplex, so the next query still warm-starts.
 
-**In[9]:=**
+**In[10]:=**
 ```ts
 const cache = createSimplexCache();
 const a = { shape: { type: 'rectangle', halfExtents: [0.9, 0.65] } };
@@ -282,7 +307,7 @@ assert.equal(cache.stats.warmStarts, 1);
 assert.ok(Math.abs(check.distance - initial.distance) < 1e-9);
 console.log(cache.stats.warmStarts, Math.abs(check.distance - initial.distance) < 1e-9);
 ```
-**Out[9]=**
+**Out[10]=**
 ```text
 true
 true
@@ -300,6 +325,6 @@ See [`shapeDistance`](shapeDistance.md) and [`timeOfImpact`](timeOfImpact.md) as
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/simplex-cache.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/simplex-cache.ts#L51)
+- Source [`functions/src/collision/simplex-cache.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/simplex-cache.ts#L51)
 
 <!-- END GENERATED -->

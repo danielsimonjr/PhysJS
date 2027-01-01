@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-26 public exports in category **Soil & Terramechanics**.
+28 public exports in category **Soil & Terramechanics**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -16,6 +16,7 @@
 | [`previewSoilWheels`](previewSoilWheels.md) | function | Evaluate one complete batch of rotating cylinder treads without advancing the grid. |
 | [`Soil`](Soil.md) | interface | Current state of the deformable terrain. |
 | [`SoilColliderFootprint`](SoilColliderFootprint.md) | interface | Use the exposed underside of a union of physical colliders for soil contact. |
+| [`soilComposition`](soilComposition.md) | function | Material volume fractions at `(x, z)` in palette order, or `undefined` outside the grid. |
 | [`SoilContact`](SoilContact.md) | interface | Interaction between a collider and the soil. |
 | [`SoilContactShear`](SoilContactShear.md) | interface | Alternate shear law over the specified fraction of the contact area. |
 | [`SoilFootprint`](SoilFootprint.md) | interface | Bottom surface in body coordinates. Velocity adds local tread motion to rigid motion. |
@@ -24,6 +25,7 @@
 | [`SoilLoad`](SoilLoad.md) | type | Load applied to the soil. |
 | [`SoilMaterial`](SoilMaterial.md) | interface | Properties of a vertical soil column. |
 | [`soilMaterialIndex`](soilMaterialIndex.md) | function | Palette index at a specified depth or the current deformed surface. |
+| [`SoilMixingOptions`](SoilMixingOptions.md) | interface | Controls for vertical inter-layer mixing and horizontal spoil composition transport. |
 | [`SoilOptions`](SoilOptions.md) | interface | Soil grid and material settings. |
 | [`soilPressure`](soilPressure.md) | function | Pressure in Pa for one homogeneous material at total depth below the initial surface. Upward velocity unloads the soil. |
 | [`soilPressureAt`](soilPressureAt.md) | function | Pressure in Pa under a trial tool at column (x,z), using its layers and rut. |

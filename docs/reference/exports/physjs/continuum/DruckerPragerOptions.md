@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/drucker-prager.ts#L5)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/drucker-prager.ts#L6)
 
 **Usage**
 
@@ -38,6 +38,14 @@ interface DruckerPragerOptions
 - `readonly dilationAngle?: number` — Plastic potential angle in radians, from zero to frictionAngle. Defaults to associated flow.
 <a id="member-calibration"></a>
 - `readonly calibration?: "shear" | "tension" | "compression"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
+<a id="member-cappressure"></a>
+- `readonly capPressure?: number` — Initial hydrostatic compressive cap yield pressure in Pa (> 0). Bounds meanStress >= −p_c.
+<a id="member-caphardening"></a>
+- `readonly capHardening?: number` — Linear compressive cap hardening modulus in Pa (>= 0): p_c = capPressure + capHardening * eps_cap.
+<a id="member-capeccentricity"></a>
+- `readonly capEccentricity?: number` — Elliptical cap eccentricity R >= 0 (horizontal-to-vertical semi-axis ratio in (p, q)). Omit or set 0 for a flat volumetric cap at meanStress = −p_c.
+<a id="member-tensioncutoff"></a>
+- `readonly tensionCutoff?: number` — Hydrostatic tension cutoff in Pa (>= 0). Bounds meanStress <= tensionCutoff and resolves tensile trials beyond a zero-dilation perfect-plastic apex.
 
 ## See Also
 
@@ -48,6 +56,6 @@ interface DruckerPragerOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/drucker-prager.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/drucker-prager.ts#L5)
+- Source [`functions/src/continuum/drucker-prager.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/drucker-prager.ts#L6)
 
 <!-- END GENERATED -->

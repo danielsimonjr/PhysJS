@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:159`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/terrain.ts#L159)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:397`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/terrain.ts#L397)
 
 **Usage**
 
@@ -25,12 +25,14 @@ import { setTerrainGeometry } from '@danielsimonjr/physjs';
 ## Details
 
 - `descriptors[i]` gives the new shape, offset and rotation for `handles[i]`. Make the descriptors with `triangleMesh`, `heightfield` or `chain2d`.
-- Only the geometry changes. The colliders keep their material, masks, sensor flag and enabled flag. Material values in the new descriptors have no effect.
+- Only the geometry changes. The colliders keep their material, masks, contact skin, sensor flag, enabled flag and `fixInternalEdges` setting. These values in the new descriptors have no effect.
 - For a segment, the one-sided setting and the neighbour points also come from the descriptor. A descriptor without `oneSided` gives a two-sided segment.
-- The two lists must have the same length. All handles must be live, on the same body, and of the same shape type as their descriptor. If not, the call throws a `RangeError`.
+- For a triangle, `oneSided` in the descriptor replaces the setting of the face. A descriptor without `oneSided` keeps it.
+- The two lists must have the same length. All handles must be live, on the same body, and of the same shape type as their descriptor. If not, the call throws a `RangeError`. A hole or a `NaN` height in a `heightfield` grid changes the number of descriptors.
 - The operation is atomic, and empty lists do nothing.
 - An edit of a solid, enabled face wakes its body, and the bodies that it touches or now reaches, when the solver groups accept the pair. Sensors, disabled faces and faces of a disabled body wake no body.
 - A segment of an attached chain throws a `RangeError`. Use `setChainVertices` for it.
+- A face of a live heightfield from `addHeightfield` throws `RangeError: edit the parent heightfield instead of its collider`. Use `setHeightfieldHeights` for it.
 - A collider handle holds no world identity. A handle from another world can name an unrelated face of `world`; the call then changes that face and does not throw.
 
 ### TypeScript signatures
@@ -45,7 +47,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addColliders, chain2d, createWorld, getCollider, heightfield, raycast, setTerrainGeometry, triangleMesh } from '@danielsimonjr/physjs';
+import { addBody, addColliders, addHeightfield, chain2d, createWorld, getCollider, getHeightfieldColliders, heightfield, raycast, setTerrainGeometry, triangleMesh } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -107,11 +109,31 @@ console.log(friction);
 0.9
 ```
 
+A one-sided triangle stays one-sided when the new descriptor has no `oneSided` field. The value `false` makes it two-sided.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'static' });
+const vertices = [[0, 0, 0], [0, 0, 1], [1, 0, 0]];
+const handles = addColliders(world, body, triangleMesh(vertices, [0, 1, 2], { oneSided: true }));
+setTerrainGeometry(world, handles, triangleMesh(vertices, [0, 1, 2]));
+const kept = getCollider(world, handles[0]).oneSided;
+setTerrainGeometry(world, handles, triangleMesh(vertices, [0, 1, 2], { oneSided: false }));
+const replaced = getCollider(world, handles[0]).oneSided;
+assert.deepEqual([kept, replaced], [true, false]);
+console.log([kept, replaced]);
+```
+**Out[4]=**
+```text
+[true,false]
+```
+
 ### Possible Issues
 
 The number of faces cannot change. A mesh with 1 face does not accept 2 descriptors.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const body = addBody(world, { type: 'static' });
@@ -129,14 +151,35 @@ assert.equal(message, 'expected one terrain descriptor per handle');
 assert.equal(handles.length, 1);
 console.log(message);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 expected one terrain descriptor per handle
 ```
 
+A live heightfield owns its faces, so the call rejects them.
+
+**In[6]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const terrain = addHeightfield(world, addBody(world, { type: 'static' }), [[0, 0], [0, 0]]);
+const handles = getHeightfieldColliders(world, terrain);
+let message = '';
+try {
+  setTerrainGeometry(world, handles, heightfield([[1, 1], [1, 1]]));
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: edit the parent heightfield instead of its collider');
+console.log(message);
+```
+**Out[6]=**
+```text
+RangeError: edit the parent heightfield instead of its collider
+```
+
 A handle carries no world identity. The handle from world `a` changes the unrelated triangle of world `b`, which moves up by 2 m.
 
-**In[5]:=**
+**In[7]:=**
 ```ts
 const a = createWorld({ dims: 3 });
 const b = createWorld({ dims: 3 });
@@ -148,7 +191,7 @@ const heights = [getCollider(a, ha[0]).offset[1], getCollider(b, hb[0]).offset[1
 assert.deepEqual(heights, [0, 2]);
 console.log(heights);
 ```
-**Out[5]=**
+**Out[7]=**
 ```text
 [0,2]
 ```
@@ -164,6 +207,6 @@ See [`setTriangleMeshVertices`](setTriangleMeshVertices.md) for a bound mesh, [`
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L159`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/terrain.ts#L159)
+- Source [`functions/src/collision/terrain.ts#L397`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/terrain.ts#L397)
 
 <!-- END GENERATED -->

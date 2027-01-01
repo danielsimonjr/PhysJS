@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/recycle.ts#L65)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/recycle.ts#L65)
 
 **Usage**
 
@@ -29,7 +29,7 @@ import { isBodyContactRecyclingEnabled } from '@danielsimonjr/physjs';
 - `setBodyContactRecycling(world, body, false)` is the call that makes the answer `false`. It stores the body in `solver.freshContacts` and deletes every cached manifold that touches the body. The recorded variant `changeBodyRecycling`, which a Box recording replay uses, shares that logic and is not exported from the top-level index.
 - The exclusion is durable across steps: contact detection only reads `freshContacts` and never removes an entry. The entry clears through `setBodyContactRecycling(world, body, true)`, or through `removeBody`, which drops the body's entry. `restore` replaces the solver state, so the answer then follows the snapshot and can change in either direction.
 - The per-body permission is independent of the world-wide threshold from `setContactRecycleDistance` and `getContactRecycleDistance`: a body can be excluded while the threshold is positive, and enabled while the world-wide recycling is off.
-- A handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`.
+- A handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is not a live body in this world`.
 - A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the answer is then about that unrelated body.
 - In an ordinary `step`, a pair can reuse its cached manifold only when neither body is excluded; a pair is tested fresh whenever either body carries the exclusion.
 
@@ -230,7 +230,7 @@ try {
 } catch (e) {
   text = e.name + ': ' + e.message;
 }
-assert.equal(text, 'RangeError: body handle 0 is stale or not from this world');
+assert.equal(text, 'RangeError: body handle 0 is not a live body in this world');
 console.log(text);
 const replacement = addBody(w, { type: 'dynamic' });
 assert.notEqual(replacement, body);
@@ -239,7 +239,7 @@ console.log(isBodyContactRecyclingEnabled(w, replacement));
 ```
 **Out[9]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
+RangeError: body handle 0 is not a live body in this world
 true
 ```
 
@@ -274,6 +274,6 @@ See [`setBodyContactRecycling`](setBodyContactRecycling.md) to change the permis
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/recycle.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/recycle.ts#L65)
+- Source [`functions/src/collision/recycle.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/recycle.ts#L65)
 
 <!-- END GENERATED -->

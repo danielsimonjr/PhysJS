@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1164`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-patch.ts#L1164)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1263`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/box-patch.ts#L1263)
 
 **Usage**
 
@@ -46,22 +46,28 @@ interface Box3DContactOptions
 - `readonly oneSided?: boolean` — Cull contacts on the back of registered triangles in the solve only. Default false.
 <a id="member-identifyedges"></a>
 - `readonly identifyEdges?: boolean` — Resolve shared sphere features and near-flat lateral edge contacts. Default true.
+<a id="member-frictioncallback"></a>
+- `readonly frictionCallback?: Box3DMixCallback` — Custom friction mixing callback receiving both coefficients and `userMaterialId`s.
+<a id="member-restitutioncallback"></a>
+- `readonly restitutionCallback?: Box3DMixCallback` — Custom restitution mixing callback receiving both coefficients and `userMaterialId`s.
 <a id="member-hertz"></a>
 - `readonly hertz?: number` — Normal spring frequency in Hz. Default 30.
 <a id="member-dampingratio"></a>
 - `readonly dampingRatio?: number` — Normal damping ratio. Default 10.
 <a id="member-maxspeed"></a>
 - `readonly maxSpeed?: number` — Maximum overlap recovery speed in m/s. Default 3.
+<a id="member-maxlinearspeed"></a>
+- `readonly maxLinearSpeed?: number` — Optional linear speed cap applied after each substep, m/s.
 
 ## See Also
 
-[`box3DContactHooks`](box3DContactHooks.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md) · [`BoxBodyHit`](BoxBodyHit.md)
+[`box3DContactHooks`](box3DContactHooks.md) · [`Box3DMixCallback`](Box3DMixCallback.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1164`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-patch.ts#L1164)
+- Source [`functions/src/box-patch.ts#L1263`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/box-patch.ts#L1263)
 
 <!-- END GENERATED -->

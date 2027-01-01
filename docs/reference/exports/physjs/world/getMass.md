@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:246`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/bodies.ts#L246)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:284`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/bodies.ts#L284)
 
 **Usage**
 
@@ -25,15 +25,15 @@ import { getMass } from '@danielsimonjr/physjs';
 ## Details
 
 - The return value is a scalar number in kilograms. Mass is invariant under the planar projection, so a 2-D world reads the same column as a 3-D world; there is no planar form of this field.
-- A dynamic body gets its mass from one of the mass sources: an explicit `mass` on the `addBody` descriptor, the aggregate of its mass-bearing colliders (shape volume through density, or a `massOverride`), the extra load from `setAdditionalMass`, and an explicit `setMassProperties` call. Until at least one source fills the column, the value stays `Infinity` and the body has zero inverse mass, so impulses and contacts cannot change its linear velocity.
-- Every edit of a mass-bearing collider (`addCollider`, `removeColliders`, `setDensity`, `setColliderMass`, `setColliderShapes`) and every effective `setAdditionalMass` call recomputes the total as colliders plus additional mass. The recomputed total replaces an explicit descriptor `mass` or a `setMassProperties` value; it is not added to them.
+- A dynamic body gets its mass from one of the mass sources: an explicit `mass` on the `addBody` descriptor, the aggregate of its mass-bearing colliders (shape volume through density, or a `massOverride`), the extra load from `setAdditionalMass`, and an explicit `setMassProperties` call. Until at least one source fills the column, the value stays `Infinity`. `setMassProperties` with a mass of 0 or `Infinity` also gives `Infinity`. Such a body has zero inverse mass, so impulses, contacts and gravity cannot change its linear velocity.
+- Every edit of a mass-bearing collider (`addCollider`, `removeColliders`, `setDensity`, `setColliderMass`, `setColliderShapes`) and every effective `setAdditionalMass` call recomputes the total as colliders plus additional mass. The recomputed total replaces an explicit descriptor `mass` or a `setMassProperties` value; it is not added to them. With the option `updateMass: false`, `addCollider`, `addColliders`, `removeCollider`, `removeColliders` and `setDensity` do not recompute it; `applyMassFromShapes` does that later.
 - A body that is not dynamic (`static`, `kinematic-position`, `kinematic-velocity`) always reports `Infinity`. `addBody` checks a given `mass` on such a body but silently ignores it: the column keeps its default, with no error.
 - `setBodyType` to a non-dynamic type writes `Infinity` over the previous value; switching back to `dynamic` refits the mass from the body's colliders and its additional mass, and does not bring back an explicit `mass`.
 - When the last mass-bearing collider of a dynamic body is removed, the mass returns to `Infinity` only if the body has no additional mass. With a positive scalar additional mass, the mass stays at that value and the inertia becomes infinite, so the body translates but does not rotate. With a full additional-mass object, the mass and the inertia come from that object.
-- A handle that names no live body in `world`, such as the handle of a removed body, throws `RangeError: body handle <handle> is stale or not from this world`. The check accepts only a safe non-negative integer whose slot is alive in `world` and whose generation matches.
+- A handle that names no live body in `world`, such as the handle of a removed body, throws `RangeError: body handle <handle> is not a live body in this world`. The check accepts only a safe non-negative integer whose slot is alive in `world` and whose generation matches.
 - A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: `getMass` then returns the mass of that unrelated body.
 - The read is O(1) with no allocation and does not wake the body. The derived `inverseMass` column (`1 / mass`, `0` on `Infinity`) is what the solver uses. `getBodyMassProperties(world, handle).mass` reads the same column, so the two agree exactly.
-- Companion reads of the mass model: `getAdditionalMass`, `getBodyMassFrame` (the centre-of-mass frame recorded by `massFrame: 'automatic'`), and `getBodyMassProperties` (full principal and world response tensors).
+- Companion reads of the mass model: `getAdditionalMass`, `getBodyMassFrame` (the centre-of-mass frame relative to the authored frame), and `getBodyMassProperties` (full principal and world response tensors).
 
 ### TypeScript signatures
 
@@ -47,7 +47,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addCollider, applyImpulse, createWorld, getBodyMassProperties, getBodyType, getLinearVelocity, getMass, removeBody, removeColliders, setAdditionalMass, setBodyType, setColliderMass, setMassProperties } from '@danielsimonjr/physjs';
+import { addBody, addCollider, applyImpulse, applyMassFromShapes, createWorld, getBodyMassProperties, getBodyType, getLinearVelocity, getMass, removeBody, removeColliders, setAdditionalMass, setBodyType, setColliderMass, setMassProperties } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -110,14 +110,14 @@ const errorOf = (run) => {
   }
 };
 const message = errorOf(() => getMass(world, removed));
-assert.equal(message, 'RangeError: body handle 0 is stale or not from this world');
+assert.equal(message, 'RangeError: body handle 0 is not a live body in this world');
 assert.equal(getMass(world, replacement), 3);
 console.log(message);
 console.log(String(getMass(world, replacement)));
 ```
 **Out[3]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
+RangeError: body handle 0 is not a live body in this world
 3
 ```
 
@@ -264,9 +264,28 @@ console.log(masses.map(String).join('\n'));
 Infinity
 ```
 
-A handle from another world is not always rejected. The first body of every new world has the same handle number, so a read from world `b` returns the 7 kg of the unrelated body there, and not the 1 kg of the intended body. The read throws only when no live body in the world has that number, as in the empty world `c`.
+A collider that was added with `updateMass: false` does not change the mass. It stays 1 kg until `applyMassFromShapes` computes 3 kg from the collider.
 
 **In[11]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+const part = { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 3 };
+addCollider(world, body, part, { updateMass: false });
+const masses = [getMass(world, body)];
+applyMassFromShapes(world, body);
+masses.push(getMass(world, body));
+assert.deepEqual(masses, [1, 3]);
+console.log(masses);
+```
+**Out[11]=**
+```text
+[1,3]
+```
+
+A handle from another world is not always rejected. The first body of every new world has the same handle number, so a read from world `b` returns the 7 kg of the unrelated body there, and not the 1 kg of the intended body. The read throws only when no live body in the world has that number, as in the empty world `c`.
+
+**In[12]:=**
 ```ts
 const [a, b, c] = [1, 2, 3].map(() => createWorld({ dims: 2, gravity: [0, 0] }));
 const intended = addBody(a, { type: 'dynamic', mass: 1 });
@@ -283,14 +302,14 @@ const wrongMass = getMass(b, intended);
 const message = errorOf(() => getMass(c, intended));
 assert.equal(getMass(a, intended), 1);
 assert.equal(wrongMass, 7);
-assert.equal(message, 'RangeError: body handle 0 is stale or not from this world');
+assert.equal(message, 'RangeError: body handle 0 is not a live body in this world');
 console.log(String(wrongMass));
 console.log(message);
 ```
-**Out[11]=**
+**Out[12]=**
 ```text
 7
-RangeError: body handle 0 is stale or not from this world
+RangeError: body handle 0 is not a live body in this world
 ```
 
 ## See Also
@@ -304,6 +323,6 @@ See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) for the full
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L246`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/bodies.ts#L246)
+- Source [`functions/src/world/bodies.ts#L284`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/bodies.ts#L284)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:836`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L836)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:929`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L929)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { getColliderContactSkin } from '@danielsimonjr/physjs';
 - The skin is a distance that is added around the shape for physical contacts only. Two colliders rest at a gap equal to the sum of their skins.
 - A sensor keeps its value, but the value has no effect while the collider is a sensor.
 - The function does not change the world. It also accepts a packed collider of a voxel grid.
-- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`.
+- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`.
 
 ### TypeScript signatures
 
@@ -109,12 +109,12 @@ try {
 } catch (error) {
   message = error.name + ': ' + error.message;
 }
-assert.equal(message, 'RangeError: collider handle 7 is not live in this world');
+assert.equal(message, 'RangeError: collider handle 7 is not a live collider in this world');
 console.log(message);
 ```
 **Out[4]=**
 ```text
-RangeError: collider handle 7 is not live in this world
+RangeError: collider handle 7 is not a live collider in this world
 ```
 
 A collider handle carries no world identity. A handle from world `a` reads the skin of 0.5 m of the unrelated collider of world `b`.
@@ -146,6 +146,6 @@ See [`setColliderContactSkin`](setColliderContactSkin.md) to change the value, a
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L836`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L836)
+- Source [`functions/src/world/colliders.ts#L929`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L929)
 
 <!-- END GENERATED -->

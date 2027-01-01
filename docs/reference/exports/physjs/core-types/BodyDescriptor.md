@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/body.ts#L14)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/body.ts#L14)
 
 **Usage**
 
@@ -50,6 +50,8 @@ interface BodyDescriptor
 - `mass?: number` — Mass, kg. Required on a dynamic body and ignored on the others.
 <a id="member-inertia"></a>
 - `inertia?: NumericInput` — Principal moments of inertia about the centre of mass, kg m^2, along the body axes. Omitted means infinite: torques do not turn the body. Infinity in one component locks that axis. Ignored on a body that is not dynamic.
+<a id="member-inertiatensor"></a>
+- `inertiaTensor?: NumericInput` — Full symmetric positive-semidefinite 3x3 inertia tensor (9 row-major entries, kg m^2) about the centre of mass in the authored body frame (3D only, mutually exclusive with `inertia`). Diagonalized into principal moments and mass frame. Zero or rank-deficient modes lock rotation along the null eigendirections.
 <a id="member-lineardamping"></a>
 - `linearDamping?: number` — Linear damping coefficient, 1/s, at least 0.
 <a id="member-angulardamping"></a>
@@ -66,6 +68,6 @@ interface BodyDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/body.ts#L14)
+- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/body.ts#L14)
 
 <!-- END GENERATED -->

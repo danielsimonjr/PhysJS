@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L44)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L84)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface ThermalBoundary
 ```
 
-One exterior triangle, with inward-positive heat flux and optional heat transfer to a fluid.
+One exterior face (3/6-node triangle, 4/8-node quad) or 1-node truss end cap.
 
 ## Import
 
@@ -34,6 +34,8 @@ interface ThermalBoundary
 
 <a id="member-nodes"></a>
 - `readonly nodes: readonly number[]` — *Unverified: no doc comment*
+<a id="member-area"></a>
+- `readonly area?: number` — Cross-sectional area in m² for 1-node truss end boundaries.
 <a id="member-flux"></a>
 - `readonly flux?: number` — Prescribed heat flux in W/m², independent of convection.
 <a id="member-convection"></a>
@@ -50,6 +52,6 @@ interface ThermalBoundary
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/thermal.ts#L44)
+- Source [`functions/src/continuum/thermal.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/thermal.ts#L84)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/materials.ts#L32)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/materials.ts#L32)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { MATERIAL_FIELDS } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-const MATERIAL_FIELDS: { readonly friction: { readonly initial: 0.5; readonly rule: "nonNegative"; readonly combine: "geometricMean"; }; readonly rollingResistance: { readonly initial: 0; readonly rule: "nonNegative"; readonly combine: "max"; }; readonly rollingFriction: { ...; }; readonly spinningFriction: { ...; }; readonly restitution:...
+const MATERIAL_FIELDS: { readonly friction: { readonly initial: 0.5; readonly rule: "nonNegative"; readonly combine: "geometricMean"; }; readonly rollingResistance: { readonly initial: 0; readonly rule: "nonNegative"; readonly combine: "max"; }; ... 5 more ...; readonly adhesion: { ...; }; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ const MATERIAL_FIELDS: { readonly friction: { readonly initial: 0.5; readonly ru
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/materials.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/materials.ts#L32)
+- Source [`core/src/catalog/materials.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/materials.ts#L32)
 
 <!-- END GENERATED -->

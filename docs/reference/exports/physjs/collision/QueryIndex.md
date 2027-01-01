@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/query-index.ts#L27)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/query-index.ts#L30)
 
 **Usage**
 
@@ -58,6 +58,20 @@ interface QueryIndex
 - `queryAabb: (min: NumericInput, max: NumericInput, filter?: queries.QueryFilter) => ColliderHandle[]` — *Unverified: no doc comment*
 <a id="member-overlap"></a>
 - `overlap: (shape: ShapeDescriptor, position: NumericInput, rotation?: NumericInput, filter?: queries.QueryFilter) => ColliderHandle[]` — *Unverified: no doc comment*
+<a id="member-overlapbody"></a>
+- `overlapBody: (body: BodyHandle, options?: queries.BodyOverlapOptions) => ColliderHandle[]` — *Unverified: no doc comment*
+<a id="member-castbody"></a>
+- `castBody: (body: BodyHandle, displacement: NumericInput, options?: bodyQueries.BodyCastOptions) => bodyQueries.BodyCastHit` — *Unverified: no doc comment*
+<a id="member-castbodyall"></a>
+- `castBodyAll: (body: BodyHandle, displacement: NumericInput, options?: bodyQueries.BodyCastOptions) => bodyQueries.BodyCastHit[]` — *Unverified: no doc comment*
+<a id="member-raycastbody"></a>
+- `raycastBody: (body: BodyHandle, origin: NumericInput, direction: NumericInput, maxDistance?: number, options?: bodyQueries.BodyRayOptions) => queries.SceneRayHit` — *Unverified: no doc comment*
+<a id="member-shapecastbody"></a>
+- `shapeCastBody: (body: BodyHandle, shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options?: bodyQueries.BodyShapeCastOptions) => queries.ShapeCastHit` — *Unverified: no doc comment*
+<a id="member-projectpointonbody"></a>
+- `projectPointOnBody: (body: BodyHandle, point: NumericInput, options?: bodyQueries.BodyProjectionOptions) => queries.PointProjection` — *Unverified: no doc comment*
+<a id="member-collidemoverbody"></a>
+- `collideMoverBody: (body: BodyHandle, shape: ShapeDescriptor, origin: NumericInput, options?: bodyQueries.BodyMoverOptions) => queries.MoverPlane[]` — *Unverified: no doc comment*
 <a id="member-visitpointhits"></a>
 - `visitPointHits: (point: NumericInput, visitor: queries.OverlapVisitor, filter?: queries.QueryFilter) => queries.OverlapVisit` — *Unverified: no doc comment*
 <a id="member-visitaabb"></a>
@@ -66,6 +80,8 @@ interface QueryIndex
 - `visitOverlaps: (shape: ShapeDescriptor, position: NumericInput, visitor: queries.OverlapVisitor, rotation?: NumericInput, filter?: queries.QueryFilter) => queries.OverlapVisit` — *Unverified: no doc comment*
 <a id="member-collidemover"></a>
 - `collideMover: (shape: ShapeDescriptor, origin: NumericInput, options?: queries.MoverOptions) => queries.MoverPlane[]` — *Unverified: no doc comment*
+<a id="member-castmover"></a>
+- `castMover: (shape: ShapeDescriptor, origin: NumericInput, translation: NumericInput, options?: queries.MoverCastOptions) => queries.MoverCastResult` — *Unverified: no doc comment*
 <a id="member-shapecast"></a>
 - `shapeCast: (shape: ShapeDescriptor, origin: NumericInput, displacement: NumericInput, options?: queries.CastOptions) => queries.ShapeCastHit` — *Unverified: no doc comment*
 <a id="member-shapecastall"></a>
@@ -75,13 +91,13 @@ interface QueryIndex
 
 ## See Also
 
-[`createQueryIndex`](createQueryIndex.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md) · [`castShapePair`](castShapePair.md)
+[`createQueryIndex`](createQueryIndex.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md) · [`BodyMoverOptions`](BodyMoverOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/query-index.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/query-index.ts#L27)
+- Source [`functions/src/collision/query-index.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/query-index.ts#L30)
 
 <!-- END GENERATED -->

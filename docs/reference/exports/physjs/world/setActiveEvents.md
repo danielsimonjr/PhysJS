@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:906`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L906)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1003`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L1003)
 
 **Usage**
 
@@ -27,11 +27,11 @@ import { setActiveEvents } from '@danielsimonjr/physjs';
 - By default, when no collider of a pair has a mask, each pair queues `contactBegin`, `contactEnd`, `sensorBegin` and `sensorEnd` events.
 - When one collider has a mask, the pair queues these events only when one of the two masks has `COLLISION_EVENTS` (1). There is one exception: when a collider of a pair with a begin event is removed or disabled, the end event is always queued.
 - `CONTACT_FORCE_EVENTS` (2) queues a `contactForce` event for a total normal force above the threshold. The threshold is 0 N when it is not set. A mask without this flag removes the threshold of this collider. The other collider of the pair can still request the event.
-- The `hit` events depend only on `hitSpeedThreshold`.
+- The mask has no effect on `hit` events. They depend only on the `hitSpeedThreshold` of the colliders and on the `solver.hitSpeedThreshold` option of the world, which applies to a collider without its own value.
 - The function does not wake a body and does not change the current contacts.
 - An unknown bit throws a `RangeError`. A call with the current value does nothing.
 - A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.
-- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`.
+- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`.
 
 ### TypeScript signatures
 
@@ -170,6 +170,6 @@ See [`drainEvents`](drainEvents.md) to read the queue, [`setColliderEventThresho
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L906`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L906)
+- Source [`functions/src/world/colliders.ts#L1003`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L1003)
 
 <!-- END GENERATED -->

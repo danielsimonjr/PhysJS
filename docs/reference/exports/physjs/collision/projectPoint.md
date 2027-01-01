@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:629`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L629)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:940`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L940)
 
 **Usage**
 
@@ -24,9 +24,10 @@ import { projectPoint } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Solid mode (`solid` omitted, `undefined` or `true`) measures the point against every candidate collider through the same narrowphase that `pointQuery` uses, with the point entering as a radius-0 core. Outside a solid, `distance` is the surface gap in metres, `point` is the closest surface point in world metres and `normal` is the unit outward surface normal, pointing from the surface toward the query point.
+- Solid mode (`solid` omitted, `undefined` or `true`) measures the point against the candidate colliders through the same narrowphase that `pointQuery` uses, with the point entering as a radius-0 core. Outside a solid, `distance` is the surface gap in metres, `point` is the closest surface point in world metres and `normal` is the unit outward surface normal, pointing from the surface toward the query point.
 - A point inside or exactly on the boundary reports `inside: true`, `distance: 0`, `point: <the query point echoed back, padded to three components in a 2-D world>` and `normal: [0, 0, 0]`. The boundary touch belongs to `inside`, matching the closed-solid containment rule `separation <= 0` that `pointQuery` applies.
-- Candidates stream in collider-handle order through the `QueryFilter` (`flags` bitmask of `QueryFilterFlags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`); sensors are included by default, and disabled colliders and colliders of disabled bodies never count. A strictly smaller `distance` replaces the current best, so equal distances keep the collider with the lowest handle. Every containing collider reads `distance` 0, so among nested or overlapping solids the result names the lowest containing handle, not the closest surface.
+- The `QueryFilter` (`flags` bitmask of `QueryFilterFlags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`) selects the candidates; sensors are included by default, and disabled colliders and colliders of disabled bodies never count. The candidate with the smallest `distance` wins, and equal distances keep the collider with the lowest handle. Every containing collider reads `distance` 0, so among nested or overlapping solids the result names the lowest containing handle, not the closest surface.
+- With 8 or more colliders in the world, the search uses a tree of bounding boxes and visits the nearer boxes first. It skips a collider whose box is farther away than the best projection. The result is the same. A `predicate` then runs for fewer colliders and in a different order, so do not depend on the number or the order of its calls.
 - `solid: false` searches the nearest surface by absolute distance instead, delegating to `projectPointAndGetFeature`: inside a solid the result is the closest boundary point with a unit outward `normal`, a positive `distance` and a negative `signedDistance` of the same size in metres. Results in this mode also carry a `feature` and a shape-space `localPoint`. This is the only mode that reports how deep inside a point sits.
 - `filter` doubles as the option bag: a `solid` key that is present and not boolean throws `TypeError: solid must be boolean`; `solid: undefined` behaves like solid mode. `point` is read by `readWorldVector`: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world, plain array or typed array. A wrong length throws `TypeError: point must be an array of N numbers` and a non-finite component throws `RangeError: point[i] must be a finite number`.
 - Companions: `projectPointAndGetFeature` is the surface search this call delegates to and returns a `FeatureProjection`, or `undefined` when there is no candidate; `projectPointOnShape` projects against one shape with no scene; `pointQuery` answers the containment question the `inside` flag agrees with; `visitPointHits` streams the same containment sequence; `createQueryIndex(world).projectPoint` gives the same results from a captured scene, which needs `refresh()` after scene edits.
@@ -218,11 +219,40 @@ console.log(JSON.stringify(second));
 {"collider":2,"body":1,"distance":2.5,"inside":false,"point":[2.5,0,0],"normal":[-1,0,0]}
 ```
 
+The rule for equal distances is the same in a world with 9 colliders, where the search uses a tree. The circles 3 and 7 are both 2 m away, and the result is the collider 3. The `predicate` runs for fewer than 9 colliders.
+
+**In[7]:=**
+```ts
+const world = createWorld({ dims: 2 });
+for (const x of [9, -9, 3, 8, -8, 7, -3, -7, 6]) {
+  const body = addBody(world, { type: 'static', position: [x, 0] });
+  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+}
+let calls = 0;
+const hit = projectPoint(world, [0, 0], {
+  predicate: () => {
+    calls += 1;
+    return true;
+  },
+});
+assert.equal(hit.collider, 3);
+assert.ok(Math.abs(hit.distance - 2) < 1e-12);
+assert.ok(calls < 9);
+const next = projectPoint(world, [0, 0], { excludeCollider: 3 });
+assert.equal(next.collider, 7);
+assert.ok(Math.abs(next.distance - 2) < 1e-12);
+console.log(hit.collider, hit.distance, calls < 9);
+```
+**Out[7]=**
+```text
+3 2 true
+```
+
 ### Possible Issues
 
 A non-boolean `solid`, a non-finite coordinate and a wrong point length each throw with the offending input named.
 
-**In[7]:=**
+**In[8]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const report = (point, filter, name, message) =>
@@ -237,7 +267,7 @@ report([0, 0, 0], { solid: null }, 'TypeError', 'solid must be boolean');
 report([0, NaN, 0], undefined, 'RangeError', 'point[1] must be a finite number; got NaN');
 report([0, 0], undefined, 'TypeError', 'point must be an array of 3 numbers; got [0,0]');
 ```
-**Out[7]=**
+**Out[8]=**
 ```text
 TypeError: solid must be boolean
 TypeError: solid must be boolean
@@ -247,7 +277,7 @@ TypeError: point must be an array of 3 numbers; got [0,0]
 
 Solid mode hides depth: every interior point, deep or shallow, reads distance 0 with a zero normal. Use `solid: false` for the signed depth to the boundary.
 
-**In[8]:=**
+**In[9]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 const body = addBody(world, { type: 'static', position: [-3.5, 0] });
@@ -264,7 +294,7 @@ assert.deepEqual(surface.feature, { type: 'face', id: 0 });
 console.log(JSON.stringify(solid));
 console.log(JSON.stringify(surface));
 ```
-**Out[8]=**
+**Out[9]=**
 ```text
 {"collider":1,"body":0,"distance":0,"inside":true,"point":[-2.75,0,0],"normal":[0,0,0]}
 {"feature":{"type":"face","id":0},"localPoint":[1,0,0],"point":[-2.5,0,0],"normal":[1,0,0],"signedDistance":-0.25,"distance":0.25,"inside":true,"collider":1,"body":0}
@@ -272,7 +302,7 @@ console.log(JSON.stringify(surface));
 
 Handles carry no world identity, and `excludeBody` and `excludeCollider` are compared by number without a liveness check. A collider handle from another world excludes the local collider with the same number, and an unknown handle excludes nothing; neither throws.
 
-**In[9]:=**
+**In[10]:=**
 ```ts
 const build = (position) => {
   const world = createWorld({ dims: 2 });
@@ -290,7 +320,7 @@ assert.equal(foreign, undefined);
 console.log(unknown.distance);
 console.log(foreign);
 ```
-**Out[9]=**
+**Out[10]=**
 ```text
 4
 undefined
@@ -307,6 +337,6 @@ See [`projectPointAndGetFeature`](projectPointAndGetFeature.md) for the surface 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L629`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/queries.ts#L629)
+- Source [`functions/src/collision/queries.ts#L940`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L940)
 
 <!-- END GENERATED -->

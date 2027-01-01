@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-68 public exports in category **Dynamics**.
+74 public exports in category **Dynamics**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -13,6 +13,7 @@
 | [`applyAngularImpulse`](applyAngularImpulse.md) | function | `applyAngularImpulse(world, body, value)` adds an angular impulse to the dynamic body that `body` names and changes its angular velocity imm |
 | [`applyBuoyancy`](applyBuoyancy.md) | function | `applyBuoyancy(world, body, point, density, volume)` adds the hydrostatic force `-density volume gravity`, in newtons, at the world point `p |
 | [`applyDrag`](applyDrag.md) | function | `applyDrag(world, body, point, flow, density, area, coefficient)` adds a quadratic drag force at the world point `point` for one step: `0.5  |
+| [`applyExplosion`](applyExplosion.md) | function | `applyExplosion(world, options)` applies one blast impulse to each enabled solid collider of a dynamic body whose surface is within reach of |
 | [`applyForce`](applyForce.md) | function | `applyForce(world, body, force)` adds the world-frame force `force`, in newtons, to the force accumulator of `body`. The next `step` of an e |
 | [`applyForceAtPoint`](applyForceAtPoint.md) | function | `applyForceAtPoint(world, body, force, point)` adds a world-frame force in newtons at the world point `point`, and adds its moment `(point - |
 | [`applyImpulse`](applyImpulse.md) | function | `applyImpulse(world, body, value, point?)` applies the world-frame impulse `value`, in N s, to a dynamic body and changes its velocity at th |
@@ -41,6 +42,8 @@
 | [`createRayVehicle`](createRayVehicle.md) | function | `createRayVehicle(world, chassis, options?)` creates a vehicle controller for a dynamic body of a 3-D world. Each wheel is a suspension ray  |
 | [`effectiveMassAtPoint`](effectiveMassAtPoint.md) | function | `effectiveMassAtPoint(world, body, point, direction)` returns the mass in kg that an impulse along the world direction `direction` meets at  |
 | [`explode`](explode.md) | function | `explode(world, center, radius, peakImpulse, occlusion?)` applies an outward impulse to each enabled dynamic body whose centre of mass is ne |
+| [`ExplosionHit`](ExplosionHit.md) | interface | One shape impulse applied by {@link applyExplosion}. |
+| [`ExplosionOptions`](ExplosionOptions.md) | interface | Options for {@link applyExplosion}. |
 | [`getBodyMassProperties`](getBodyMassProperties.md) | function | `getBodyMassProperties(world, body)` returns a `BodyMassProperties` record: the mass, the principal moments, and the world-frame response of |
 | [`getPersistentLoad`](getPersistentLoad.md) | function | `getPersistentLoad(world, body)` returns `{ force, torque }`: copies of the persistent world-frame force, in N, and torque, in N m, of `body |
 | [`getRayVehicleState`](getRayVehicleState.md) | function | `getRayVehicleState(car)` returns a copy of the settings and the rolling history of a ray vehicle, without the chassis handle. |
@@ -50,6 +53,7 @@
 | [`JointResponse`](JointResponse.md) | interface | Per-step tuning of rigid joint constraints without modifying their drives. |
 | [`LoadAdder`](LoadAdder.md) | type | Adds a load to a body's accumulator for the next step. |
 | [`localPoint`](localPoint.md) | function | `localPoint(world, body, point)` transforms the world point `point` to the frame of `body`: `R^T (point - position)`. It returns a new array |
+| [`localVector`](localVector.md) | function | Transform a world direction vector into the frame of a body (inverse rotation only). |
 | [`moveCharacter`](moveCharacter.md) | function | Sweep and slide a convex character. Returns a proposal without mutating the world. |
 | [`moveCharacterAndPush`](moveCharacterAndPush.md) | function | `moveCharacterAndPush(world, shape, position, displacement, options)` computes the path of a kinematic character, as `moveCharacter` does, a |
 | [`NscContactOptions`](NscContactOptions.md) | interface | Per-step settings for non-smooth contact. Supply the same settings after restoring a snapshot. |
@@ -72,9 +76,11 @@
 | [`StepHooks`](StepHooks.md) | interface | Callbacks for the phases of a simulation step. |
 | [`StepProfile`](StepProfile.md) | interface | Optional wall-clock diagnostics. Durations are in milliseconds, outside the snapshot. |
 | [`updateRayVehicle`](updateRayVehicle.md) | function | `updateRayVehicle(world, car, dt, filter?)` casts the wheel rays, applies the suspension, drive, brake and side impulses to the chassis, and |
+| [`velocityAtLocalPoint`](velocityAtLocalPoint.md) | function | Linear velocity in world space of a material point given in body-local coordinates, v + ω × (R · local). |
 | [`velocityAtPoint`](velocityAtPoint.md) | function | `velocityAtPoint(world, body, point)` returns the world velocity, in m/s, of the material point of `body` at the world point `point`: `v + w |
 | [`wakeBody`](wakeBody.md) | function | `wakeBody(world, body)` wakes a sleeping body and starts its sleep timer again. |
 | [`WheelContact`](WheelContact.md) | interface | Contact detected along a wheel ray. |
 | [`worldPoint`](worldPoint.md) | function | `worldPoint(world, body, local)` transforms the point `local` from the frame of `body` to world coordinates: `position + R local`. It return |
+| [`worldVector`](worldVector.md) | function | Transform a direction vector from body coordinates to world coordinates (rotation only). |
 
 <!-- END GENERATED -->

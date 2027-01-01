@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/vehicle.ts#L194)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L194)
 
 **Usage**
 
@@ -61,7 +61,7 @@ interface VehicleOptions
 <a id="member-treadstrips"></a>
 - `readonly treadStrips?: number` — Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration.
 <a id="member-tireintegration"></a>
-- `readonly tireIntegration?: "implicit" | "explicit"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit.
+- `readonly tireIntegration?: "explicit" | "implicit"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit.
 <a id="member-spindletorque"></a>
 - `readonly spindleTorque?: "effectiveRadius" | "contactMoment"` — Wheel torque from the effective radius (default) or the projected hub moment of a single disc with explicit tire integration.
 <a id="member-suspension"></a>
@@ -108,6 +108,6 @@ interface VehicleOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/vehicle.ts#L194)
+- Source [`functions/src/vehicle.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L194)
 
 <!-- END GENERATED -->

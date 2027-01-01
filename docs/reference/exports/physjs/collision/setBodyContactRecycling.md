@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/recycle.ts#L41)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/recycle.ts#L41)
 
 **Usage**
 
@@ -24,7 +24,7 @@ import { setBodyContactRecycling } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.
+- Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is not a live body in this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.
 - A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the call then changes that unrelated body.
 - `enabled: true` removes `body` from the solver's per-body exclusion map `world.solver.freshContacts` (`?.delete`, so it is a no-op when the map or the entry is absent) and leaves every cached manifold untouched.
 - `enabled: false` creates `world.solver.freshContacts` lazily, stores `body -> true`, and immediately deletes every cached manifold in `world.solver.manifolds` whose `bodyA` or `bodyB` is `body`. The cached witnesses are gone, so re-enabling does not instantly restore reuse; detection rebuilds the cache.
@@ -253,14 +253,14 @@ const wrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));
 removeBody(w, body);
 const staleAndWrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));
 assert.equal(wrongFlag, 'TypeError: expected a boolean recycling flag');
-assert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is stale or not from this world');
+assert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is not a live body in this world');
 console.log(wrongFlag);
 console.log(staleAndWrongFlag);
 ```
 **Out[7]=**
 ```text
 TypeError: expected a boolean recycling flag
-RangeError: body handle 0 is stale or not from this world
+RangeError: body handle 0 is not a live body in this world
 ```
 
 A handle from another world is not always rejected. The first body of every new world has the same handle number, so a call with the wrong world changes the unrelated body there and leaves the intended body enabled.
@@ -294,6 +294,6 @@ See [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) to read 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/recycle.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/recycle.ts#L41)
+- Source [`functions/src/collision/recycle.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/recycle.ts#L41)
 
 <!-- END GENERATED -->

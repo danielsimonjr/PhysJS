@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-skin-scenario.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soft-skin-scenario.ts#L60)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-skin-scenario.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soft-skin-scenario.ts#L60)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function scenarioCollisionSkins(scene: LoadedScenario): SoftSkin[]
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-skin-scenario.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/soft-skin-scenario.ts#L60)
+- Source [`functions/src/soft-skin-scenario.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soft-skin-scenario.ts#L60)
 
 <!-- END GENERATED -->

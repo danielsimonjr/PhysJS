@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:356`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/dynamics/controller.ts#L356)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:368`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/controller.ts#L368)
 
 **Usage**
 
@@ -32,6 +32,7 @@ import { moveCharacterAndPush } from '@danielsimonjr/physjs';
 - Only dynamic bodies are pushed. A pushed body that sleeps wakes.
 - All casts run first and only read the world. The impulses are then computed on a copy of the velocities. An error leaves the world unchanged.
 - The other options are those of `moveCharacter`. `trajectory`, `endRotation` and `tangents` throw a `TypeError`. Sensors are always excluded.
+- `carryStanding: true` carries a character that stands on a kinematic platform or moves along it. The call adds the velocity of the platform times `platformDt` to the displacement, so `platformDt` must be greater than 0. A displacement with an upward part gets no such carry. The default is `false`. A value that is not a boolean throws a `RangeError`.
 - The `pushes` list has body and collider handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live object.
 
 ### TypeScript signatures
@@ -90,11 +91,37 @@ console.log(v.toFixed(4));
 0.4509
 ```
 
+A belt moves at 2 m/s, and the displacement of the character is zero. With `carryStanding: true` the belt carries the character 0.1 m to a crate, and the push gives the crate 0.5 m/s. Without the option both values are 0.
+
+**In[3]:=**
+```ts
+const shape = { type: 'circle', radius: 0.5 };
+const ride = (carryStanding) => {
+  const world = createWorld({ dims: 2, gravity: [0, 0] });
+  const belt = addBody(world, { type: 'kinematic-velocity', position: [0, -0.25], linearVelocity: [2, 0] });
+  addCollider(world, belt, { shape: { type: 'rectangle', halfExtents: [4, 0.25] }, density: 1 });
+  const crate = addBody(world, { type: 'dynamic', position: [1.11, 0.51] });
+  addCollider(world, crate, { shape, density: 1, massOverride: 1 });
+  const options = { mass: 1, dt: 0.1, skin: 0.01, platformDt: 0.1, carryStanding };
+  const { translation } = moveCharacterAndPush(world, shape, [0, 0.51], [0, 0], options);
+  return [translation[0], getLinearVelocity(world, crate)[0]];
+};
+const carried = ride(true);
+const still = ride(false);
+assert.ok(Math.abs(carried[0] - 0.1) < 1e-6 && Math.abs(carried[1] - 0.5) < 1e-6);
+assert.deepEqual(still, [0, 0]);
+console.log(carried.map((x) => x.toFixed(4)), still);
+```
+**Out[3]=**
+```text
+["0.1000","0.5000"] [0,0]
+```
+
 ### Properties and Relations
 
 The path is the same as the path of `moveCharacter`. The character stops at the skin: x = 0.499 m.
 
-**In[3]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 0.5 };
@@ -106,7 +133,7 @@ assert.ok(Math.abs(pushed.position[0] - 0.499) < 1e-6);
 assert.ok(Math.abs(plain.position[0] - pushed.position[0]) < 1e-12);
 console.log(pushed.position[0].toFixed(4), plain.position[0].toFixed(4));
 ```
-**Out[3]=**
+**Out[4]=**
 ```text
 0.4990 0.4990
 ```
@@ -115,7 +142,7 @@ console.log(pushed.position[0].toFixed(4), plain.position[0].toFixed(4));
 
 A static wall is not pushed. The list is empty.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 0.5 };
@@ -125,14 +152,14 @@ assert.equal(pushes.length, 0);
 assert.equal(hits.length, 1);
 console.log(pushes.length, hits.length);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 0 1
 ```
 
 A handle in the result carries no world identity. The handle 0 of the crate also names the unrelated first body of another world, which has 9 kg.
 
-**In[5]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const shape = { type: 'circle', radius: 0.5 };
@@ -145,7 +172,7 @@ const mass = getMass(other, body);
 assert.deepEqual([body, mass], [0, 9]);
 console.log(body, mass);
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 0 9
 ```
@@ -161,6 +188,6 @@ See [`moveCharacter`](moveCharacter.md) for the path only, [`solveCharacterColli
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L356`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/dynamics/controller.ts#L356)
+- Source [`functions/src/dynamics/controller.ts#L368`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/controller.ts#L368)
 
 <!-- END GENERATED -->

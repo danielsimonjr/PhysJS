@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:127`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L127)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:131`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L131)
 
 **Usage**
 
@@ -25,14 +25,14 @@ import { setColliderEventThresholds } from '@danielsimonjr/physjs';
 ## Details
 
 - The call replaces both values. A field that you omit is removed.
-- A `hit` event needs an approach speed greater than the lower threshold of the two colliders. The speed is measured before the velocity solve.
+- A `hit` event needs an approach speed greater than the lower threshold of the two colliders. A collider without its own `hitSpeedThreshold` uses the `solver.hitSpeedThreshold` option of the world, when it is set. The speed is measured before the velocity solve.
 - A `contactForce` event needs a total normal force greater than the lower threshold of the two colliders. The force is the total normal impulse divided by `dt`.
-- A collider without a threshold adds no limit to the pair. When neither collider has a threshold of a kind, there is no event of that kind. The `CONTACT_FORCE_EVENTS` flag is the exception, as follows.
+- When a collider has no threshold and the world has no default for it, the collider requests no event. When this is true for both colliders, there is no event of that kind. The world has a default only for hits. The `CONTACT_FORCE_EVENTS` flag is the exception, as follows.
 - When `activeEvents` is set on the collider, the force threshold counts only with the `CONTACT_FORCE_EVENTS` flag. With the flag and without a threshold, the threshold is 0 N. The hit threshold does not depend on the flags.
 - The function does not wake a body and does not change the flags.
 - A threshold must be finite and not negative, or the call throws a `RangeError`. An unknown field throws a `TypeError`.
 - A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.
-- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`.
+- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`.
 
 ### TypeScript signatures
 
@@ -143,9 +143,31 @@ console.log(hitSpeedThreshold === undefined, contactForceThreshold);
 true 2
 ```
 
-A collider handle carries no world identity. A handle from world `a` sets the threshold of 3 m/s on the unrelated collider of world `b`.
+A high threshold on one collider does not stop the event when the world has a default. The ball has a threshold of 10 m/s, but the wall uses the default of 1 m/s, so the impact at 5 m/s gives 1 `hit` event.
 
 **In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0], solver: { hitSpeedThreshold: 1 } });
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });
+const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+setColliderEventThresholds(world, ballShape, { hitSpeedThreshold: 10 });
+for (let i = 0; i < 5; i++) step(world, 1 / 60);
+const hits = drainEvents(world).filter((e) => e.type === 'hit');
+assert.equal(getCollider(world, wallShape).hitSpeedThreshold, undefined);
+assert.equal(hits.length, 1);
+assert.ok(Math.abs(hits[0].approachSpeed - 5) < 1e-9);
+console.log(hits.length);
+```
+**Out[5]=**
+```text
+1
+```
+
+A collider handle carries no world identity. A handle from world `a` sets the threshold of 3 m/s on the unrelated collider of world `b`.
+
+**In[6]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -157,7 +179,7 @@ assert.equal(threshold, 3);
 assert.equal(getCollider(a, ca).hitSpeedThreshold, undefined);
 console.log(threshold);
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 3
 ```
@@ -173,6 +195,6 @@ See [`drainEvents`](drainEvents.md) to read the events, [`setActiveEvents`](setA
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L127`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/colliders.ts#L127)
+- Source [`functions/src/world/colliders.ts#L131`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L131)
 
 <!-- END GENERATED -->

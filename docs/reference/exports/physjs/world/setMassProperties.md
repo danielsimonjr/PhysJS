@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:164`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/mobility.ts#L164)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:239`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/mobility.ts#L239)
 
 **Usage**
 
 ```ts
-setMassProperties(world, body, mass, inertia)
+setMassProperties(world, body, mass, inertia, options?)
 ```
 
-`setMassProperties(world, body, mass, inertia)` sets the mass, in kg, and the principal moments of inertia, in kg m^2, of a dynamic body.
+`setMassProperties(world, body, mass, inertia, options?)` sets the mass, in kg, and the inertia, in kg m^2, of a dynamic body.
 
 ## Import
 
@@ -24,19 +24,25 @@ import { setMassProperties } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `inertia` is `[Ix, Iy, Iz]` in the body frame in 3-D, and `[Iz]` in 2-D.
-- The values replace the values from the colliders. The next change of a mass-bearing collider computes them from the colliders again.
-- With a moment of `Infinity`, torques and impulses cannot change the spin about that body axis. A spin that exists continues. The mass must be finite.
-- The centre of mass does not change. It stays at the body position.
+- `inertia` is `[Iz]` in 2-D. In 3-D it is the 3 principal moments `[Ix, Iy, Iz]` in the frame of `getRotation`, or a full tensor of 9 numbers, row by row, in the authored body frame.
+- The function changes a full tensor to principal moments and a mass frame. `getRotation` then gives the principal axes. The authored pose from `getBodyOriginPose` stays.
+- The values replace the values from the colliders. The next change of a mass-bearing collider computes them from the colliders again, unless that change uses `updateMass: false`.
+- A mass of 0 or `Infinity` makes a body that can only turn. Forces, impulses and gravity do not change its linear velocity, and `getMass` gives `Infinity`.
+- With a moment of 0 or `Infinity`, torques and impulses cannot change the spin about that principal axis. The same is true for a direction in which a full tensor has no inertia. A spin that exists continues.
+- `options.singular` is `"pseudoinverse"` by default: only the axes without a usable moment have no response. With `"zero"`, one such axis in 3-D removes the response about all axes.
+- `options.centerOfMass` is the centre of mass in the authored body frame, in metres. The value of `getPosition` moves to that point, and the authored pose stays. Without this option the centre of mass does not change.
+- A tensor or a `centerOfMass` that changes the mass frame has the same effect as `massFrame: "automatic"`: later changes of mass-bearing colliders move the frame to their centre of mass.
+- `getBodyMassProperties` gives the authored tensor, made symmetric, as `rawInertiaTensor`. This is so in 3-D for a full tensor, and for 3 moments when one of them cannot be inverted, such as 0 or `Infinity`. Other input clears an earlier tensor.
 - The body wakes, and its stored contact impulses are cleared. The velocities do not change.
-- The function does not check if the moments are possible for a real body.
-- A mass or a moment that is not greater than 0 throws a `RangeError`. So does a body that is not dynamic.
-- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
+- The function does not check if the moments are possible for a real body. It checks only that a full tensor is symmetric and positive semidefinite.
+- A negative or `NaN` mass or moment throws a `RangeError`. So does a mass that is too small to invert, a full tensor that is not finite, not symmetric or not positive semidefinite, an unknown `singular` name, and a body that is not dynamic.
+- A value of the wrong type or length, or an unknown option, throws a `TypeError`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`.
 
 ### TypeScript signatures
 
 ```ts
-function setMassProperties(world: World, body: BodyHandle, mass: number, inertia: NumericInput): void
+function setMassProperties(world: World, body: BodyHandle, mass: number, inertia: NumericInput, options?: MassPropertiesOptions): void
 ```
 
 ## Examples
@@ -45,7 +51,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addCollider, applyAngularImpulse, applyForce, createWorld, getAngularVelocity, getBodyMassProperties, getLinearVelocity, getMass, setDensity, setMassProperties, step } from '@danielsimonjr/physjs';
+import { addBody, addCollider, applyAngularImpulse, applyForce, createWorld, getAngularVelocity, getBodyMassProperties, getBodyOriginPose, getLinearVelocity, getMass, getPosition, setDensity, setMassProperties, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -85,11 +91,46 @@ console.log(w);
 [0,2,0]
 ```
 
+Set a full tensor. The principal moments are 1, 2 and 4 kg m^2, and `rawInertiaTensor` gives the authored rows.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+setMassProperties(world, body, 2, [1, 0, 0, 0, 3, 1, 0, 1, 3]);
+const { rawInertiaTensor, principalInertia } = getBodyMassProperties(world, body);
+const moments = principalInertia.toSorted((a, b) => a - b);
+assert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 3, 1], [0, 1, 3]]);
+assert.ok([1, 2, 4].every((x, i) => Math.abs(moments[i] - x) < 1e-9));
+console.log(rawInertiaTensor, moments.map((x) => x.toFixed(6)));
+```
+**Out[3]=**
+```text
+[[1,0,0],[0,3,1],[0,1,3]] ["1.000000","2.000000","4.000000"]
+```
+
+Move the centre of mass 1 m along x. `getPosition` changes from `[5, 0]` to `[6, 0]`, and the authored origin stays at `[5, 0]`.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [5, 0] });
+setMassProperties(world, body, 2, [1], { centerOfMass: [1, 0] });
+const centre = getPosition(world, body);
+const origin = getBodyOriginPose(world, body).position;
+assert.deepEqual([centre, origin], [[6, 0], [5, 0]]);
+console.log(centre, origin);
+```
+**Out[4]=**
+```text
+[6,0] [5,0]
+```
+
 ### Properties and Relations
 
 A force of 8 N on 4 kg gives 2 m/s after 1 s.
 
-**In[3]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
@@ -100,16 +141,34 @@ const v = getLinearVelocity(world, body);
 assert.deepEqual(v, [2, 0]);
 console.log(v);
 ```
-**Out[3]=**
+**Out[5]=**
 ```text
 [2,0]
+```
+
+Compare the two `singular` values for the moments `[1, 0, 4]`. The inverse moments are `[1, 0, 0.25]` with `"pseudoinverse"` and `[0, 0, 0]` with `"zero"`.
+
+**In[6]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+const inverses = ['pseudoinverse', 'zero'].map((singular) => {
+  setMassProperties(world, body, 1, [1, 0, 4], { singular });
+  return getBodyMassProperties(world, body).inversePrincipalInertia;
+});
+assert.deepEqual(inverses, [[1, 0, 0.25], [0, 0, 0]]);
+console.log(inverses);
+```
+**Out[6]=**
+```text
+[[1,0,0.25],[0,0,0]]
 ```
 
 ### Possible Issues
 
 A later collider edit removes the values. The mass changes from 50 kg to 2 kg.
 
-**In[4]:=**
+**In[7]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic' });
@@ -121,14 +180,55 @@ const edited = getMass(world, body);
 assert.deepEqual([set, edited], [50, 2]);
 console.log([set, edited]);
 ```
-**Out[4]=**
+**Out[7]=**
 ```text
 [50,2]
 ```
 
+A mass of 0 does not make a light body. The mass reads as `Infinity`, and gravity and an 8 N force leave the velocity at `[0, 0]`. An angular impulse of 4 N m s still gives 2 rad/s.
+
+**In[8]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const wheel = addBody(world, { type: 'dynamic' });
+setMassProperties(world, wheel, 0, [2]);
+applyForce(world, wheel, [8, 0]);
+applyAngularImpulse(world, wheel, [4]);
+step(world, 1);
+const v = getLinearVelocity(world, wheel).map((x) => x + 0);
+const w = getAngularVelocity(world, wheel);
+const mass = getMass(world, wheel);
+assert.equal(mass, Infinity);
+assert.deepEqual([v, w], [[0, 0], [2]]);
+console.log(String(mass), v, w);
+```
+**Out[8]=**
+```text
+Infinity [0,0] [2]
+```
+
+Three ordinary moments clear the authored tensor. The first record has the entry 3 kg m^2, and the second record has no `rawInertiaTensor`.
+
+**In[9]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+setMassProperties(world, body, 1, [1, 0, 0, 0, 3, 1, 0, 1, 3]);
+const first = getBodyMassProperties(world, body);
+setMassProperties(world, body, 1, [1, 2, 4]);
+const second = getBodyMassProperties(world, body);
+assert.equal(first.rawInertiaTensor[1][1], 3);
+assert.equal('rawInertiaTensor' in second, false);
+console.log(first.rawInertiaTensor[1][1], 'rawInertiaTensor' in second);
+```
+**Out[9]=**
+```text
+3 false
+```
+
 A handle carries no world identity. The handle from world `a` changes the unrelated first body of world `b` to 9 kg.
 
-**In[5]:=**
+**In[10]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -139,7 +239,7 @@ const masses = [getMass(a, fromA), getMass(b, other)];
 assert.deepEqual(masses, [1, 9]);
 console.log(masses);
 ```
-**Out[5]=**
+**Out[10]=**
 ```text
 [1,9]
 ```
@@ -155,6 +255,6 @@ See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md), [`getMass`]
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L164`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/mobility.ts#L164)
+- Source [`functions/src/world/mobility.ts#L239`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/mobility.ts#L239)
 
 <!-- END GENERATED -->

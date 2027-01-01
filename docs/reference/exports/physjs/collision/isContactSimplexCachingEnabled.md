@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/contact-simplex.ts#L74)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/contact-simplex.ts#L74)
 
 **Usage**
 
@@ -235,6 +235,6 @@ See [`setContactSimplexCaching`](setContactSimplexCaching.md) for the setter tha
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/collision/contact-simplex.ts#L74)
+- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/contact-simplex.ts#L74)
 
 <!-- END GENERATED -->

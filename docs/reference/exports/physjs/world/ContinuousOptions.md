@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:53`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/continuous.ts#L53)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/continuous.ts#L62)
 
 **Usage**
 
@@ -44,6 +44,16 @@ interface ContinuousOptions
 - `readonly onlyEnabled?: boolean` — Only split on pairs involving at least one body with ccdEnabled. Defaults to all pairs.
 <a id="member-advance"></a>
 - `readonly advance?: (world: World, dt: number, hooks?: StepHooks) => void` — Reference or WASM stepper.
+<a id="member-mode"></a>
+- `readonly mode?: "adaptive" | "deferred"` — CCD strategy: - `'adaptive'` (default): TOI substepping via conservative advancement. - `'deferred'`: Box2D/Box3D frame-end clipping via `deferredSweeps` after `advance()`.
+<a id="member-toirefinement"></a>
+- `readonly toiRefinement?: "box" | "exact"` — TOI refinement used with `mode: 'deferred'`: - `'exact'` (default): conservative PhysJS sweep TOI. - `'box'`: Box2D/Box3D tolerance-band refinement (`BOX_LINEAR_SLOP`).
+<a id="member-sweepsensors"></a>
+- `readonly sweepSensors?: boolean` — Sweep thin sensors against moving bodies so fast pass-through crossings emit events. Defaults to false.
+<a id="member-sensorcrossingmode"></a>
+- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
+<a id="member-safetyfactors"></a>
+- `readonly safetyFactors?: ReadonlyMap<BodyHandle, number>` — Optional per-body safety factor overrides for `mode: 'deferred'` (default 0.5).
 <a id="member-filtercontactpair"></a>
 - `readonly filterContactPair?: FilterPair<0 | 1>` — For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules.
 <a id="member-filterintersectionpair"></a>
@@ -58,6 +68,6 @@ interface ContinuousOptions
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/continuous.ts#L53`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/continuous.ts#L53)
+- Source [`functions/src/world/continuous.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/continuous.ts#L62)
 
 <!-- END GENERATED -->

@@ -371,6 +371,11 @@ export function loopProjection(
         raw,
         rows.map((r) => -r.bias)
       ).value,
+    accelerationWithReactions: (raw: number[]) =>
+      correct(
+        raw,
+        rows.map((r) => -r.bias)
+      ),
     velocity: (raw: Float64Array, h: number) =>
       correct(
         raw,

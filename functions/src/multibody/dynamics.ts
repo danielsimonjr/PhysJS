@@ -291,6 +291,37 @@ export function multibodyGeneralizedForce(
   return finite(result);
 }
 
+/** Acceleration with loop reactions and optional extra bilateral rows, returning the reactions. */
+export function forwardDynamicsWithRows(
+  m: Multibody,
+  efforts: NumericInput,
+  extra: readonly import('./loops').ProjectionRow[] = []
+): { readonly acceleration: Float64Array; readonly reactions: readonly number[] } {
+  const rhs = jointValues(m, 'efforts', efforts);
+  const frames = forwardKinematics(m);
+  const bias = subtreeEfforts(m, frames);
+  if (!rhs.length) return { acceleration: bias, reactions: [] };
+  const factor = choFactor(assembleMass(m, frames));
+  const inverse = (j: number[]) => choSolve(factor, j);
+  const raw = inverse(rhs.map((t, i) => t - bias[i]!));
+  const proj = loopProjection(m, frames, inverse, extra);
+  if (!proj) return { acceleration: finite(Float64Array.from(raw)), reactions: [] };
+  const { value, impulse } = proj.accelerationWithReactions(raw);
+  return { acceleration: value, reactions: impulse };
+}
+
+/** Joint-space inverse mass operator projected onto loop constraints (for discrete impulse solves). */
+export function jointSpaceMobility(m: Multibody): (rhs: number[]) => number[] {
+  const frames = forwardKinematics(m);
+  const factor = choFactor(assembleMass(m, frames));
+  const inverse = (j: number[]) => choSolve(factor, j);
+  const proj = loopProjection(m, frames, inverse);
+  return (rhs: number[]) => {
+    const raw = inverse(rhs);
+    return proj ? proj.mobility(raw) : raw;
+  };
+}
+
 /** Acceleration with loop reactions, excluding servo efforts and stop impulses. */
 export function forwardDynamics(m: Multibody, efforts: NumericInput): Float64Array {
   const rhs = jointValues(m, 'efforts', efforts);

@@ -83,10 +83,16 @@ function variable(
 /** All names and the token below are formed entirely from validated ASCII identifiers. */
 export function xml(
   model: Fmi3Description,
-  states?: { start: Float64Array; offset: number },
+  states?: {
+    start: Float64Array;
+    offset: number;
+    indicatorOffset?: number;
+    needsCompletedStep?: boolean;
+  },
   starts?: ReadonlyMap<number, number | boolean>
 ) {
   const derivative = states ? states.offset + states.start.length : Infinity;
+  const indicatorOffset = states?.indicatorOffset ?? Infinity;
   const unitNames = new Set<string>(Object.values(units).map(([name]) => name));
   if (states) {
     unitNames.add('m/s2');
@@ -99,7 +105,7 @@ export function xml(
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<fmiModelDescription fmiVersion="3.0" modelName="${model.modelName}" instantiationToken="${model.instantiationToken}" generationTool="PhysJS" variableNamingConvention="structured">`,
     states
-      ? `  <ModelExchange modelIdentifier="${model.modelIdentifier}" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`
+      ? `  <ModelExchange modelIdentifier="${model.modelIdentifier}" canGetAndSetFMUState="true" canSerializeFMUState="true"${states.needsCompletedStep ? ' needsCompletedIntegratorStep="true"' : ''}/>`
       : `  <CoSimulation modelIdentifier="${model.modelIdentifier}" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`,
     '  <UnitDefinitions>',
     ...[...unitNames].map(
@@ -116,7 +122,9 @@ export function xml(
       states && v.reference >= states.offset
         ? v.reference < derivative
           ? ` initial="exact" start="${states.start[v.reference - states.offset]}"`
-          : ` initial="calculated" derivative="${v.reference - states.start.length}"`
+          : v.reference < indicatorOffset
+            ? ` initial="calculated" derivative="${v.reference - states.start.length}"`
+            : ' initial="calculated"'
         : v.causality === 'input'
           ? ` start="${startAttr}"`
           : v.causality === 'output'
@@ -128,12 +136,15 @@ export function xml(
     );
   }
   lines.push('  </ModelVariables>', '  <ModelStructure>');
-  for (const kind of ['Output', 'ContinuousStateDerivative', 'InitialUnknown']) {
+  for (const kind of ['Output', 'ContinuousStateDerivative', 'InitialUnknown', 'EventIndicator']) {
     for (const v of model.variables) {
-      const rate = v.reference >= derivative;
+      const rate = v.reference >= derivative && v.reference < indicatorOffset;
+      const indicator = v.reference >= indicatorOffset;
       if (
-        (kind !== 'ContinuousStateDerivative' && v.causality === 'output') ||
-        (kind !== 'Output' && rate)
+        (kind === 'Output' && v.causality === 'output') ||
+        (kind === 'ContinuousStateDerivative' && rate) ||
+        (kind === 'InitialUnknown' && (v.causality === 'output' || rate)) ||
+        (kind === 'EventIndicator' && indicator)
       )
         lines.push(
           `    <${kind} valueReference="${v.reference}"${states ? '' : ' dependencies=""'}/>`

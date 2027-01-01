@@ -6,6 +6,8 @@ import { createSession, type Fmi3Experiment } from './session';
 export interface FmiEventUpdate {
   readonly newDiscreteStatesNeeded: boolean;
   readonly terminateSimulation: boolean;
+  readonly nominalsOfContinuousStatesChanged?: boolean;
+  readonly valuesOfContinuousStatesChanged?: boolean;
   readonly nextEventTime?: number;
 }
 
@@ -98,6 +100,12 @@ export function startFmi3ModelExchange(
         return {
           newDiscreteStatesNeeded: info.newDiscreteStatesNeeded,
           terminateSimulation: info.terminateSimulation,
+          ...(info.nominalsOfContinuousStatesChanged !== undefined && {
+            nominalsOfContinuousStatesChanged: info.nominalsOfContinuousStatesChanged,
+          }),
+          ...(info.valuesOfContinuousStatesChanged !== undefined && {
+            valuesOfContinuousStatesChanged: info.valuesOfContinuousStatesChanged,
+          }),
           ...(info.nextEventTimeDefined && { nextEventTime: info.nextEventTime! }),
         };
       },

@@ -12,6 +12,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- FMI 3 Model Exchange: position corrections of stops, ropes and contacts keep joints together, zero-length ropes hold in all directions, impact friction opposes the slip for unequal inertia, and contacts of different `dominanceGroup` are refused. The export refuses `'compression'` for all contact pairs and `'cone'` for pairs with friction.
+- FMI 3.0 Model Exchange export measures joint angles like the solver, ignores joints and colliders of disabled bodies, holds zero-length distance joints and joints with equal limits, and refuses a bilateral joint whose anchors or axes start apart. Contacts follow a turning half-space or box face, a ball with spin rolls straight, and friction limits the moment of a box that turns on a surface.
+- FMI 3.0 Model Exchange export limits the friction impulse of a 3D impact to the Coulomb cone in every direction, and a velocity on a locked axis no longer moves the body.
+- FMI 3.0 Model Exchange export no longer fails on the first event update when a model has rigid contacts or joints and a port on a mechanism link. It refuses joint and collider options that its equations omit, and it combines contact materials by the same rule as the solver.
+- FMI 3.0 Model Exchange export: a force on a rigid-body port no longer stays in the exported model after an event of a scenario with reduced joint stops.
 - Character sweeps use face normals to order simultaneous slope hits.
 - Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
 - `readGnssSignal` evaluates each satellite at the time it sent the signal, not at the reception time. The ranges change by tens of metres.

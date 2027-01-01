@@ -917,7 +917,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           },
         ],
       }),
-    }) as Scenario;
+    }) as unknown as Scenario;
   const emit = (scenario: Scenario) =>
     exportFmi3ModelExchange(scenario, {
       modelIdentifier: 'Opt',
@@ -1051,7 +1051,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
       ports: [{ name: 'b', body: 'b' }],
     });
     const fmu = model.instantiate();
-    fmu.enterInitializationMode(undefined, 0);
+    fmu.enterInitializationMode(undefined, 0, undefined);
     fmu.exitInitializationMode();
     fmu.enterContinuousTimeMode();
     // Position 3, quaternion 4, linear velocity 3, angular velocity 3.

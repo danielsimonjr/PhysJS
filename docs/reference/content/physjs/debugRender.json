@@ -39,7 +39,7 @@
       "output": "TypeError: mode must be a number | RangeError: invalid DebugRenderMode mask"
     }
   ],
-  "seeAlsoText": "See [`debugDraw`](debugDraw.md) for callback-based rendering, [`DebugRenderBuffers`](DebugRenderBuffers.md) for the output buffer structure, and [`worldCounters`](worldCounters.md).",
+  "seeAlsoText": "See [`debugDraw`](debugDraw.md) for callback-based rendering, [`DebugRenderBuffers`](../debug-rendering/DebugRenderBuffers.md) for the output buffer structure, and [`worldCounters`](worldCounters.md).",
   "seeAlso": [
     "debugDraw",
     "DebugRenderBuffers",

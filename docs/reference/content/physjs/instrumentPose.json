@@ -38,7 +38,7 @@
       "output": "RangeError: Instruments require a 3D world"
     }
   ],
-  "seeAlsoText": "See [`createImu`](createImu.md), [`scanLidar`](scanLidar.md), [`scanRadar`](scanRadar.md), [`captureDepth`](captureDepth.md), [`readGnss`](readGnss.md), and [`readMagnetometer`](readMagnetometer.md) for instruments that use `InstrumentMount`.",
+  "seeAlsoText": "See [`createImu`](createImu.md), [`scanLidar`](scanLidar.md), [`scanRadar`](scanRadar.md), [`captureDepth`](captureDepth.md), [`readGnss`](../navigation-geomagnetics/readGnss.md), and [`readMagnetometer`](../navigation-geomagnetics/readMagnetometer.md) for instruments that use `InstrumentMount`.",
   "seeAlso": [
     "createImu",
     "scanLidar",

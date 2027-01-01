@@ -38,7 +38,7 @@
       "output": "RangeError: Instruments require a 3D world"
     }
   ],
-  "seeAlsoText": "See [`enuToGeodetic`](enuToGeodetic.md) and [`geodeticToEnu`](geodeticToEnu.md) for standalone WGS84 conversions, and [`createSensorManager`](createSensorManager.md) for clocked noisy GNSS streams.",
+  "seeAlsoText": "See [`enuToGeodetic`](enuToGeodetic.md) and [`geodeticToEnu`](geodeticToEnu.md) for standalone WGS84 conversions, and [`createSensorManager`](../acquisition/createSensorManager.md) for clocked noisy GNSS streams.",
   "seeAlso": [
     "enuToGeodetic",
     "geodeticToEnu",

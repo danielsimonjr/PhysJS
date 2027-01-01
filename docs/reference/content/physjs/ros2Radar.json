@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`scanRadar`](scanRadar.md), [`ros2Lidar`](ros2Lidar.md), [`ros2DepthImage`](ros2DepthImage.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
+  "seeAlsoText": "See [`scanRadar`](../instruments-sensors/scanRadar.md), [`ros2Lidar`](ros2Lidar.md), [`ros2DepthImage`](ros2DepthImage.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
   "seeAlso": [
     "scanRadar",
     "ros2Lidar",

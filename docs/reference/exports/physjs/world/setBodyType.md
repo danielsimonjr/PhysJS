@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:168`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L168)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:168`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L168)
 
 **Usage**
 
@@ -235,7 +235,7 @@ console.log(types);
 
 ## See Also
 
-See [`getBodyType`](getBodyType.md), [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) for the flags, [`setAxisLocks`](setAxisLocks.md) for the locks, [`setMassProperties`](setMassProperties.md), and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
+See [`getBodyType`](getBodyType.md), [`BODY_TYPES`](BODY_TYPES.md) for the flags, [`setAxisLocks`](setAxisLocks.md) for the locks, [`setMassProperties`](setMassProperties.md), and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
 
 [`getBodyType`](getBodyType.md) · [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) · [`setAxisLocks`](setAxisLocks.md) · [`setMassProperties`](setMassProperties.md) · [`setBodyEnabled`](setBodyEnabled.md)
 
@@ -244,6 +244,6 @@ See [`getBodyType`](getBodyType.md), [`BODY_TYPES`](../core-catalog/BODY_TYPES.m
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L168`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L168)
+- Source [`functions/src/world/mobility.ts#L168`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L168)
 
 <!-- END GENERATED -->

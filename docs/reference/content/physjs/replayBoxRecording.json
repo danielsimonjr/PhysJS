@@ -39,7 +39,7 @@
       "output": "RangeError: Box contact callbacks require ordered constraints and creation-time subscriptions | RangeError: capacity must be a positive safe integer"
     }
   ],
-  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) and [`replayBoxCommands`](replayBoxCommands.md) for the two stages separately, [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](checksum.md).",
+  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) and [`replayBoxCommands`](replayBoxCommands.md) for the two stages separately, [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](../world/checksum.md).",
   "seeAlso": [
     "decodeBoxSnapshot",
     "replayBoxCommands",

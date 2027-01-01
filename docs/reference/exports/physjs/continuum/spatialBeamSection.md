@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:873`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/spatial-beam.ts#L873)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:873`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/spatial-beam.ts#L873)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function spatialBeamSection(s: Model, element: number, t: number): BeamSectionRe
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L873`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/spatial-beam.ts#L873)
+- Source [`functions/src/continuum/spatial-beam.ts#L873`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/spatial-beam.ts#L873)
 
 <!-- END GENERATED -->

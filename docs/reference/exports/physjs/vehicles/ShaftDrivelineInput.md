@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:387`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/vehicle-driveline.ts#L387)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:387`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-driveline.ts#L387)
 
 **Usage**
 
@@ -56,6 +56,6 @@ interface ShaftDrivelineInput
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-driveline.ts#L387`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/vehicle-driveline.ts#L387)
+- Source [`functions/src/vehicle-driveline.ts#L387`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-driveline.ts#L387)
 
 <!-- END GENERATED -->

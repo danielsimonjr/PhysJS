@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:353`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L353)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:353`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L353)
 
 **Usage**
 
@@ -258,7 +258,7 @@ console.log(JSON.stringify({ wrongWorld, rightWorld }));
 
 ## See Also
 
-See [`setAngularVelocity`](setAngularVelocity.md) for the writing side of the same field, [`getLinearVelocity`](getLinearVelocity.md) for translational motion, [`applyAngularImpulse`](../dynamics/applyAngularImpulse.md) for changing the spin immediately at the call, [`applyTorque`](../dynamics/applyTorque.md) for changing it during the next step, and [`getRotation`](getRotation.md) for the pose it integrates.
+See [`setAngularVelocity`](setAngularVelocity.md) for the writing side of the same field, [`getLinearVelocity`](getLinearVelocity.md) for translational motion, [`applyAngularImpulse`](applyAngularImpulse.md) for changing the spin immediately at the call, [`applyTorque`](applyTorque.md) for changing it during the next step, and [`getRotation`](getRotation.md) for the pose it integrates.
 
 [`setAngularVelocity`](setAngularVelocity.md) · [`getLinearVelocity`](getLinearVelocity.md) · [`applyTorque`](../dynamics/applyTorque.md) · [`applyAngularImpulse`](../dynamics/applyAngularImpulse.md) · [`getRotation`](getRotation.md)
 
@@ -267,6 +267,6 @@ See [`setAngularVelocity`](setAngularVelocity.md) for the writing side of the sa
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L353`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L353)
+- Source [`functions/src/world/bodies.ts#L353`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L353)
 
 <!-- END GENERATED -->

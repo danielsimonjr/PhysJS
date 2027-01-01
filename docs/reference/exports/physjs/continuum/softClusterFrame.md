@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-frame.ts:120`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/soft-cluster-frame.ts#L120)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-frame.ts:120`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/soft-cluster-frame.ts#L120)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { softClusterFrame } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function softClusterFrame(cluster: SoftCluster): { position: number[]; velocity: number[]; rotation: number[]; angularVelocity: number[]; }
+function softClusterFrame(cluster: SoftCluster): { position: number[]; velocity: number[]; rotation: any; angularVelocity: number[]; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function softClusterFrame(cluster: SoftCluster): { position: number[]; velocity:
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-frame.ts#L120`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/soft-cluster-frame.ts#L120)
+- Source [`functions/src/continuum/soft-cluster-frame.ts#L120`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/soft-cluster-frame.ts#L120)
 
 <!-- END GENERATED -->

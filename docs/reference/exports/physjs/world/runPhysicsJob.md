@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/parallel.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/parallel.ts#L26)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/parallel.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/parallel.ts#L26)
 
 **Usage**
 
@@ -251,7 +251,7 @@ TypeError
 
 ## See Also
 
-See [`createParallelStepper`](createParallelStepper.md) for the scheduler that sends the jobs, [`step`](step.md) for the serial step, [`checksum`](checksum.md) to compare the results, and [`createWasmStepper`](../webassembly/createWasmStepper.md).
+See [`createParallelStepper`](createParallelStepper.md) for the scheduler that sends the jobs, [`step`](step.md) for the serial step, [`checksum`](checksum.md) to compare the results, and [`createWasmStepper`](createWasmStepper.md).
 
 [`createParallelStepper`](createParallelStepper.md) · [`step`](step.md) · [`checksum`](checksum.md) · [`createWasmStepper`](../webassembly/createWasmStepper.md)
 
@@ -260,6 +260,6 @@ See [`createParallelStepper`](createParallelStepper.md) for the scheduler that s
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/parallel.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/parallel.ts#L26)
+- Source [`functions/src/world/parallel.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/parallel.ts#L26)
 
 <!-- END GENERATED -->

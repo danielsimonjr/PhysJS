@@ -9,7 +9,7 @@
 | Export | Kind | Description |
 | --- | --- | --- |
 | [`applyWind`](applyWind.md) | function | `applyWind(world, handle, velocity, options?)` evaluates projected aerodynamic pressure loads in SI units on collider `handle` at its curren |
-| [`box3DContactHooks`](box3DContactHooks.md) | function | `box3DContactHooks(world, options?)` builds a `StepHooks` object for 3-D sequential contact solving that merges each registered triangle mes |
+| [`box3DContactHooks`](box3DContactHooks.md) | function | Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in  |
 | [`Box3DContactOptions`](Box3DContactOptions.md) | interface | Live Box3D rigid contact controls. A mesh is one group of triangle handles. |
 | [`Box3DMixCallback`](Box3DMixCallback.md) | type | Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches. |
 | [`BoxBodyCastOptions`](BoxBodyCastOptions.md) | interface | *Unverified: no doc comment* |

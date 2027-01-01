@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:223`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/decomposition.ts#L223)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:269`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L269)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 decomposeMesh(vertices, indices, options?)
 ```
 
-`decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame, each one centred on its own mass and ready for `addColliders`, `principalCompound` or a scenario asset.
+Convert an indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame. Each part has its own mass centre. Use the parts with `addColliders`, `principalCompound`, or a scenario asset.
 
 ## Import
 
@@ -25,11 +25,15 @@ import { decomposeMesh } from '@danielsimonjr/physjs';
 ## Details
 
 - `vertices` takes `[x, y, z]` rows, a flat `number[]`, or a packed typed array such as `Float32Array`; `indices` takes the same numeric input forms (`number[]`, `Uint32Array`, ...) and is read three entries per triangle. `options` must be a non-null, non-array object; anything else throws `TypeError`. A non-finite coordinate, an incomplete packed list, a non-integer, negative or out-of-range index (`RangeError('invalid decomposition index')`), referenced points with no extent along an axis (`RangeError('flat or degenerate input')`), or a zero-area triangle (`RangeError('degenerate mesh triangle')`) throws before any partitioning. Vertices that no index references do not affect the result.
-- Vertices with identical coordinates are welded first. The welded index list must then describe a closed, orientable two-manifold surface: every undirected edge shared by exactly two triangles (`RangeError('expected a closed two-manifold triangle mesh')`), one connected triangle fan per vertex (`RangeError('disconnected mesh vertex fan')`), no intersecting or overlapping triangles (`RangeError('intersecting or overlapping mesh triangles')`), a consistent orientation (`RangeError('non-orientable mesh')`), and no shell of negligible volume (`RangeError('mesh shell has negligible volume')`). Input winding may mix between triangles; each shell's orientation is derived. Cavities (nested shells) and disconnected solids are preserved through even-odd parity: a region inside an odd number of shells is solid, and a region inside an even number of shells is empty.
-- Without `resolution` the cuts follow the mesh's own face planes. A convex mesh comes back as one part, without the redundant vertices that lie inside a flat face or on a straight edge. Cells that are axis-aligned rectangular blocks come back as `shape.type = 'box'` with `halfExtents`, and every other part comes back as `shape.type = 'convexPolyhedron'` with explicit `vertices` stored about that part's own centroid, so `offset` carries the translation back into the input frame. The summed part volume must match the enclosed volume within a relative `1e-7`, or the call throws `RangeError('convex parts do not preserve source measure')`. The number of parts is not guaranteed to be minimal.
+- Exact and voxel modes require a closed mesh. Vertices with identical coordinates are welded first. The welded index list must then describe a closed, orientable two-manifold surface: every undirected edge shared by exactly two triangles (`RangeError('expected a closed two-manifold triangle mesh')`), one connected triangle fan per vertex (`RangeError('disconnected mesh vertex fan')`), no intersecting or overlapping triangles (`RangeError('intersecting or overlapping mesh triangles')`), a consistent orientation (`RangeError('non-orientable mesh')`), and no shell of negligible volume (`RangeError('mesh shell has negligible volume')`). Input winding may mix between triangles; each shell's orientation is derived. Cavities (nested shells) and disconnected solids are preserved through even-odd parity: a region inside an odd number of shells is solid, and a region inside an even number of shells is empty.
+- In `mode: 'exact'`, the cuts follow the mesh's own face planes. A convex mesh comes back as one part, without the redundant vertices that lie inside a flat face or on a straight edge. Cells that are axis-aligned rectangular blocks come back as `shape.type = 'box'` with `halfExtents`, and every other part comes back as `shape.type = 'convexPolyhedron'` with explicit `vertices` stored about that part's own centroid, so `offset` carries the translation back into the input frame. The summed part volume must match the enclosed volume within a relative `1e-7`, or the call throws `RangeError('convex parts do not preserve source measure')`. The number of parts is not guaranteed to be minimal.
 - Work happens in a frame translated to the bounding-box minimum corner and scaled by the longest extent. Distances up to `1e-11` of that extent count as coincident, so extremely thin features can be merged or rejected. Every `convexPolyhedron` part is checked with `validateShape`. An exact partition that visits more than 65536 cells throws `RangeError('mesh partition is too complex, supply a voxel resolution')`.
-- Options: `density` (positive number, default 1, copied onto every part), `contributesMass`, `fixInternalEdges` (boolean; any other type is a `TypeError`, and the flag is copied onto every descriptor to filter internal face normals between compatible parts of one body), `maxConvexHulls` (positive safe integer, default 4096; a partition that needs more pieces throws `RangeError('maxConvexHulls exceeded')` instead of overfilling a gap), the material fields `friction`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `restitution`, and other collider keys such as `enabled`, `sensor` or `collisionGroups`. Any other key is a `TypeError` naming the field (`decomposition options has no field "..."`). Only `density`, `fixInternalEdges`, `maxConvexHulls` and `resolution` have their values checked here; the other values are copied unchanged and checked when the parts are attached.
-- `resolution` (integer in [1, 512]) switches to approximate box packing. The longest axis gets `resolution` samples and each other axis gets a proportional count, rounded up. Cell centres are tested for occupancy, equal runs merge through rows and layers, and every part is a `box`. The mesh checks still apply, but the `1e-7` volume check does not: the parts describe the sampled solid, so thin gaps can close and thin walls can disappear. `RangeError('ambiguous voxel section, change the resolution')`, `RangeError('no occupied voxel centres, increase resolution')`, and `RangeError('maxConvexHulls exceeded, reduce resolution')` report sampling failures.
+- Options: `density` (positive number, default 1, copied onto every part), `contributesMass`, `fixInternalEdges` (boolean; any other type is a `TypeError`, and the flag is copied onto every descriptor to filter internal face normals between compatible parts of one body), `maxConvexHulls` (positive safe integer, default 4096; in exact or voxel mode, a partition that needs more pieces throws `RangeError('maxConvexHulls exceeded')` instead of overfilling a gap), the material fields `friction`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `restitution`, and other collider keys such as `enabled`, `sensor` or `collisionGroups`. Any other key is a `TypeError` naming the field (`decomposition options has no field "..."`). Collider options are checked when you attach the parts.
+- `resolution` (integer in [1, 512]) selects approximate box packing when no mode or V-HACD option is set. Use it with `mode: 'voxels'`. The longest axis gets `resolution` samples and each other axis gets a proportional count, rounded up. Cell centres are tested for occupancy, equal runs merge through rows and layers, and every part is a `box`. The mesh checks still apply, but the `1e-7` volume check does not: the parts describe the sampled solid, so thin gaps can close and thin walls can disappear. `RangeError('ambiguous voxel section, change the resolution')`, `RangeError('no occupied voxel centres, increase resolution')`, and `RangeError('maxConvexHulls exceeded, reduce resolution')` report sampling failures.
+- Exact and voxel modes produce parts with disjoint interiors. V-HACD fits convex hulls to occupied voxels. Fitted hulls can overlap and cover small gaps, so compound mass can differ from the source mesh.
+- Use `mode: 'vhacd'` to select V-HACD. When you omit `mode`, any V-HACD-specific option also selects it. `resolution` defaults to 16 in this mode.
+- In V-HACD mode, `maxConvexHulls` limits splitting. The fit can cover a gap once splitting reaches the limit. The call throws if separate voxel components already exceed the limit.
+- `fillMode` defaults to `'flood'`, which fills enclosed cavities. `'raycast'` preserves cavities in a closed mesh. Use `'surface'` for open meshes. It keeps only the voxels that the triangles touch.
 - `convexDecomposition` with `dims: 3` delegates directly to `decomposeMesh`, so the mesh options behave identically there. Consume the parts through `principalCompound` (which recentres and reports the compound frame) plus `addColliders`, or give them to `addColliders` directly for a static body or a body with `massFrame: "automatic"`.
 
 ### TypeScript signatures
@@ -98,7 +102,7 @@ console.log(parts.length + ' ' + parts[0].shape.type);
 
 ### Scope
 
-Cavities and disconnected solids survive in both modes: a hollow cube next to a small cube rebuilds a compound of mass 57 (density 1), and the cavity and the gap read as empty space.
+Cavities and disconnected solids survive in exact and voxel modes: a hollow cube next to a small cube rebuilds a compound of mass 57 (density 1), and the cavity and the gap read as empty space.
 
 **In[3]:=**
 ```ts
@@ -236,7 +240,7 @@ true
 
 ### Possible Issues
 
-Mesh integrity is checked before partitioning: open surfaces, duplicated triangles, bad indices and flat input all throw. A zero-area triangle throws whether it repeats a corner or has three distinct collinear corners.
+In exact mode, mesh integrity is checked before partitioning: open surfaces, duplicated triangles, bad indices and flat input all throw. A zero-area triangle throws whether it repeats a corner or has three distinct collinear corners.
 
 **In[8]:=**
 ```ts
@@ -281,15 +285,15 @@ RangeError: degenerate mesh triangle
 
 ## See Also
 
-Consume the parts through [`principalCompound`](../world/principalCompound.md) or [`addColliders`](../world/addColliders.md); `convexDecomposition` routes 3D work here and [`decomposePolygon`](decomposePolygon.md) covers the 2D case.
+Consume the parts through [`principalCompound`](../world/principalCompound.md) or [`addColliders`](../world/addColliders.md); `convexDecomposition` routes 3D work here and [`decomposePolygon`](decomposePolygon.md) covers the 2D case. See [`VhacdFillMode`](VhacdFillMode.md) for the fill options.
 
-[`principalCompound`](../world/principalCompound.md) · [`addColliders`](../world/addColliders.md) · [`convexDecomposition`](convexDecomposition.md) · [`decomposePolygon`](decomposePolygon.md)
+[`principalCompound`](../world/principalCompound.md) · [`addColliders`](../world/addColliders.md) · [`convexDecomposition`](convexDecomposition.md) · [`decomposePolygon`](decomposePolygon.md) · [`VhacdFillMode`](VhacdFillMode.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L223`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/decomposition.ts#L223)
+- Source [`functions/src/collision/decomposition.ts#L269`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L269)
 
 <!-- END GENERATED -->

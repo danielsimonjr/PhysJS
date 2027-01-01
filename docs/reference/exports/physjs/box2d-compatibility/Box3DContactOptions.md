@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1263`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-patch.ts#L1263)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1432`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-patch.ts#L1432)
 
 **Usage**
 
@@ -40,6 +40,10 @@ interface Box3DContactOptions
 - `readonly meshes?: readonly (readonly ColliderHandle[])[]` — Each nonempty mesh belongs to one body. A triangle can only occur once.
 <a id="member-movingsupports"></a>
 - `readonly movingSupports?: boolean` — Use Box3D's moving-support compliance and allow rotating and multi-patch anchor reuse within the world contact recycling distance. Default false.
+<a id="member-persistmovingpatches"></a>
+- `readonly persistMovingPatches?: boolean` — Co-rotate cached mesh normals with rotating supports and recycle clusters independently. A triangle that leaves the admitted contacts, or that a filter or preSolve rejects, forces a fresh clip of its cluster. Requires `movingSupports: true`. Default false.
+<a id="member-splitresponse"></a>
+- `readonly splitResponse?: "merged" | "cluster" | "material"` — Control how multi-slope or multi-material mesh patches average contact materials: `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal), or `'material'` (independent per material/belt/userMaterialId zone).
 <a id="member-recyclesolids"></a>
 - `readonly recycleSolids?: boolean` — Use bounded two-body contact patches for pairs of hulls, spheres or capsules. Distance and per-body recycling controls still apply. Default false.
 <a id="member-onesided"></a>
@@ -68,6 +72,6 @@ interface Box3DContactOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1263`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-patch.ts#L1263)
+- Source [`functions/src/box-patch.ts#L1432`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-patch.ts#L1432)
 
 <!-- END GENERATED -->

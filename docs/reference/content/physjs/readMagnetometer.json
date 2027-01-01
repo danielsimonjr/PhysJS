@@ -38,7 +38,7 @@
       "output": "RangeError: world field[0] must be a finite number\nTypeError: world field must be an array of 3 numbers"
     }
   ],
-  "seeAlsoText": "See [`readGeomagneticField`](readGeomagneticField.md) for position-dependent Earth magnetic fields, [`geomagneticField`](geomagneticField.md), and [`instrumentPose`](instrumentPose.md).",
+  "seeAlsoText": "See [`readGeomagneticField`](readGeomagneticField.md) for position-dependent Earth magnetic fields, [`geomagneticField`](geomagneticField.md), and [`instrumentPose`](../instruments-sensors/instrumentPose.md).",
   "seeAlso": [
     "readGeomagneticField",
     "geomagneticField",

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:107`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L107)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:107`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L107)
 
 **Usage**
 
@@ -138,7 +138,7 @@ true
 
 ## See Also
 
-See [`setAxisLocks`](setAxisLocks.md) to change the locks, and [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) for their effect.
+See [`setAxisLocks`](setAxisLocks.md) to change the locks, and [`getBodyMassProperties`](getBodyMassProperties.md) for their effect.
 
 [`setAxisLocks`](setAxisLocks.md) · [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md)
 
@@ -147,6 +147,6 @@ See [`setAxisLocks`](setAxisLocks.md) to change the locks, and [`getBodyMassProp
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L107`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L107)
+- Source [`functions/src/world/mobility.ts#L107`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L107)
 
 <!-- END GENERATED -->

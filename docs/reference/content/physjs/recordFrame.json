@@ -38,7 +38,7 @@
       "output": "RangeError: cannot append after rewind; start a new recording | RangeError: incompatible recording"
     }
   ],
-  "seeAlsoText": "See [`createRecording`](createRecording.md) to initialize a recording, [`recordStep`](recordStep.md) to advance and record in one call, [`seekFrame`](seekFrame.md) to restore a frame, and [`snapshot`](snapshot.md).",
+  "seeAlsoText": "See [`createRecording`](createRecording.md) to initialize a recording, [`recordStep`](recordStep.md) to advance and record in one call, [`seekFrame`](seekFrame.md) to restore a frame, and [`snapshot`](../world/snapshot.md).",
   "seeAlso": [
     "createRecording",
     "recordStep",

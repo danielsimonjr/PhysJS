@@ -37,7 +37,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`ros2DriverInputs`](ros2DriverInputs.md), [`readRos2DriverInputs`](readRos2DriverInputs.md), and [`applyVehicle`](applyVehicle.md).",
+  "seeAlsoText": "See [`ros2DriverInputs`](ros2DriverInputs.md), [`readRos2DriverInputs`](readRos2DriverInputs.md), and [`applyVehicle`](../vehicles/applyVehicle.md).",
   "seeAlso": [
     "ros2DriverInputs",
     "readRos2DriverInputs",

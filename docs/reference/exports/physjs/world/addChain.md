@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:216`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/chains.ts#L216)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:216`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/chains.ts#L216)
 
 **Usage**
 
@@ -185,7 +185,7 @@ console.log(count);
 
 ## See Also
 
-See [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) to edit the chain, [`setChainMaterial`](setChainMaterial.md) to change its materials, [`removeChain`](removeChain.md), [`getChainSegments`](getChainSegments.md), and [`chain2d`](../collision/chain2d.md) for descriptors without ownership.
+See [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) to edit the chain, [`setChainMaterial`](setChainMaterial.md) to change its materials, [`removeChain`](removeChain.md), [`getChainSegments`](getChainSegments.md), and [`chain2d`](chain2d.md) for descriptors without ownership.
 
 [`setChainVertices`](setChainVertices.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`setChainMaterial`](setChainMaterial.md) · [`removeChain`](removeChain.md) · [`getChainSegments`](getChainSegments.md) · [`chain2d`](../collision/chain2d.md)
 
@@ -194,6 +194,6 @@ See [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](splice
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L216`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/chains.ts#L216)
+- Source [`functions/src/world/chains.ts#L216`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/chains.ts#L216)
 
 <!-- END GENERATED -->

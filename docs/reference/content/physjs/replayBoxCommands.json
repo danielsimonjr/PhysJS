@@ -40,7 +40,7 @@
       "output": "RangeError: wrong Box recording dimension | RangeError: invalid Box rotation integration | TypeError: expected custom Box filter function"
     }
   ],
-  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) to import the initial snapshot, [`replayBoxRecording`](replayBoxRecording.md) for the combined one-call pipeline, [`inspectBoxRecording`](inspectBoxRecording.md), [`seekFrame`](seekFrame.md), and [`BoxReplayOptions`](BoxReplayOptions.md).",
+  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) to import the initial snapshot, [`replayBoxRecording`](replayBoxRecording.md) for the combined one-call pipeline, [`inspectBoxRecording`](inspectBoxRecording.md), [`seekFrame`](../diagnostics/seekFrame.md), and [`BoxReplayOptions`](BoxReplayOptions.md).",
   "seeAlso": [
     "decodeBoxSnapshot",
     "replayBoxRecording",

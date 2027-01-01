@@ -38,7 +38,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`readMagnetometer`](readMagnetometer.md), [`readGeomagneticField`](readGeomagneticField.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2Imu`](ros2Imu.md).",
+  "seeAlsoText": "See [`readMagnetometer`](../navigation-geomagnetics/readMagnetometer.md), [`readGeomagneticField`](../navigation-geomagnetics/readGeomagneticField.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2Imu`](ros2Imu.md).",
   "seeAlso": [
     "readMagnetometer",
     "readGeomagneticField",

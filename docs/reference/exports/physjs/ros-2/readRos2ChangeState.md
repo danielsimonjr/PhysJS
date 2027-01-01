@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/lifecycle.ts#L45)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/lifecycle.ts#L45)
 
 **Usage**
 
@@ -24,7 +24,7 @@ import { readRos2ChangeState } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Validates the 4-byte XCDR1 header via `cdr(data)` and requires `data[2] === 0` and `data[3] <= 3`. The length must be `5` bytes, or `8` bytes with `data[3] === 3` for 4-byte DDS alignment padding; otherwise it throws `TypeError('invalid lifecycle response length')` otherwise.
+- Validates the 4-byte XCDR1 header via `cdr(data)` and requires `data[2] === 0` and `data[3] <= 3`. The length must be `5` bytes, or `8` bytes with `data[3] === 3` for 4-byte DDS alignment padding; otherwise it throws `TypeError('invalid lifecycle response length')`.
 - Requires `data[4]` to be strictly `0` (`false`) or `1` (`true`); any other byte value throws `TypeError('invalid change state response')`.
 - A `false` return value represents a valid service rejection of the requested lifecycle transition (not a transport or protocol error).
 
@@ -131,6 +131,6 @@ See [`ros2ChangeState`](ros2ChangeState.md), [`ros2GetState`](ros2GetState.md), 
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/lifecycle.ts#L45)
+- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/lifecycle.ts#L45)
 
 <!-- END GENERATED -->

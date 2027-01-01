@@ -40,7 +40,7 @@
       "output": "TypeError: expected custom Box filter function\nTypeError: custom Box filter must return a boolean"
     }
   ],
-  "seeAlsoText": "See [`step`](step.md) to pass the predicate as `filter`, [`boxQueryFilter`](boxQueryFilter.md) for spatial queries without group overrides, [`decodeBoxSnapshot`](decodeBoxSnapshot.md), [`replayBoxCommands`](replayBoxCommands.md), and [`replayBoxRecording`](replayBoxRecording.md) for recorded `shapeFilters` maps, and [`BoxCustomFilter`](BoxCustomFilter.md).",
+  "seeAlsoText": "See [`step`](../world/step.md) to pass the predicate as `filter`, [`boxQueryFilter`](boxQueryFilter.md) for spatial queries without group overrides, [`decodeBoxSnapshot`](decodeBoxSnapshot.md), [`replayBoxCommands`](replayBoxCommands.md), and [`replayBoxRecording`](replayBoxRecording.md) for recorded `shapeFilters` maps, and [`BoxCustomFilter`](BoxCustomFilter.md).",
   "seeAlso": [
     "step",
     "boxQueryFilter",

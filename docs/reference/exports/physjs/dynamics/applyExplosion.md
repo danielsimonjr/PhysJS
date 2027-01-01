@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/explosion.ts:221`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/explosion.ts#L221)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/explosion.ts:221`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/explosion.ts#L221)
 
 **Usage**
 
@@ -403,7 +403,7 @@ true 0 1
 
 ## See Also
 
-See [`explode`](explode.md) for a blast that acts at the centre of mass, [`applyImpulse`](applyImpulse.md) for one impulse at a point, [`queryAabb`](../collision/queryAabb.md) and [`raycast`](../collision/raycast.md) for the queries that find and occlude the colliders, and [`sleepBody`](../world/sleepBody.md) for the sleep state.
+See [`explode`](explode.md) for a blast that acts at the centre of mass, [`applyImpulse`](applyImpulse.md) for one impulse at a point, [`queryAabb`](queryAabb.md) and [`raycast`](raycast.md) for the queries that find and occlude the colliders, and [`sleepBody`](sleepBody.md) for the sleep state.
 
 [`explode`](explode.md) · [`applyImpulse`](applyImpulse.md) · [`queryAabb`](../collision/queryAabb.md) · [`raycast`](../collision/raycast.md) · [`sleepBody`](../world/sleepBody.md)
 
@@ -412,6 +412,6 @@ See [`explode`](explode.md) for a blast that acts at the centre of mass, [`apply
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/explosion.ts#L221`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/explosion.ts#L221)
+- Source [`functions/src/dynamics/explosion.ts#L221`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/explosion.ts#L221)
 
 <!-- END GENERATED -->

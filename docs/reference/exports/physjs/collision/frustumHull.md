@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/hull.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/hull.ts#L163)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/hull.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/hull.ts#L163)
 
 **Usage**
 
@@ -286,7 +286,7 @@ RangeError: convexPolyhedron.vertices[0][1] must be a finite number; got NaN
 
 ## See Also
 
-See [`createWorld`](../world/createWorld.md) for the world that hosts the shape, [`pointQuery`](pointQuery.md) for point-containment queries against it, [`castRayOnShape`](castRayOnShape.md) for a standalone ray against one shape, and [`convexDecomposition`](convexDecomposition.md) for convex parts built from a closed mesh.
+See [`createWorld`](createWorld.md) for the world that hosts the shape, [`pointQuery`](pointQuery.md) for point-containment queries against it, [`castRayOnShape`](castRayOnShape.md) for a standalone ray against one shape, and [`convexDecomposition`](convexDecomposition.md) for convex parts built from a closed mesh.
 
 [`createWorld`](../world/createWorld.md) · [`pointQuery`](pointQuery.md) · [`castRayOnShape`](castRayOnShape.md) · [`convexDecomposition`](convexDecomposition.md)
 
@@ -295,6 +295,6 @@ See [`createWorld`](../world/createWorld.md) for the world that hosts the shape,
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/hull.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/hull.ts#L163)
+- Source [`functions/src/collision/hull.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/hull.ts#L163)
 
 <!-- END GENERATED -->

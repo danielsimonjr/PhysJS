@@ -2,7 +2,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2098 public exports.
+Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2110 public exports.
 
 ## Install
 
@@ -28,7 +28,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 ## Box2D Compatibility
 
 - [`applyWind`](exports/physjs/box2d-compatibility/applyWind.md) (function) — `applyWind(world, handle, velocity, options?)` evaluates projected aerodynamic pressure loads in SI units on collider `handle` at its current pose, applies each load to the collider's body via `applyForceAtPoint`, and returns the resulting `WindLoad[]` array.
-- [`box3DContactHooks`](exports/physjs/box2d-compatibility/box3DContactHooks.md) (function) — `box3DContactHooks(world, options?)` builds a `StepHooks` object for 3-D sequential contact solving that merges each registered triangle mesh into one Box3D-style contact patch per step and optionally schedules whole joints and contacts in a persistent Box3D graph.
+- [`box3DContactHooks`](exports/physjs/box2d-compatibility/box3DContactHooks.md) (function) — Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in a persistent graph.
 - [`Box3DContactOptions`](exports/physjs/box2d-compatibility/Box3DContactOptions.md) (interface) — Live Box3D rigid contact controls. A mesh is one group of triangle handles.
 - [`Box3DMixCallback`](exports/physjs/box2d-compatibility/Box3DMixCallback.md) (type) — Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches.
 - [`BoxBodyCastOptions`](exports/physjs/box2d-compatibility/BoxBodyCastOptions.md) (interface) — *Unverified: no doc comment*
@@ -150,7 +150,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`createDynamicTree`](exports/physjs/collision/createDynamicTree.md) (function) — `createDynamicTree(padding?)` creates an incremental, height-balanced AABB tree (`DynamicTree`) that indexes changing world-frame bounds in metres, with an optional padding margin in metres around each leaf proxy.
 - [`createQueryIndex`](exports/physjs/collision/createQueryIndex.md) (function) — `createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answers scene queries against that snapshot until `refresh()` re-captures it.
 - [`createSimplexCache`](exports/physjs/collision/createSimplexCache.md) (function) — `createSimplexCache()` allocates an empty warm-start cache for one convex pair: a frozen object that `shapeDistance`, `timeOfImpact`, `shapeContact` and `castShapePair` accept through their `cache` option.
-- [`decomposeMesh`](exports/physjs/collision/decomposeMesh.md) (function) — `decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame, each one centred on its own mass and ready for `addColliders`, `principalCompound` or a scenario asset.
+- [`decomposeMesh`](exports/physjs/collision/decomposeMesh.md) (function) — Convert an indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame. Each part has its own mass centre. Use the parts with `addColliders`, `principalCompound`, or a scenario asset.
 - [`decomposePolygon`](exports/physjs/collision/decomposePolygon.md) (function) — `decomposePolygon(vertices, options?)` splits one simple polygon, with optional holes, into convex `ColliderDescriptor` pieces in the source frame. Each piece is centred on its own mass and is ready for `addColliders`, `principalCompound` or a scenario asset.
 - [`DecompositionOptions`](exports/physjs/collision/DecompositionOptions.md) (interface) — Shared controls for convex decomposition.
 - [`DecompositionVertices`](exports/physjs/collision/DecompositionVertices.md) (type) — Vertex data accepted by the decomposition routines.
@@ -244,6 +244,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`TriangleMeshBinding`](exports/physjs/collision/TriangleMeshBinding.md) (interface) — Fixed index triples and face handles of an attached triangle mesh.
 - [`TriangleMeshOptions`](exports/physjs/collision/TriangleMeshOptions.md) (interface) — Settings for an indexed 3D triangle mesh.
 - [`validateShape`](exports/physjs/collision/validateShape.md) (function) — `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row, every number within its rule, and the shape kernel's own geometric check. It returns `undefined` for a valid shape, throws for an invalid one, and never mutates the input.
+- [`VhacdFillMode`](exports/physjs/collision/VhacdFillMode.md) (type) — Select which voxels V-HACD uses when it fits convex hulls.
 - [`visitAabb`](exports/physjs/collision/visitAabb.md) (function) — `visitAabb(world, min, max, visitor, filter?)` calls `visitor` for each collider whose bounding box overlaps the box from `min` to `max`, until the visitor returns `false`.
 - [`visitOverlaps`](exports/physjs/collision/visitOverlaps.md) (function) — `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a given pose, until the visitor returns `false`.
 - [`visitPointHits`](exports/physjs/collision/visitPointHits.md) (function) — `visitPointHits(world, point, visitor, filter?)` calls `visitor` for each collider that contains a world point, until the visitor returns `false`. A point on the boundary counts.
@@ -1490,7 +1491,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`MultibodyCableGuide`](exports/physjs/multibody/MultibodyCableGuide.md) (type) — A fixed world point or a guide attached to a link at a local COM offset.
 - [`MultibodyCableState`](exports/physjs/multibody/MultibodyCableState.md) (interface) — Cable slack, span lengths and pulley geometry at the current pose.
 - [`MultibodyCheckpointOptions`](exports/physjs/multibody/MultibodyCheckpointOptions.md) (interface) — *Unverified: no doc comment*
-- [`MultibodyClosure`](exports/physjs/multibody/MultibodyClosure.md) (interface) — Compiled loop and the last step's world reaction on endpoint B.
+- [`MultibodyClosure`](exports/physjs/multibody/MultibodyClosure.md) (interface) — Compiled loop and the last step's world reactions on endpoint B.
 - [`multibodyClutchState`](exports/physjs/multibody/multibodyClutchState.md) (function) — Read port motion and reactions over the most recent accepted step.
 - [`MultibodyContact`](exports/physjs/multibody/MultibodyContact.md) (interface) — A positive normal impulse acts on B along contact.normal. The other side receives its opposite.
 - [`multibodyContactFeedback`](exports/physjs/multibody/multibodyContactFeedback.md) (function) — Optional postSolve hook. Feeds solved proxy reactions into the *next* multibody step.
@@ -1503,7 +1504,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`multibodyGeneralizedForce`](exports/physjs/multibody/multibodyGeneralizedForce.md) (function) — Transfer a world force at a point and an optional free couple to joint space.
 - [`multibodyJacobian`](exports/physjs/multibody/multibodyJacobian.md) (function) — Six by DOF matrix, world linear rows followed by angular rows, default point at COM.
 - [`MultibodyLink`](exports/physjs/multibody/MultibodyLink.md) (interface) — A principal-axis rigid body and its joint to an earlier link or the fixed base.
-- [`MultibodyLoop`](exports/physjs/multibody/MultibodyLoop.md) (interface) — A bilateral constraint between two link points or a link point and the world.
+- [`MultibodyLoop`](exports/physjs/multibody/MultibodyLoop.md) (interface) — A bilateral constraint between two links or a link and the world.
 - [`multibodyLoopState`](exports/physjs/multibody/multibodyLoopState.md) (function) — Read the closure state of the named loop.
 - [`MultibodyLoopState`](exports/physjs/multibody/MultibodyLoopState-interface-2.md) (interface) — Current measurements of a multibody loop closure.
 - [`multibodyMassMatrix`](exports/physjs/multibody/multibodyMassMatrix.md) (function) — Symmetric joint-space mass matrix H(q).
@@ -1893,16 +1894,26 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`commandUrdfActuator`](exports/physjs/urdf/commandUrdfActuator.md) (function) — Command in actuator units. Returns the limited actuator effort, or speed for both speed and position requests. Omit the command to release the joint motor.
 - [`commandUrdfMotor`](exports/physjs/urdf/commandUrdfMotor.md) (function) — Sample a motor command before advancing the world. The position target is the desired coordinate at the end of dt. Speed persists until changed or disabled. Efforts accumulate for one step. Returns the limited speed or effort, or undefined when releasing a drive.
 - [`commandUrdfTransmission`](exports/physjs/urdf/commandUrdfTransmission.md) (function) — Submit one complete command in actuator role order. Report accepted actuator speeds or efforts. Omit the command to release both drives.
+- [`commandUrdfTransmissionNetwork`](exports/physjs/urdf/commandUrdfTransmissionNetwork.md) (function) — Submit an atomic multi-actuator command across a general URDF transmission network. Effort commands scale all channels proportionally when any actuator or joint cap saturates, preserving the coupled torque direction. Speed and position commands limit each joint separately, so a limited joint can change the coupled direction. With more actuators than joints, speed and position targets that do not agree use the least-squares joint motion.
+- [`composeTransmissionNetworks`](exports/physjs/urdf/composeTransmissionNetworks.md) (function) — Compose a chain of transmission stages from joint side (stages[0]) to actuator side (stages[last]). Adjacent stages match ports by name, allowing arbitrary port permutation and multi-stage reduction.
 - [`CoupledTransmission`](exports/physjs/urdf/CoupledTransmission.md) (interface) — Signed actuator and joint reductions in role order. Offsets use joint units.
 - [`coupledTransmissionSensors`](exports/physjs/urdf/coupledTransmissionSensors.md) (function) — ROS absolute encoders and torque sensors. Differential bypass swaps the absolute channels.
 - [`coupledTransmissionToActuators`](exports/physjs/urdf/coupledTransmissionToActuators.md) (function) — Transform from joint to actuator space, including back-driven motion and torque.
 - [`coupledTransmissionToJoints`](exports/physjs/urdf/coupledTransmissionToJoints.md) (function) — Transform from actuator to joint space. The default effort map preserves power.
+- [`createTransmissionNetwork`](exports/physjs/urdf/createTransmissionNetwork.md) (function) — Validate and freeze a general N x M transmission network descriptor.
 - [`getUrdfActuatorCoordinate`](exports/physjs/urdf/getUrdfActuatorCoordinate.md) (function) — Read the position and speed of the named actuator.
+- [`getUrdfTransmissionNetworkState`](exports/physjs/urdf/getUrdfTransmissionNetworkState.md) (function) — Read live joint and actuator states across a general URDF transmission network. Without `jointEfforts`, the effort is the reaction of the joint motor in the last step. Effort mode uses no joint motor, so supply `jointEfforts` to report an applied effort.
 - [`getUrdfTransmissionState`](exports/physjs/urdf/getUrdfTransmissionState.md) (function) — Live joint and actuator state. By default effort reads the last velocity motor reaction. Pass measured joint efforts for externally applied loads.
 - [`importUrdf`](exports/physjs/urdf/importUrdf.md) (function) — Import a single connected rigid-link tree, including any mimic offsets.
+- [`NetworkActuatorMapOptions`](exports/physjs/urdf/NetworkActuatorMapOptions.md) (interface) — Optional nullspace pre-tension when mapping joint efforts to an over-actuated actuator space.
 - [`parseUrdfObj`](exports/physjs/urdf/parseUrdfObj.md) (function) — Read a triangulated Wavefront OBJ string. Ignore visual, UV and normal data.
 - [`parseUrdfStl`](exports/physjs/urdf/parseUrdfStl.md) (function) — Read one ASCII or binary STL mesh and weld exactly matching vertices. Binary detection uses the triangle count, even if the header begins with "solid".
 - [`TransmissionEffortConvention`](exports/physjs/urdf/TransmissionEffortConvention.md) (type) — ROS Control 0.20.0 uses a distinct effort convention for four-bar linkages.
+- [`TransmissionNetwork`](exports/physjs/urdf/TransmissionNetwork.md) (interface) — Linear multi-DOF transmission network relating N joints to M >= N actuators:   a = R * (q - offsets),   a_dot = R * q_dot,   tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
+- [`transmissionNetworkFromCoupled`](exports/physjs/urdf/transmissionNetworkFromCoupled.md) (function) — Convert an existing 2x2 coupled URDF transmission (differential or fourBar) into a TransmissionNetwork.
+- [`transmissionNetworkFromSimple`](exports/physjs/urdf/transmissionNetworkFromSimple.md) (function) — Convert an existing 1x1 ROS SimpleTransmission into a TransmissionNetwork.
+- [`transmissionNetworkToActuators`](exports/physjs/urdf/transmissionNetworkToActuators.md) (function) — Transform joint states (length N) to actuator states (length M) via a = R(q - offsets), tau_a = (R^+)^T tau_j + nullspace.
+- [`transmissionNetworkToJoints`](exports/physjs/urdf/transmissionNetworkToJoints.md) (function) — Transform actuator states (length M) to joint states (length N) via q = R^+ a + offsets, tau_j = R^T tau_a. Positions and speeds that no joint motion can produce (possible when M > N) are projected to the least-squares motion. Power is conserved only for consistent speeds.
 - [`TransmissionState`](exports/physjs/urdf/TransmissionState.md) (interface) — Position, speed and effort on one side of a transmission.
 - [`transmissionToActuator`](exports/physjs/urdf/transmissionToActuator.md) (function) — Convert joint position, speed and effort to actuator units.
 - [`transmissionToJoint`](exports/physjs/urdf/transmissionToJoint.md) (function) — Transform a measured or commanded position, speed and effort while preserving shaft power.
@@ -1918,6 +1929,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`UrdfRobot`](exports/physjs/urdf/UrdfRobot.md) (interface) — Robot assembled from a URDF description.
 - [`UrdfTransmission`](exports/physjs/urdf/UrdfTransmission.md) (interface) — Named mapping between an actuator and a robot joint.
 - [`UrdfTransmissionCommand`](exports/physjs/urdf/UrdfTransmissionCommand.md) (type) — Paired targets use actuator units. Motor caps are per joint. Open-loop effort commands can additionally bound each actuator.
+- [`UrdfTransmissionNetworkCommand`](exports/physjs/urdf/UrdfTransmissionNetworkCommand.md) (type) — Atomic command in actuator order across a general URDF transmission network.
 
 ## Vehicles
 

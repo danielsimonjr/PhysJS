@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-separation.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-separation.ts#L194)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-separation.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/soft-separation.ts#L194)
 
 **Usage**
 
@@ -172,6 +172,6 @@ See [`scenarioSoftPieces`](scenarioSoftPieces.md), [`separateScenarioSoftBody`](
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-separation.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-separation.ts#L194)
+- Source [`functions/src/soft-separation.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/soft-separation.ts#L194)
 
 <!-- END GENERATED -->

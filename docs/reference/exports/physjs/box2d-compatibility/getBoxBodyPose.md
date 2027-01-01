@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-mass.ts:144`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-mass.ts#L144)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-mass.ts:144`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-mass.ts#L144)
 
 **Usage**
 
@@ -32,7 +32,7 @@ import { getBoxBodyPose } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function getBoxBodyPose(world: World, body: BodyHandle, frames: ReadonlyMap<BodyHandle, BoxBodyFrame>): { position: number[]; rotation: number[]; }
+function getBoxBodyPose(world: World, body: BodyHandle, frames: ReadonlyMap<BodyHandle, BoxBodyFrame>): { position: number[]; rotation: any; }
 ```
 
 ## Examples
@@ -149,6 +149,6 @@ See [`BoxBodyFrame`](BoxBodyFrame.md) for the frame record shape, and [`decodeBo
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-mass.ts#L144`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-mass.ts#L144)
+- Source [`functions/src/box-mass.ts#L144`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-mass.ts#L144)
 
 <!-- END GENERATED -->

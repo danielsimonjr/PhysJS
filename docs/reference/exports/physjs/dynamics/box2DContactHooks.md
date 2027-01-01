@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/box-planar.ts#L59)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/box-planar.ts#L59)
 
 **Usage**
 
@@ -200,7 +200,7 @@ RangeError: invalid maximum linear speed
 
 ## See Also
 
-See [`step`](../world/step.md) for the hooks argument, [`box2DJointEvents`](box2DJointEvents.md) for the joint loads, and [`setBodySolverOptions`](../world/setBodySolverOptions.md) for the options that this mode does not accept.
+See [`step`](step.md) for the hooks argument, [`box2DJointEvents`](box2DJointEvents.md) for the joint loads, and [`setBodySolverOptions`](setBodySolverOptions.md) for the options that this mode does not accept.
 
 [`step`](../world/step.md) · [`box2DJointEvents`](box2DJointEvents.md) · [`setBodySolverOptions`](../world/setBodySolverOptions.md)
 
@@ -209,6 +209,6 @@ See [`step`](../world/step.md) for the hooks argument, [`box2DJointEvents`](box2
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/box-planar.ts#L59)
+- Source [`functions/src/dynamics/box-planar.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/box-planar.ts#L59)
 
 <!-- END GENERATED -->

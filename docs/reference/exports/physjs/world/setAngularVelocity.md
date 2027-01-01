@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:361`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L361)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:361`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L361)
 
 **Usage**
 
@@ -147,7 +147,7 @@ console.log(w);
 
 ## See Also
 
-See [`getAngularVelocity`](getAngularVelocity.md), [`setLinearVelocity`](setLinearVelocity.md), [`applyAngularImpulse`](../dynamics/applyAngularImpulse.md), and [`setRotation`](setRotation.md) for a jump.
+See [`getAngularVelocity`](getAngularVelocity.md), [`setLinearVelocity`](setLinearVelocity.md), [`applyAngularImpulse`](applyAngularImpulse.md), and [`setRotation`](setRotation.md) for a jump.
 
 [`getAngularVelocity`](getAngularVelocity.md) · [`setLinearVelocity`](setLinearVelocity.md) · [`applyAngularImpulse`](../dynamics/applyAngularImpulse.md) · [`setRotation`](setRotation.md)
 
@@ -156,6 +156,6 @@ See [`getAngularVelocity`](getAngularVelocity.md), [`setLinearVelocity`](setLine
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L361`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L361)
+- Source [`functions/src/world/bodies.ts#L361`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L361)
 
 <!-- END GENERATED -->

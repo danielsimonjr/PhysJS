@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`ros2CraneState`](ros2CraneState.md), [`ros2BodyState`](ros2BodyState.md), and [`applyScenarioHydraulic`](applyScenarioHydraulic.md).",
+  "seeAlsoText": "See [`ros2CraneState`](ros2CraneState.md), [`ros2BodyState`](ros2BodyState.md), and [`applyScenarioHydraulic`](../scenarios/applyScenarioHydraulic.md).",
   "seeAlso": [
     "ros2CraneState",
     "ros2BodyState",

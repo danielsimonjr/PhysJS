@@ -39,7 +39,7 @@
       "output": "RangeError: Invalid pinhole frustum"
     }
   ],
-  "seeAlsoText": "See [`scanLidar`](scanLidar.md) and [`scanRadar`](scanRadar.md) for angular ray scans, [`instrumentPose`](instrumentPose.md), and [`createSensorManager`](createSensorManager.md).",
+  "seeAlsoText": "See [`scanLidar`](scanLidar.md) and [`scanRadar`](scanRadar.md) for angular ray scans, [`instrumentPose`](instrumentPose.md), and [`createSensorManager`](../acquisition/createSensorManager.md).",
   "seeAlso": [
     "scanLidar",
     "scanRadar",

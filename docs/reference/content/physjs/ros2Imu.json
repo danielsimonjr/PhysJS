@@ -38,7 +38,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`readImu`](readImu.md), [`createImu`](createImu.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2MagneticField`](ros2MagneticField.md).",
+  "seeAlsoText": "See [`readImu`](../instruments-sensors/readImu.md), [`createImu`](../instruments-sensors/createImu.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2MagneticField`](ros2MagneticField.md).",
   "seeAlso": [
     "readImu",
     "createImu",

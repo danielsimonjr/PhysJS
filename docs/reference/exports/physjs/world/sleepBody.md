@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L157)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:157`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L157)
 
 **Usage**
 
@@ -141,7 +141,7 @@ console.log(states);
 
 ## See Also
 
-See [`wakeBody`](../dynamics/wakeBody.md), [`isSleeping`](../dynamics/isSleeping.md), [`setBodySolverOptions`](setBodySolverOptions.md) for the sleep limits, and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
+See [`wakeBody`](wakeBody.md), [`isSleeping`](isSleeping.md), [`setBodySolverOptions`](setBodySolverOptions.md) for the sleep limits, and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
 
 [`wakeBody`](../dynamics/wakeBody.md) · [`isSleeping`](../dynamics/isSleeping.md) · [`setBodySolverOptions`](setBodySolverOptions.md) · [`setBodyEnabled`](setBodyEnabled.md)
 
@@ -150,6 +150,6 @@ See [`wakeBody`](../dynamics/wakeBody.md), [`isSleeping`](../dynamics/isSleeping
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L157)
+- Source [`functions/src/world/mobility.ts#L157`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L157)
 
 <!-- END GENERATED -->

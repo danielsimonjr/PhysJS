@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:143`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/actions.ts#L143)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:143`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L143)
 
 **Usage**
 
@@ -157,7 +157,7 @@ console.log(count);
 
 ## See Also
 
-See [`applyImpulse`](applyImpulse.md) for one body, [`raycast`](../collision/raycast.md) for the occlusion test, and [`bodyHandles`](bodyHandles.md) for all bodies.
+See [`applyImpulse`](applyImpulse.md) for one body, [`raycast`](raycast.md) for the occlusion test, and [`bodyHandles`](bodyHandles.md) for all bodies.
 
 [`applyImpulse`](applyImpulse.md) · [`raycast`](../collision/raycast.md) · [`bodyHandles`](bodyHandles.md)
 
@@ -166,6 +166,6 @@ See [`applyImpulse`](applyImpulse.md) for one body, [`raycast`](../collision/ray
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L143`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/actions.ts#L143)
+- Source [`functions/src/dynamics/actions.ts#L143`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L143)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:514`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/controller.ts#L514)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:808`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/controller.ts#L808)
 
 **Usage**
 
@@ -178,7 +178,7 @@ console.log(JSON.stringify({ unchanged, same: JSON.stringify(applied) === JSON.s
 {"unchanged":true,"same":true}
 ```
 
-The returned hit is the [`raycast`](../collision/raycast.md) from the world anchor along the unit direction with the same exclusions, and compression follows `radius + restLength - hit.distance`.
+The returned hit is the [`raycast`](raycast.md) from the world anchor along the unit direction with the same exclusions, and compression follows `radius + restLength - hit.distance`.
 
 **In[6]:=**
 ```ts
@@ -295,7 +295,7 @@ RangeError: wheel force overflow
 
 ## See Also
 
-See [`applyRayWheel`](applyRayWheel.md) for the applying counterpart, [`raycast`](../collision/raycast.md) for the underlying ray query, and [`velocityAtPoint`](velocityAtPoint.md) for the point velocities that feed the damping, brake and cornering terms.
+See [`applyRayWheel`](applyRayWheel.md) for the applying counterpart, [`raycast`](raycast.md) for the underlying ray query, and [`velocityAtPoint`](velocityAtPoint.md) for the point velocities that feed the damping, brake and cornering terms.
 
 [`applyRayWheel`](applyRayWheel.md) · [`raycast`](../collision/raycast.md) · [`velocityAtPoint`](velocityAtPoint.md)
 
@@ -304,6 +304,6 @@ See [`applyRayWheel`](applyRayWheel.md) for the applying counterpart, [`raycast`
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L514`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/controller.ts#L514)
+- Source [`functions/src/dynamics/controller.ts#L808`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/controller.ts#L808)
 
 <!-- END GENERATED -->

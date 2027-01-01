@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:170`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/actions.ts#L170)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:170`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L170)
 
 **Usage**
 
@@ -143,7 +143,7 @@ console.log(lists);
 
 ## See Also
 
-See [`bodyCount`](../world/bodyCount.md) for the number of bodies, [`hasBody`](../world/hasBody.md) to test one handle, [`addBody`](../world/addBody.md) and [`removeBody`](../world/removeBody.md) to change the list.
+See [`bodyCount`](bodyCount.md) for the number of bodies, [`hasBody`](hasBody.md) to test one handle, [`addBody`](addBody.md) and [`removeBody`](removeBody.md) to change the list.
 
 [`bodyCount`](../world/bodyCount.md) · [`hasBody`](../world/hasBody.md) · [`addBody`](../world/addBody.md) · [`removeBody`](../world/removeBody.md)
 
@@ -152,6 +152,6 @@ See [`bodyCount`](../world/bodyCount.md) for the number of bodies, [`hasBody`](.
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L170`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/actions.ts#L170)
+- Source [`functions/src/dynamics/actions.ts#L170`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L170)
 
 <!-- END GENERATED -->

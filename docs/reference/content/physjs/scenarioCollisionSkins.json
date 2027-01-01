@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), [`bindSoftSkin`](bindSoftSkin.md), and [`createScenario`](createScenario.md).",
+  "seeAlsoText": "See [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), [`bindSoftSkin`](../continuum/bindSoftSkin.md), and [`createScenario`](../scenarios/createScenario.md).",
   "seeAlso": [
     "stepScenarioSoftBodies",
     "bindSoftSkin",

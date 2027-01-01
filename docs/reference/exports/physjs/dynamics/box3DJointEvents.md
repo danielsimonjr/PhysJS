@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:155`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/box-planar.ts#L155)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:155`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/box-planar.ts#L155)
 
 **Usage**
 
@@ -207,7 +207,7 @@ console.log(foreign, count);
 
 ## See Also
 
-See [`box2DJointEvents`](box2DJointEvents.md) for a 2-D world, [`step`](../world/step.md) for the hooks argument, and [`drainEvents`](../world/drainEvents.md) for the contact events.
+See [`box2DJointEvents`](box2DJointEvents.md) for a 2-D world, [`step`](step.md) for the hooks argument, and [`drainEvents`](drainEvents.md) for the contact events.
 
 [`box2DJointEvents`](box2DJointEvents.md) · [`step`](../world/step.md) · [`drainEvents`](../world/drainEvents.md)
 
@@ -216,6 +216,6 @@ See [`box2DJointEvents`](box2DJointEvents.md) for a 2-D world, [`step`](../world
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L155`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/dynamics/box-planar.ts#L155)
+- Source [`functions/src/dynamics/box-planar.ts#L155`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/box-planar.ts#L155)
 
 <!-- END GENERATED -->

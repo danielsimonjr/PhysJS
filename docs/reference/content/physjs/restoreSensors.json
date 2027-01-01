@@ -38,7 +38,7 @@
       "output": "RangeError: invalid or mismatched sensor checkpoint"
     }
   ],
-  "seeAlsoText": "See [`snapshotSensors`](snapshotSensors.md) to create a checkpoint, [`restore`](restore.md) to restore the matching world, and [`createSensorManager`](createSensorManager.md).",
+  "seeAlsoText": "See [`snapshotSensors`](snapshotSensors.md) to create a checkpoint, [`restore`](../world/restore.md) to restore the matching world, and [`createSensorManager`](createSensorManager.md).",
   "seeAlso": [
     "snapshotSensors",
     "restore",

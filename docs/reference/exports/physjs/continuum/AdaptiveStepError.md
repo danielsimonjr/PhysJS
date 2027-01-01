@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/adaptive.ts#L132)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/adaptive.ts#L132)
 
 **Usage**
 
@@ -223,6 +223,6 @@ See [`stepAdaptive`](stepAdaptive.md), which throws this error, [`createSolid`](
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/adaptive.ts#L132)
+- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/adaptive.ts#L132)
 
 <!-- END GENERATED -->

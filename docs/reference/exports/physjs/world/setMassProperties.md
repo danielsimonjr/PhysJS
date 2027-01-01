@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:244`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L244)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:244`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L244)
 
 **Usage**
 
@@ -246,7 +246,7 @@ console.log(masses);
 
 ## See Also
 
-See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md), [`getMass`](getMass.md), [`setAdditionalMass`](setAdditionalMass.md) to add to the collider mass, and [`setDensity`](setDensity.md).
+See [`getBodyMassProperties`](getBodyMassProperties.md), [`getMass`](getMass.md), [`setAdditionalMass`](setAdditionalMass.md) to add to the collider mass, and [`setDensity`](setDensity.md).
 
 [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) · [`getMass`](getMass.md) · [`setAdditionalMass`](setAdditionalMass.md) · [`setDensity`](setDensity.md)
 
@@ -255,6 +255,6 @@ See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md), [`getMass`]
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L244`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/mobility.ts#L244)
+- Source [`functions/src/world/mobility.ts#L244`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L244)
 
 <!-- END GENERATED -->

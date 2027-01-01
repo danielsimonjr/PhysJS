@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/electrostatic.ts#L51)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/electrostatic.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/electrostatic.ts#L51)
 
 **Usage**
 
@@ -42,6 +42,6 @@ type ElectrostaticElectrode = { readonly nodes: readonly number[] } & (
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/electrostatic.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/electrostatic.ts#L51)
+- Source [`functions/src/continuum/electrostatic.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/electrostatic.ts#L51)
 
 <!-- END GENERATED -->

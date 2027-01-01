@@ -39,7 +39,7 @@
       "output": "RangeError: elapsed simulation time must be a finite number > 0"
     }
   ],
-  "seeAlsoText": "See [`createImu`](createImu.md) to seed the IMU state, [`instrumentPose`](instrumentPose.md) for mount frames, and [`createSensorManager`](createSensorManager.md) for clocked acquisition with noise.",
+  "seeAlsoText": "See [`createImu`](createImu.md) to seed the IMU state, [`instrumentPose`](instrumentPose.md) for mount frames, and [`createSensorManager`](../acquisition/createSensorManager.md) for clocked acquisition with noise.",
   "seeAlso": [
     "createImu",
     "instrumentPose",

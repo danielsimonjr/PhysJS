@@ -1,9 +1,9 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: c82360939ccc057d608c590cf6a34f8a83fc6545 -->
+<!-- source-ref: 9482e6462a2e5c962f5d82d0914258fcdd13efaa -->
 
-Public API reference for **@danielsimonjr/physjs** (2098 exports across 32 categories; 1774 documented, 324 unverified).
+Public API reference for **@danielsimonjr/physjs** (2110 exports across 32 categories; 1786 documented, 324 unverified).
 
 ## Install
 
@@ -21,7 +21,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Acquisition](physjs/acquisition/index.md) | 9 |
 | [Box2D Compatibility](physjs/box2d-compatibility/index.md) | 69 |
 | [chrono](physjs/chrono/index.md) | 7 |
-| [Collision](physjs/collision/index.md) | 140 |
+| [Collision](physjs/collision/index.md) | 141 |
 | [Continuum](physjs/continuum/index.md) | 782 |
 | [Core](physjs/core/index.md) | 2 |
 | [Core Catalog](physjs/core-catalog/index.md) | 24 |
@@ -46,7 +46,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Tensors](physjs/tensors/index.md) | 5 |
 | [Tires](physjs/tires/index.md) | 51 |
 | [Tracked Vehicles](physjs/tracked-vehicles/index.md) | 71 |
-| [URDF](physjs/urdf/index.md) | 28 |
+| [URDF](physjs/urdf/index.md) | 39 |
 | [Vehicles](physjs/vehicles/index.md) | 119 |
 | [WebAssembly](physjs/webassembly/index.md) | 3 |
 | [World](physjs/world/index.md) | 157 |

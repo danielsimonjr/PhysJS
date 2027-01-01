@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`addSoftClusterMesh`](addSoftClusterMesh.md), [`setSoftClusterMeshEnabled`](setSoftClusterMeshEnabled.md), [`removeSoftClusterMesh`](removeSoftClusterMesh.md), and [`createScenario`](createScenario.md).",
+  "seeAlsoText": "See [`addSoftClusterMesh`](../continuum/addSoftClusterMesh.md), [`setSoftClusterMeshEnabled`](../continuum/setSoftClusterMeshEnabled.md), [`removeSoftClusterMesh`](../continuum/removeSoftClusterMesh.md), and [`createScenario`](../scenarios/createScenario.md).",
   "seeAlso": [
     "addSoftClusterMesh",
     "setSoftClusterMeshEnabled",

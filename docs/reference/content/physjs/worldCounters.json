@@ -38,7 +38,7 @@
       "output": "0 1"
     }
   ],
-  "seeAlsoText": "See [`debugDraw`](debugDraw.md) and [`debugRender`](debugRender.md) for visual scene diagnostics, and [`step`](step.md).",
+  "seeAlsoText": "See [`debugDraw`](debugDraw.md) and [`debugRender`](debugRender.md) for visual scene diagnostics, and [`step`](../world/step.md).",
   "seeAlso": [
     "debugDraw",
     "debugRender",

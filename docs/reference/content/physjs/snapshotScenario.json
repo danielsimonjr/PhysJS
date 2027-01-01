@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`restoreScenario`](restoreScenario.md) to resume a checkpoint, [`snapshot`](snapshot.md) for raw `World` snapshots, and [`serializeScenario`](serializeScenario.md) for initial conditions.",
+  "seeAlsoText": "See [`restoreScenario`](restoreScenario.md) to resume a checkpoint, [`snapshot`](../world/snapshot.md) for raw `World` snapshots, and [`serializeScenario`](serializeScenario.md) for initial conditions.",
   "seeAlso": [
     "restoreScenario",
     "snapshot",

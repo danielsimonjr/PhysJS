@@ -38,7 +38,7 @@
       "output": "RangeError: world time moved backwards, restore the sensor checkpoint"
     }
   ],
-  "seeAlsoText": "See [`restoreSensors`](restoreSensors.md) to reload the checkpoint against a matching world, [`snapshot`](snapshot.md) to save the physics world, and [`checksum`](checksum.md).",
+  "seeAlsoText": "See [`restoreSensors`](restoreSensors.md) to reload the checkpoint against a matching world, [`snapshot`](../world/snapshot.md) to save the physics world, and [`checksum`](../world/checksum.md).",
   "seeAlso": [
     "restoreSensors",
     "snapshot",

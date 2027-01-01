@@ -38,7 +38,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`readGnss`](readGnss.md), [`enuToGeodetic`](enuToGeodetic.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2MagneticField`](ros2MagneticField.md).",
+  "seeAlsoText": "See [`readGnss`](../navigation-geomagnetics/readGnss.md), [`enuToGeodetic`](../navigation-geomagnetics/enuToGeodetic.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2MagneticField`](ros2MagneticField.md).",
   "seeAlso": [
     "readGnss",
     "enuToGeodetic",

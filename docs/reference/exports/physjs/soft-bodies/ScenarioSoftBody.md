@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-scenario.ts#L104)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/soft-scenario.ts#L104)
 
 **Usage**
 
@@ -50,14 +50,14 @@ interface ScenarioSoftBody
 - `readonly gravityScale?: number` — *Unverified: no doc comment*
 <a id="member-enabled"></a>
 - `readonly enabled?: boolean` — Pause all particles together, including pinned targets.
+<a id="member-material"></a>
+- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-particlemass"></a>
 - `readonly particleMass?: number` — *Unverified: no doc comment*
 <a id="member-masses"></a>
 - `readonly masses?: NumericInput` — *Unverified: no doc comment*
 <a id="member-pinned"></a>
 - `readonly pinned?: readonly number[]` — *Unverified: no doc comment*
-<a id="member-material"></a>
-- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-elasticity"></a>
 - `readonly elasticity?: false | SoftElasticity` — Replace structural and local volume springs with an implicit simplex solve.
 <a id="member-shapematching"></a>
@@ -88,6 +88,6 @@ interface ScenarioSoftBody
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-scenario.ts#L104)
+- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/soft-scenario.ts#L104)
 
 <!-- END GENERATED -->

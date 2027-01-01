@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`ros2ViperState`](ros2ViperState.md), [`ros2ViperTorques`](ros2ViperTorques.md), [`applyRos2RassorDriver`](applyRos2RassorDriver.md), and [`importUrdf`](importUrdf.md).",
+  "seeAlsoText": "See [`ros2ViperState`](ros2ViperState.md), [`ros2ViperTorques`](ros2ViperTorques.md), [`applyRos2RassorDriver`](applyRos2RassorDriver.md), and [`importUrdf`](../urdf/importUrdf.md).",
   "seeAlso": [
     "ros2ViperState",
     "ros2ViperTorques",

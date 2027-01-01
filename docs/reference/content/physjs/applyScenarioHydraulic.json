@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`applyHydraulicActuator`](applyHydraulicActuator.md) for the low-level actuator call, [`stepScenarioHydraulics`](stepScenarioHydraulics.md) for rail-fed and linked circuits, and [`createScenario`](createScenario.md).",
+  "seeAlsoText": "See [`applyHydraulicActuator`](../hydraulics/applyHydraulicActuator.md) for the low-level actuator call, [`stepScenarioHydraulics`](../hydraulics/stepScenarioHydraulics.md) for rail-fed and linked circuits, and [`createScenario`](createScenario.md).",
   "seeAlso": [
     "applyHydraulicActuator",
     "stepScenarioHydraulics",

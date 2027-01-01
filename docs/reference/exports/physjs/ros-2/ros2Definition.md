@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:77`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/mcap.ts#L77)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/mcap.ts:77`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/mcap.ts#L77)
 
 **Usage**
 
@@ -129,6 +129,6 @@ See [`streamRos2Mcap`](streamRos2Mcap.md), [`encodeRos2Mcap`](encodeRos2Mcap.md)
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/mcap.ts#L77`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/mcap.ts#L77)
+- Source [`functions/src/ros2/mcap.ts#L77`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/mcap.ts#L77)
 
 <!-- END GENERATED -->

@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`scenarioSoftOrigin`](scenarioSoftOrigin.md), [`scenarioSoftPieces`](scenarioSoftPieces.md), [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), and [`separateSoftPieces`](separateSoftPieces.md).",
+  "seeAlsoText": "See [`scenarioSoftOrigin`](scenarioSoftOrigin.md), [`scenarioSoftPieces`](scenarioSoftPieces.md), [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md), and [`separateSoftPieces`](../continuum/separateSoftPieces.md).",
   "seeAlso": [
     "scenarioSoftOrigin",
     "scenarioSoftPieces",

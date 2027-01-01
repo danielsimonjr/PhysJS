@@ -39,7 +39,7 @@
       "output": "RangeError: invalid Box surface identity | 1 1000"
     }
   ],
-  "seeAlsoText": "See [`boxSceneQueries`](boxSceneQueries.md) for the live-view counterpart, [`createQueryIndex`](createQueryIndex.md) for plain PhysJS worlds, [`firstBoxHits`](firstBoxHits.md), [`boxQueryFilter`](boxQueryFilter.md), [`decodeBoxSnapshot`](decodeBoxSnapshot.md), and [`replayBoxRecording`](replayBoxRecording.md).",
+  "seeAlsoText": "See [`boxSceneQueries`](boxSceneQueries.md) for the live-view counterpart, [`createQueryIndex`](../collision/createQueryIndex.md) for plain PhysJS worlds, [`firstBoxHits`](firstBoxHits.md), [`boxQueryFilter`](boxQueryFilter.md), [`decodeBoxSnapshot`](decodeBoxSnapshot.md), and [`replayBoxRecording`](replayBoxRecording.md).",
   "seeAlso": [
     "boxSceneQueries",
     "createQueryIndex",

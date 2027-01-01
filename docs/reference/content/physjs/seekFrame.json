@@ -37,7 +37,7 @@
       "output": "RangeError: frame outside retained history"
     }
   ],
-  "seeAlsoText": "See [`seekTime`](seekTime.md) to seek by simulation time, [`replay`](replay.md) to iterate across a range of frames, [`createRecording`](createRecording.md), and [`restore`](restore.md).",
+  "seeAlsoText": "See [`seekTime`](seekTime.md) to seek by simulation time, [`replay`](replay.md) to iterate across a range of frames, [`createRecording`](createRecording.md), and [`restore`](../world/restore.md).",
   "seeAlso": [
     "seekTime",
     "replay",

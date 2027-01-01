@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/continuous.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/continuous.ts#L62)
 
 **Usage**
 
@@ -51,7 +51,7 @@ interface ContinuousOptions
 <a id="member-sweepsensors"></a>
 - `readonly sweepSensors?: boolean` — Sweep thin sensors against moving bodies so fast pass-through crossings emit events. Defaults to false.
 <a id="member-sensorcrossingmode"></a>
-- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
+- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so   `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
 <a id="member-safetyfactors"></a>
 - `readonly safetyFactors?: ReadonlyMap<BodyHandle, number>` — Optional per-body safety factor overrides for `mode: 'deferred'` (default 0.5).
 <a id="member-filtercontactpair"></a>
@@ -68,6 +68,6 @@ interface ContinuousOptions
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/continuous.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/continuous.ts#L62)
+- Source [`functions/src/world/continuous.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/continuous.ts#L62)
 
 <!-- END GENERATED -->

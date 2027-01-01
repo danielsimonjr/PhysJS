@@ -39,7 +39,7 @@
       "output": "TypeError: geographic field has no field \"extra\"\nRangeError: outside WMM2025 date or height interval"
     }
   ],
-  "seeAlsoText": "See [`geomagneticField`](geomagneticField.md) for standalone NED evaluation, [`readMagnetometer`](readMagnetometer.md) for uniform world fields, and [`createSensorManager`](createSensorManager.md) for clocked magnetometer streams.",
+  "seeAlsoText": "See [`geomagneticField`](geomagneticField.md) for standalone NED evaluation, [`readMagnetometer`](readMagnetometer.md) for uniform world fields, and [`createSensorManager`](../acquisition/createSensorManager.md) for clocked magnetometer streams.",
   "seeAlso": [
     "geomagneticField",
     "readMagnetometer",

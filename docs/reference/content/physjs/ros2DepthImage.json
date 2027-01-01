@@ -38,7 +38,7 @@
       "output": "true true true"
     }
   ],
-  "seeAlsoText": "See [`captureDepth`](captureDepth.md), [`ros2Lidar`](ros2Lidar.md), [`ros2Radar`](ros2Radar.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
+  "seeAlsoText": "See [`captureDepth`](../instruments-sensors/captureDepth.md), [`ros2Lidar`](ros2Lidar.md), [`ros2Radar`](ros2Radar.md), and [`ros2SensorRecord`](ros2SensorRecord.md).",
   "seeAlso": [
     "captureDepth",
     "ros2Lidar",

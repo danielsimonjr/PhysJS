@@ -1,0 +1,13 @@
+{
+  "usage": "decomposeMesh(vertices, indices, { mode: \"vhacd\", fillMode })",
+  "definition": "Select which voxels V-HACD uses when it fits convex hulls.",
+  "details": [
+    "`'flood'` fills enclosed cavities. This is the default.",
+    "`'raycast'` preserves cavities in a closed mesh.",
+    "`'surface'` keeps only the voxels that the triangles touch. Use it for open meshes."
+  ],
+  "seeAlso": [
+    "decomposeMesh",
+    "MeshDecompositionOptions"
+  ]
+}

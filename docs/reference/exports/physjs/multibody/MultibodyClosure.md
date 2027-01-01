@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:126`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/multibody/model.ts#L126)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:138`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/multibody/model.ts#L138)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface MultibodyClosure
 ```
 
-Compiled loop and the last step's world reaction on endpoint B.
+Compiled loop and the last step's world reactions on endpoint B.
 
 ## Import
 
@@ -35,7 +35,7 @@ interface MultibodyClosure
 <a id="member-id"></a>
 - `readonly id: string` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "point" | "distance"` — *Unverified: no doc comment*
+- `readonly type: "point" | "fixed" | "distance" | "angular" | "cylindrical" | "revolute" | "prismatic"` — *Unverified: no doc comment*
 <a id="member-a"></a>
 - `readonly a: number` — *Unverified: no doc comment*
 <a id="member-b"></a>
@@ -46,12 +46,20 @@ interface MultibodyClosure
 - `readonly anchorB: number[]` — *Unverified: no doc comment*
 <a id="member-length"></a>
 - `readonly length: number` — *Unverified: no doc comment*
+<a id="member-axis"></a>
+- `readonly axis?: number[]` — *Unverified: no doc comment*
+<a id="member-reference"></a>
+- `readonly reference?: number[]` — *Unverified: no doc comment*
 <a id="member-stabilization"></a>
 - `readonly stabilization: number` — *Unverified: no doc comment*
 <a id="member-impulse"></a>
 - `readonly impulse: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-force"></a>
 - `readonly force: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-angularimpulse"></a>
+- `readonly angularImpulse: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-torque"></a>
+- `readonly torque: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -62,6 +70,6 @@ interface MultibodyClosure
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L126`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/multibody/model.ts#L126)
+- Source [`functions/src/multibody/model.ts#L138`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/multibody/model.ts#L138)
 
 <!-- END GENERATED -->

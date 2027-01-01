@@ -38,7 +38,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`createSensorManager`](createSensorManager.md), [`drainSensorPackets`](drainSensorPackets.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), and [`streamRos2Mcap`](streamRos2Mcap.md).",
+  "seeAlsoText": "See [`createSensorManager`](../acquisition/createSensorManager.md), [`drainSensorPackets`](../acquisition/drainSensorPackets.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), and [`streamRos2Mcap`](streamRos2Mcap.md).",
   "seeAlso": [
     "createSensorManager",
     "drainSensorPackets",

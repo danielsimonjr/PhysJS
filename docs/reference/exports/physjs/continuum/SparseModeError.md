@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/sparse-modes.ts#L38)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/sparse-modes.ts#L38)
 
 **Usage**
 
@@ -42,7 +42,7 @@ new SparseModeError(report: SparseModeReport): SparseModeError
 <a id="member-stack"></a>
 - `stack?: string` — *Unverified: no doc comment*
 <a id="member-cause"></a>
-- `cause?: unknown` — *Unverified: no doc comment*
+- `cause?: unknown` — The cause of the error.
 
 ## See Also
 
@@ -53,6 +53,6 @@ new SparseModeError(report: SparseModeReport): SparseModeError
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-modes.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/sparse-modes.ts#L38)
+- Source [`functions/src/continuum/sparse-modes.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/sparse-modes.ts#L38)
 
 <!-- END GENERATED -->

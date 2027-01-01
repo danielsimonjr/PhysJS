@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/recycle.ts#L35)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/recycle.ts#L35)
 
 **Usage**
 
@@ -237,7 +237,7 @@ RangeError: contactRecycleDistance must be a finite number >= 0; got Infinity
 
 ## See Also
 
-See [`setContactRecycleDistance`](setContactRecycleDistance.md) to change the threshold of a live world, [`createWorld`](../world/createWorld.md) for the `solver` options `contactRecycleDistance` and `recycleContacts`, and [`setBodyContactRecycling`](setBodyContactRecycling.md) and [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) for the per-body opt-out.
+See [`setContactRecycleDistance`](setContactRecycleDistance.md) to change the threshold of a live world, [`createWorld`](createWorld.md) for the `solver` options `contactRecycleDistance` and `recycleContacts`, and [`setBodyContactRecycling`](setBodyContactRecycling.md) and [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) for the per-body opt-out.
 
 [`setContactRecycleDistance`](setContactRecycleDistance.md) · [`setBodyContactRecycling`](setBodyContactRecycling.md) · [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) · [`createWorld`](../world/createWorld.md)
 
@@ -246,6 +246,6 @@ See [`setContactRecycleDistance`](setContactRecycleDistance.md) to change the th
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/recycle.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/recycle.ts#L35)
+- Source [`functions/src/collision/recycle.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/recycle.ts#L35)
 
 <!-- END GENERATED -->

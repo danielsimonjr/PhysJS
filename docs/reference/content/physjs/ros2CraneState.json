@@ -37,7 +37,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`ros2ActuatorState`](ros2ActuatorState.md), [`getHydraulicMotion`](getHydraulicMotion.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlsoText": "See [`ros2ActuatorState`](ros2ActuatorState.md), [`getHydraulicMotion`](../hydraulics/getHydraulicMotion.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
   "seeAlso": [
     "ros2ActuatorState",
     "getHydraulicMotion",

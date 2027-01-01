@@ -39,7 +39,7 @@
       "output": "4"
     }
   ],
-  "seeAlsoText": "See [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection without decoding, [`replayBoxCommands`](replayBoxCommands.md) to execute the command stream over the decoded world, [`replayBoxRecording`](replayBoxRecording.md) for the combined one-call pipeline, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](checksum.md).",
+  "seeAlsoText": "See [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection without decoding, [`replayBoxCommands`](replayBoxCommands.md) to execute the command stream over the decoded world, [`replayBoxRecording`](replayBoxRecording.md) for the combined one-call pipeline, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](../world/checksum.md).",
   "seeAlso": [
     "inspectBoxRecording",
     "replayBoxCommands",

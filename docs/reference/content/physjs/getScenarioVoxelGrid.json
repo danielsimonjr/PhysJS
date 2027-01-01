@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`createScenario`](createScenario.md), [`getScenarioChain`](getScenarioChain.md), [`addVoxelGrid`](addVoxelGrid.md), and [`getVoxelGrid`](getVoxelGrid.md).",
+  "seeAlsoText": "See [`createScenario`](createScenario.md), [`getScenarioChain`](getScenarioChain.md), [`addVoxelGrid`](../world/addVoxelGrid.md), and [`getVoxelGrid`](../world/getVoxelGrid.md).",
   "seeAlso": [
     "createScenario",
     "getScenarioChain",

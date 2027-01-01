@@ -38,7 +38,7 @@
       "output": "RangeError: Instruments require a 3D world\nTypeError: mount has no field \"extra\""
     }
   ],
-  "seeAlsoText": "See [`readImu`](readImu.md) to sample specific force and angular velocity, [`instrumentPose`](instrumentPose.md) for mount composition, and [`createSensorManager`](createSensorManager.md) for clocked noisy IMU acquisition.",
+  "seeAlsoText": "See [`readImu`](readImu.md) to sample specific force and angular velocity, [`instrumentPose`](instrumentPose.md) for mount composition, and [`createSensorManager`](../acquisition/createSensorManager.md) for clocked noisy IMU acquisition.",
   "seeAlso": [
     "readImu",
     "instrumentPose",

@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`step`](step.md) for the pure TypeScript stepper, [`WasmOptions`](WasmOptions.md), and [`WasmStepper`](WasmStepper.md).",
+  "seeAlsoText": "See [`step`](../world/step.md) for the pure TypeScript stepper, [`WasmOptions`](WasmOptions.md), and [`WasmStepper`](WasmStepper.md).",
   "seeAlso": [
     "step",
     "WasmOptions",

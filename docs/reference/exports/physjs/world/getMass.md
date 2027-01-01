@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L300)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L300)
 
 **Usage**
 
@@ -314,7 +314,7 @@ RangeError: body handle 0 is not a live body in this world
 
 ## See Also
 
-See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) for the full mass and inertia response, [`setAdditionalMass`](setAdditionalMass.md) and [`getAdditionalMass`](getAdditionalMass.md) for extra loads on top of the collider aggregate, [`addCollider`](addCollider.md), [`setColliderMass`](setColliderMass.md), [`setDensity`](setDensity.md) and [`setMassProperties`](setMassProperties.md) for the mass sources, [`setBodyType`](setBodyType.md) for the mobility changes that park and refit the mass, and [`removeBody`](removeBody.md) for stale handles.
+See [`getBodyMassProperties`](getBodyMassProperties.md) for the full mass and inertia response, [`setAdditionalMass`](setAdditionalMass.md) and [`getAdditionalMass`](getAdditionalMass.md) for extra loads on top of the collider aggregate, [`addCollider`](addCollider.md), [`setColliderMass`](setColliderMass.md), [`setDensity`](setDensity.md) and [`setMassProperties`](setMassProperties.md) for the mass sources, [`setBodyType`](setBodyType.md) for the mobility changes that park and refit the mass, and [`removeBody`](removeBody.md) for stale handles.
 
 [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) · [`setAdditionalMass`](setAdditionalMass.md) · [`getAdditionalMass`](getAdditionalMass.md) · [`addCollider`](addCollider.md) · [`setColliderMass`](setColliderMass.md) · [`setDensity`](setDensity.md) · [`setMassProperties`](setMassProperties.md) · [`setBodyType`](setBodyType.md) · [`removeBody`](removeBody.md)
 
@@ -323,6 +323,6 @@ See [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md) for the full
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L300)
+- Source [`functions/src/world/bodies.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L300)
 
 <!-- END GENERATED -->

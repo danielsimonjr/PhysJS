@@ -1,12 +1,16 @@
 {
   "usage": "box3DContactHooks(world, options?)",
-  "definition": "`box3DContactHooks(world, options?)` builds a `StepHooks` object for 3-D sequential contact solving that merges each registered triangle mesh into one Box3D-style contact patch per step and optionally schedules whole joints and contacts in a persistent Box3D graph.",
+  "definition": "Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in a persistent graph.",
   "details": [
     "Requires a 3-D world whose `solver.options.frictionModel` is not `'cone'`; otherwise throws `RangeError: expected a 3D sequential contact solver`.",
     "Configures `contactResponse` with `hertz` (default `30` Hz), `dampingRatio` (default `10`), `maxSpeed` (default `3` m/s), `frictionAfterMotion: true`, `restitutionIterations: 1`, `propagate: false`, and `substeps` (default `1`, positive safe integer) internal solves per discrete contact update. Out-of-range contact response fields throw `RangeError: invalid contact response`; invalid substep counts throw `RangeError: invalid Box3D substep count`.",
     "`meshes` groups live triangle colliders into meshes; each group must be a nonempty array of distinct live `triangle` colliders on a single body. A non-array `meshes` throws `TypeError: expected mesh groups`, an empty or non-array group throws `RangeError: expected a nonempty mesh`, and any duplicate, missing, non-triangle, or cross-body handle throws `RangeError: expected distinct live mesh triangles on one body`. Rebuild the hooks after adding or removing mesh members; vertex edits via `setTriangleMeshVertices` preserve membership.",
     "`orderedJoints` (default `false`, boolean) schedules whole joints and contacts in a persistent Box3D graph across `substeps` passes so `box3DJointEvents` can report solved joint loads. `maxLinearSpeed` (optional finite number `> 0`, in m/s) caps body linear speed after each substep (`RangeError: invalid maximum linear speed` otherwise).",
     "`movingSupports` (default `false`), `recycleSolids` (default `false`), `oneSided` (default `false`), and `identifyEdges` (default `true`) control moving-mesh patch transport, bounded two-body hull/sphere/capsule patch recycling, back-face triangle culling in the solve, and shared-sphere / near-flat edge resolution. Any non-boolean value for these switches or `orderedJoints` throws a `TypeError`.",
+    "`persistMovingPatches` (default `false`) co-rotates cached patch normals with their moving support and reuses contact clusters independently. A rejected or missing triangle forces a new clip for its cluster.",
+    "A non-boolean `persistMovingPatches` throws `TypeError: expected a boolean persistMovingPatches setting`. If `persistMovingPatches` is `true` and `movingSupports` is false or omitted, the call throws `RangeError: persistMovingPatches requires movingSupports`.",
+    "`splitResponse` controls material averaging. A mesh patch has one material average only in `'merged'` mode (the default). `'cluster'` averages by contact slope or normal. `'material'` averages by material, belt velocity, or `userMaterialId` zone.",
+    "Any other `splitResponse` value throws `RangeError: invalid splitResponse mode`.",
     "`frictionCallback` and `restitutionCallback` accept optional `Box3DMixCallback` functions `(valueA, materialIdA, valueB, materialIdB) => number` for custom mixing on live pairs and mesh patches; a non-function value throws `TypeError`.",
     "With `orderedJoints: true`, shaft couplings (planetaries, clutches, torque converters), unsupported joint types and mimic joints throw `RangeError`; with `orderedJoints: true` or `substeps > 1`, per-body additional solver or PGS iterations also throw `RangeError`.",
     "Validation runs at hook construction before any step executes, leaving `world` unmodified if an error is thrown."
@@ -49,7 +53,7 @@
       "output": "6"
     }
   ],
-  "seeAlsoText": "See [`addTriangleMesh`](addTriangleMesh.md) and [`setTriangleMeshVertices`](setTriangleMeshVertices.md) for mesh setup and edits, [`setSurfaceVelocity`](setSurfaceVelocity.md) for conveyor surfaces, [`Box3DContactOptions`](Box3DContactOptions.md) for the option fields, [`box3DJointEvents`](box3DJointEvents.md) for `orderedJoints` diagnostics, [`box2DContactHooks`](box2DContactHooks.md) for the 2-D analogue, [`setContactRecycleDistance`](setContactRecycleDistance.md) for recycling thresholds, and [`step`](step.md) to execute the hooks.",
+  "seeAlsoText": "See [`addTriangleMesh`](../collision/addTriangleMesh.md) and [`setTriangleMeshVertices`](../collision/setTriangleMeshVertices.md) for mesh setup and edits, [`setSurfaceVelocity`](../world/setSurfaceVelocity.md) for conveyor surfaces, [`Box3DContactOptions`](Box3DContactOptions.md) for the option fields, [`box3DJointEvents`](../dynamics/box3DJointEvents.md) for `orderedJoints` diagnostics, [`box2DContactHooks`](../dynamics/box2DContactHooks.md) for the 2-D analogue, [`setContactRecycleDistance`](../collision/setContactRecycleDistance.md) for recycling thresholds, and [`step`](../world/step.md) to execute the hooks.",
   "seeAlso": [
     "addTriangleMesh",
     "setTriangleMeshVertices",

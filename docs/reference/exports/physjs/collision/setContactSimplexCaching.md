@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/contact-simplex.ts#L65)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/contact-simplex.ts#L65)
 
 **Usage**
 
@@ -254,7 +254,7 @@ false undefined {"evaluations":0,"iterations":0,"warmStarts":0,"fallbacks":0,"en
 
 ## See Also
 
-See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) to read the flag, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters that a `false` write deletes, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](../world/createWorld.md) for setting the option at construction.
+See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) to read the flag, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters that a `false` write deletes, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](createWorld.md) for setting the option at construction.
 
 [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) · [`getContactSimplexStats`](getContactSimplexStats.md) · [`createContactSimplexCache`](createContactSimplexCache.md) · [`createWorld`](../world/createWorld.md)
 
@@ -263,6 +263,6 @@ See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) to rea
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contact-simplex.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/contact-simplex.ts#L65)
+- Source [`functions/src/collision/contact-simplex.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/contact-simplex.ts#L65)
 
 <!-- END GENERATED -->

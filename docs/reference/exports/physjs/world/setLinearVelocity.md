@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L359)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L359)
 
 **Usage**
 
@@ -146,7 +146,7 @@ console.log(v);
 
 ## See Also
 
-See [`getLinearVelocity`](getLinearVelocity.md), [`setAngularVelocity`](setAngularVelocity.md), [`applyImpulse`](../dynamics/applyImpulse.md) to change the velocity by an impulse, and [`setKinematicTarget`](setKinematicTarget.md).
+See [`getLinearVelocity`](getLinearVelocity.md), [`setAngularVelocity`](setAngularVelocity.md), [`applyImpulse`](applyImpulse.md) to change the velocity by an impulse, and [`setKinematicTarget`](setKinematicTarget.md).
 
 [`getLinearVelocity`](getLinearVelocity.md) · [`setAngularVelocity`](setAngularVelocity.md) · [`applyImpulse`](../dynamics/applyImpulse.md) · [`setKinematicTarget`](setKinematicTarget.md)
 
@@ -155,6 +155,6 @@ See [`getLinearVelocity`](getLinearVelocity.md), [`setAngularVelocity`](setAngul
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L359)
+- Source [`functions/src/world/bodies.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L359)
 
 <!-- END GENERATED -->

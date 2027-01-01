@@ -38,7 +38,7 @@
       "output": "true"
     }
   ],
-  "seeAlsoText": "See [`snapshotScenario`](snapshotScenario.md) to create a checkpoint, [`restore`](restore.md) for raw `World` snapshots, and [`createScenario`](createScenario.md).",
+  "seeAlsoText": "See [`snapshotScenario`](snapshotScenario.md) to create a checkpoint, [`restore`](../world/restore.md) for raw `World` snapshots, and [`createScenario`](createScenario.md).",
   "seeAlso": [
     "snapshotScenario",
     "restore",

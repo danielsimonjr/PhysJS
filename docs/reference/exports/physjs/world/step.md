@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/step.ts#L95)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/step.ts#L95)
 
 **Usage**
 
@@ -215,7 +215,7 @@ RangeError: dt must be a finite number > 0; got 0
 
 ## See Also
 
-See [`stepContinuous`](stepContinuous.md) for fast bodies, [`stepWithReports`](stepWithReports.md) for the moves and contacts of one step, [`createWorld`](createWorld.md) for the integrator and the solver options, [`drainEvents`](drainEvents.md), [`applyForce`](../dynamics/applyForce.md), and [`snapshot`](snapshot.md).
+See [`stepContinuous`](stepContinuous.md) for fast bodies, [`stepWithReports`](stepWithReports.md) for the moves and contacts of one step, [`createWorld`](createWorld.md) for the integrator and the solver options, [`drainEvents`](drainEvents.md), [`applyForce`](applyForce.md), and [`snapshot`](snapshot.md).
 
 [`stepContinuous`](stepContinuous.md) · [`stepWithReports`](stepWithReports.md) · [`createWorld`](createWorld.md) · [`drainEvents`](drainEvents.md) · [`applyForce`](../dynamics/applyForce.md) · [`snapshot`](snapshot.md)
 
@@ -224,6 +224,6 @@ See [`stepContinuous`](stepContinuous.md) for fast bodies, [`stepWithReports`](s
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/step.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/step.ts#L95)
+- Source [`functions/src/world/step.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/step.ts#L95)
 
 <!-- END GENERATED -->

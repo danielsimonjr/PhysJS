@@ -39,7 +39,7 @@
       "output": "RangeError: carrierHz must be a finite number > 0"
     }
   ],
-  "seeAlsoText": "See [`scanLidar`](scanLidar.md) for range-only ray scans, [`captureDepth`](captureDepth.md) for depth images, and [`createSensorManager`](createSensorManager.md) for noisy clocked radar.",
+  "seeAlsoText": "See [`scanLidar`](scanLidar.md) for range-only ray scans, [`captureDepth`](captureDepth.md) for depth images, and [`createSensorManager`](../acquisition/createSensorManager.md) for noisy clocked radar.",
   "seeAlso": [
     "scanLidar",
     "captureDepth",

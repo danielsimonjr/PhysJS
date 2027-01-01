@@ -37,7 +37,7 @@
       "output": "0 RangeError: incompatible recording"
     }
   ],
-  "seeAlsoText": "See [`createRecording`](createRecording.md), [`recordFrame`](recordFrame.md), [`seekFrame`](seekFrame.md), [`step`](step.md), and [`createWasmStepper`](createWasmStepper.md).",
+  "seeAlsoText": "See [`createRecording`](createRecording.md), [`recordFrame`](recordFrame.md), [`seekFrame`](seekFrame.md), [`step`](../world/step.md), and [`createWasmStepper`](../webassembly/createWasmStepper.md).",
   "seeAlso": [
     "createRecording",
     "recordFrame",

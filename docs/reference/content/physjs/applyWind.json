@@ -40,7 +40,7 @@
       "output": "0 RangeError: unsupported wind geometry"
     }
   ],
-  "seeAlsoText": "See [`applyForceAtPoint`](applyForceAtPoint.md) for direct point force application and [`applyForce`](applyForce.md) for body-centre force application.",
+  "seeAlsoText": "See [`applyForceAtPoint`](../dynamics/applyForceAtPoint.md) for direct point force application and [`applyForce`](../dynamics/applyForce.md) for body-centre force application.",
   "seeAlso": [
     "applyForceAtPoint",
     "applyForce"

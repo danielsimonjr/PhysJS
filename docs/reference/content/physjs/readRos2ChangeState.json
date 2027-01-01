@@ -2,7 +2,7 @@
   "usage": "readRos2ChangeState(data)",
   "definition": "`readRos2ChangeState(data)` decodes an encapsulated XCDR1 `lifecycle_msgs/srv/ChangeState` response (`bool success`) into a JavaScript `boolean`, supporting optional 4-byte DDS alignment padding.",
   "details": [
-    "Validates the 4-byte XCDR1 header via `cdr(data)` and requires `data[2] === 0` and `data[3] <= 3`. The length must be `5` bytes, or `8` bytes with `data[3] === 3` for 4-byte DDS alignment padding; otherwise it throws `TypeError('invalid lifecycle response length')` otherwise.",
+    "Validates the 4-byte XCDR1 header via `cdr(data)` and requires `data[2] === 0` and `data[3] <= 3`. The length must be `5` bytes, or `8` bytes with `data[3] === 3` for 4-byte DDS alignment padding; otherwise it throws `TypeError('invalid lifecycle response length')`.",
     "Requires `data[4]` to be strictly `0` (`false`) or `1` (`true`); any other byte value throws `TypeError('invalid change state response')`.",
     "A `false` return value represents a valid service rejection of the requested lifecycle transition (not a transport or protocol error)."
   ],

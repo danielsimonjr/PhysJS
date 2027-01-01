@@ -38,7 +38,7 @@
       "output": "true true"
     }
   ],
-  "seeAlsoText": "See [`stepSoftBodies`](stepSoftBodies.md) for the low-level soft-body stepper, [`separateScenarioSoftBody`](separateScenarioSoftBody.md), [`scenarioCollisionSkins`](scenarioCollisionSkins.md), and [`scenarioSoftOrigin`](scenarioSoftOrigin.md).",
+  "seeAlsoText": "See [`stepSoftBodies`](../continuum/stepSoftBodies.md) for the low-level soft-body stepper, [`separateScenarioSoftBody`](separateScenarioSoftBody.md), [`scenarioCollisionSkins`](scenarioCollisionSkins.md), and [`scenarioSoftOrigin`](scenarioSoftOrigin.md).",
   "seeAlso": [
     "stepSoftBodies",
     "separateScenarioSoftBody",

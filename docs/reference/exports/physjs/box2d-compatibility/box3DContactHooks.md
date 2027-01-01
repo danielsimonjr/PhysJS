@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1297`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-patch.ts#L1297)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1474`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-patch.ts#L1474)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 box3DContactHooks(world, options?)
 ```
 
-`box3DContactHooks(world, options?)` builds a `StepHooks` object for 3-D sequential contact solving that merges each registered triangle mesh into one Box3D-style contact patch per step and optionally schedules whole joints and contacts in a persistent Box3D graph.
+Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in a persistent graph.
 
 ## Import
 
@@ -29,6 +29,10 @@ import { box3DContactHooks } from '@danielsimonjr/physjs';
 - `meshes` groups live triangle colliders into meshes; each group must be a nonempty array of distinct live `triangle` colliders on a single body. A non-array `meshes` throws `TypeError: expected mesh groups`, an empty or non-array group throws `RangeError: expected a nonempty mesh`, and any duplicate, missing, non-triangle, or cross-body handle throws `RangeError: expected distinct live mesh triangles on one body`. Rebuild the hooks after adding or removing mesh members; vertex edits via `setTriangleMeshVertices` preserve membership.
 - `orderedJoints` (default `false`, boolean) schedules whole joints and contacts in a persistent Box3D graph across `substeps` passes so `box3DJointEvents` can report solved joint loads. `maxLinearSpeed` (optional finite number `> 0`, in m/s) caps body linear speed after each substep (`RangeError: invalid maximum linear speed` otherwise).
 - `movingSupports` (default `false`), `recycleSolids` (default `false`), `oneSided` (default `false`), and `identifyEdges` (default `true`) control moving-mesh patch transport, bounded two-body hull/sphere/capsule patch recycling, back-face triangle culling in the solve, and shared-sphere / near-flat edge resolution. Any non-boolean value for these switches or `orderedJoints` throws a `TypeError`.
+- `persistMovingPatches` (default `false`) co-rotates cached patch normals with their moving support and reuses contact clusters independently. A rejected or missing triangle forces a new clip for its cluster.
+- A non-boolean `persistMovingPatches` throws `TypeError: expected a boolean persistMovingPatches setting`. If `persistMovingPatches` is `true` and `movingSupports` is false or omitted, the call throws `RangeError: persistMovingPatches requires movingSupports`.
+- `splitResponse` controls material averaging. A mesh patch has one material average only in `'merged'` mode (the default). `'cluster'` averages by contact slope or normal. `'material'` averages by material, belt velocity, or `userMaterialId` zone.
+- Any other `splitResponse` value throws `RangeError: invalid splitResponse mode`.
 - `frictionCallback` and `restitutionCallback` accept optional `Box3DMixCallback` functions `(valueA, materialIdA, valueB, materialIdB) => number` for custom mixing on live pairs and mesh patches; a non-function value throws `TypeError`.
 - With `orderedJoints: true`, shaft couplings (planetaries, clutches, torque converters), unsupported joint types and mimic joints throw `RangeError`; with `orderedJoints: true` or `substeps > 1`, per-body additional solver or PGS iterations also throw `RangeError`.
 - Validation runs at hook construction before any step executes, leaving `world` unmodified if an error is thrown.
@@ -199,6 +203,6 @@ See [`addTriangleMesh`](../collision/addTriangleMesh.md) and [`setTriangleMeshVe
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1297`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-patch.ts#L1297)
+- Source [`functions/src/box-patch.ts#L1474`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-patch.ts#L1474)
 
 <!-- END GENERATED -->

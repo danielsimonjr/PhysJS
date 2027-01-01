@@ -438,6 +438,37 @@ function sweepInterval(
       departing = slide && (i === 0 || leaving) && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
       leaving = true;
+      if (
+        (a.angle || b.angle || a.curve || b.curve) &&
+        (!a.angle || A.proxy.core === 'point') &&
+        (!b.angle || B.proxy.core === 'point')
+      ) {
+        const remaining = limit - fraction;
+        if (remaining === 0) return undefined;
+        const translationSpeed = length(v);
+        const speed = translationSpeed + a.angle * a.radius + b.angle * b.radius;
+        const acceleration = (a.curve?.acceleration ?? 0) + (b.curve?.acceleration ?? 0);
+        // Bound the relative travel before the next overlap sample. Near the
+        // surface, allow a step across the contact tolerance to make progress.
+        const travel = Math.max(-gap, 4 * tolerance);
+        const rate = speed + Math.hypot(speed, Math.sqrt(2 * acceleration * travel));
+        const next = Math.min(limit, fraction + (2 * travel) / rate);
+        if (next === fraction) return undefined;
+        if (fraction === 0 && translationSpeed === 0 && !a.angle && !b.angle) {
+          // A curve can close immediately from rest even if its initial rate is zero.
+          const probe = Math.min(next, 1e-4 * remaining);
+          const probeA = sample(a, probe);
+          const probeB = sample(b, probe);
+          if (
+            dot(sub(probeA.move, probeB.move), n) > tolerance &&
+            proximity(probeA.proxy, probeB.proxy, work).separation < near.separation
+          ) {
+            return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
+          }
+        }
+        fraction = next;
+        continue;
+      }
     } else {
       leaving = false;
     }

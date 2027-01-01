@@ -175,8 +175,45 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
       stopAtPenetration: false,
     });
     expect(boomerang?.collider).toBe(leftCollider);
-    expect(boomerang?.fraction).toBeGreaterThan(0.5);
+    // The sphere centre reaches x = 1.5 on return when 2t(1 - t) = 0.25.
+    expect(boomerang?.fraction).toBeCloseTo((1 + Math.SQRT1_2) / 2, 6);
     expect(boomerang?.initialOverlap).toBe(false);
+
+    const returnInside = shapeCast(world, sphere, [1.25, 0, 0], [0.05, 0, 0], {
+      tangents: {
+        linear: [
+          [2, 0, 0],
+          [-1.9, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(returnInside?.collider).toBe(leftCollider);
+    expect(returnInside?.fraction).toBeCloseTo((2 + Math.sqrt(2.05)) / 3.9, 6);
+    expect(returnInside?.initialOverlap).toBe(false);
+
+    const acceleratesInward = shapeCast(world, sphere, [1.25, 0, 0], [-1, 0, 0], {
+      tangents: {
+        linear: [
+          [0, 0, 0],
+          [-2, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(acceleratesInward?.collider).toBe(leftCollider);
+    expect(acceleratesInward?.fraction).toBe(0);
+    expect(acceleratesInward?.initialOverlap).toBe(true);
+
+    const orbitalReturn = shapeCast(world, sphere, [1.25, 0, 0], [0, 0, 0], {
+      angularDisplacement: [0, 0, 2 * Math.PI],
+      pivot: [1.75, 0, 0],
+      stopAtPenetration: false,
+    });
+    expect(orbitalReturn?.collider).toBe(leftCollider);
+    // The orbit crosses x = 1.5 at pi/3 and again at 5pi/3.
+    expect(orbitalReturn?.fraction).toBeCloseTo(5 / 6, 6);
+    expect(orbitalReturn?.initialOverlap).toBe(false);
   });
 
   test('does not throw when a separating rotating overlap turns back to closing while still overlapped', () => {

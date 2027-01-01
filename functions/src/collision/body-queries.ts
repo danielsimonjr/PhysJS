@@ -431,7 +431,10 @@ export function shapeCastBody(
     )
       continue;
     const { near, fraction, closing } = hit;
-    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance)))
+    if (
+      fraction === 0 &&
+      (options.skipInitial || (linearOnly && options.slide && closing <= tolerance))
+    )
       continue;
     if (
       best &&

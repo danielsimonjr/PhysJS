@@ -1164,6 +1164,8 @@ export function scanShapes(
     throw new TypeError('stopAtPenetration must be boolean');
   const ignoreSeparating = Boolean(options.slide || options.stopAtPenetration === false);
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
+  const nonlinear =
+    !!motion.angle || options.tangents !== undefined || options.trajectory !== undefined;
   const { shape: local, pose, move: v } = motion;
   const slop = options.linearSlop;
   const cast =
@@ -1180,17 +1182,16 @@ export function scanShapes(
       throw new RangeError('cannot cast one half-space against another');
     if (isHalfSpace(c.shape) && !aabbOverlap(box, colliderAabb(world, c))) return;
     const target = slop === undefined ? skin : sweepTarget(local, c.shape, slop);
-    const hit =
-      motion.angle || options.tangents !== undefined || options.trajectory !== undefined
-        ? rigidSweep(
-            motion,
-            rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
-            target,
-            limit,
-            ignoreSeparating,
-            slop === undefined ? undefined : slop * 0.25
-          )
-        : sweep(local, pose, v, colliderProxy(world, c), target, limit, undefined, cast);
+    const hit = nonlinear
+      ? rigidSweep(
+          motion,
+          rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
+          target,
+          limit,
+          ignoreSeparating,
+          slop === undefined ? undefined : slop * 0.25
+        )
+      : sweep(local, pose, v, colliderProxy(world, c), target, limit, undefined, cast);
     if (!hit) return;
     if (
       options.slide
@@ -1214,7 +1215,10 @@ export function scanShapes(
     )
       return;
     const { near, fraction, closing } = hit;
-    if (fraction === 0 && (options.skipInitial || (ignoreSeparating && closing <= tolerance)))
+    if (
+      fraction === 0 &&
+      (options.skipInitial || (!nonlinear && ignoreSeparating && closing <= tolerance))
+    )
       return;
     if (best && fraction === best.fraction && handle > best.collider) return;
     const normal = neg(near.normal);
@@ -1262,13 +1266,7 @@ export function scanShapes(
   const mask = queryTreeMask(options);
 
   // For single-hit linear casts, traverse dynamic-tree cast hits in fraction order with early out.
-  if (
-    !emit &&
-    !motion.angle &&
-    options.tangents === undefined &&
-    options.trajectory === undefined &&
-    !isHalfSpace(local)
-  ) {
+  if (!emit && !nonlinear && !isHalfSpace(local)) {
     for (const handle of bvh.planes) {
       const c = byHandle.get(handle)!;
       if (!passesFilter(world, handle, c, options, flags)) continue;

@@ -81,11 +81,35 @@ function quaternion(q: ArrayLike<number>, i: number) {
 }
 
 /** Enumerate the static and dynamic parts in the same order on capture and
- * restore. No live buffer is modified until the very last value is checked. */
+ * restore. No live buffer is modified until the very last value is checked.
+ *
+ * Older checkpoints store no angular reactions for loops. Only point and distance
+ * loops existed then, and their angular reactions are zero. */
 export function reducedCheckpoint(
   scenes: readonly MultibodyScene[],
   options: MultibodyCheckpointOptions,
   saved?: State
+) {
+  try {
+    return enumerate(scenes, options, saved);
+  } catch (error) {
+    if (!saved) throw error;
+    try {
+      const loops = scenes.flatMap((s) => s.multibody.loops ?? []);
+      if (loops.length && loops.every((l) => l.type === 'point' || l.type === 'distance'))
+        return enumerate(scenes, options, saved, true);
+    } catch {
+      // The first error describes the current format.
+    }
+    throw error;
+  }
+}
+
+function enumerate(
+  scenes: readonly MultibodyScene[],
+  options: MultibodyCheckpointOptions,
+  saved?: State,
+  linearLoops = false
 ) {
   fields('checkpoint options', options, ['shaftNetwork', 'joints']);
   if (!Array.isArray(scenes) || !scenes.length) throw new RangeError('expected multibody scenes');
@@ -95,11 +119,12 @@ export function reducedCheckpoint(
   const values: unknown[] = [],
     writes: (() => void)[] = [];
   const buffers = new Set<ArrayBufferLike>();
+  let next = 0;
   function value<T>(current: T): T {
-    const i = values.push(current) - 1;
+    values.push(current);
     if (!saved) return current;
-    if (i >= saved.values.length) throw new RangeError('missing reduced checkpoint field');
-    return saved.values[i] as T;
+    if (next >= saved.values.length) throw new RangeError('missing reduced checkpoint field');
+    return saved.values[next++] as T;
   }
   function array(target: Float64Array) {
     const source = value(target);
@@ -110,6 +135,14 @@ export function reducedCheckpoint(
     finite(source);
     if (saved) writes.push(() => target.set(source));
     return source;
+  }
+  function angularReaction(target: Float64Array) {
+    if (!linearLoops) {
+      array(target);
+      return;
+    }
+    values.push(target);
+    writes.push(() => target.fill(0));
   }
   function reaction<T extends { impulse: Float64Array; force: Float64Array }>(p: T) {
     const { impulse, force, ...definition } = p;
@@ -248,7 +281,12 @@ export function reducedCheckpoint(
       bodies,
       root,
       gravity: m.gravity,
-      loops: m.loops?.map(reaction),
+      loops: m.loops?.map((l) => {
+        const { angularImpulse, torque, ...spec } = reaction(l);
+        angularReaction(angularImpulse);
+        angularReaction(torque);
+        return spec;
+      }),
       mimics: m.mimics?.map(reaction),
       ...devices(m),
     };
@@ -303,8 +341,7 @@ export function reducedCheckpoint(
     .map(([h, c]) => [h, c.body, c.shape, c.rotation, c.offset]);
   const topology = new Uint8Array(encodeEnvelope({ models, joints, shafts, proxies }));
   if (saved) {
-    if (values.length !== saved.values.length)
-      throw new RangeError('unexpected checkpoint field count');
+    if (next !== saved.values.length) throw new RangeError('unexpected checkpoint field count');
     checkTopology(topology, saved.topology);
   }
   const state: State = { version: 1, topology, values };

@@ -18,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - URDF transmission networks (`createTransmissionNetwork`, `commandUrdfTransmissionNetwork`) relate any number of joints to the same number of actuators or more. The rank test does not depend on joint units, and a rejected command does not change the world.
+- Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity. Checkpoints saved before this change still load, with zero angular loop reactions.
 - V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
 - `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.

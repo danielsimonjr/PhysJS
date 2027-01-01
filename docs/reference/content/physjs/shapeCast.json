@@ -4,12 +4,15 @@
   "details": [
     "A hit has `collider`, `body`, `fraction` (0 to 1 of the motion), `distance` (m), the obstacle `point`, the `shapePoint` on the moving shape, the unit `normal` that points from the obstacle to the shape, and `initialOverlap`.",
     "`angularDisplacement` turns the shape during the motion: `[angle]` in 2-D, or the rotation vector `axis * angle` in 3-D, in world axes and radians. The turn is about `pivot`, a world point, which is the shape origin by default. `endRotation` is an alternative.",
-    "`options` can have a start `rotation`, a `skin` (m) at which the cast stops before the surface, `skipInitial`, `slide`, and the fields of a query filter.",
-    "A shape that already overlaps or touches an obstacle gives a hit with a fraction of 0. `skipInitial: true` ignores these hits. `slide: true` ignores them only when the motion goes away from or along the surface.",
+    "`options` can have a start `rotation` (`[angle]` in 2-D or a quaternion `[w, x, y, z]` in 3-D), a `skin` (m) at which the cast stops before the surface, `skipInitial`, `stopAtPenetration`, `slide`, `tangents` or `trajectory` for a curved path, and the fields of a query filter.",
+    "A shape that already overlaps or touches an obstacle gives a hit with a fraction of 0. With `stopAtPenetration: false` (the default is `true`), the cast ignores this hit when the shape is stationary, or moves away from or along the surface. A motion that goes deeper into the obstacle still gives the hit. The test uses the `normal` and the velocity of the contact point of the shape at the start, which includes a turn: a velocity against that `normal` goes deeper.",
+    "`skipInitial: true` ignores all hits with a fraction of 0, also for a deeper motion. `slide: true` ignores the same hits as `stopAtPenetration: false`, and it also filters contacts at the shared faces of voxels and of `fixInternalEdges` colliders.",
+    "On a rotating or curved path, `stopAtPenetration: false` and `slide: true` ignore the overlap until the shape is clear or starts to go deeper. Do not rely on a later return to the same obstacle: the cast can report it late or miss it. Use a separate cast for the return part.",
     "`origin` and `displacement` are in metres, with 3 components in 3-D and 2 components in 2-D. Points and normals in the result always have 3 components.",
     "The shape is not part of the world. The function does not change the world.",
     "Sensors are found, unless the filter excludes them.",
     "A shape of the wrong dimension, a negative `skin`, or both `endRotation` and `angularDisplacement` throws a `RangeError`.",
+    "A `stopAtPenetration` or `skipInitial` that is not a boolean throws a `TypeError`.",
     "A hit gives collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, shapeCast } from '@danielsimonjr/physjs';",
@@ -36,11 +39,39 @@
       "output": "true true 0"
     },
     {
+      "section": "Scope",
+      "description": "The shape starts in an overlap with the collider behind it and moves away. The default gives that collider at 0 m. `stopAtPenetration: false` ignores it, and the cast finds the next collider after 2 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [behind, ahead] = [-0.5, 4].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst stop = shapeCast(world, shape, [0, 0], [10, 0]);\nconst pass = shapeCast(world, shape, [0, 0], [10, 0], { stopAtPenetration: false });\nassert.deepEqual([stop.collider, stop.distance, stop.initialOverlap], [behind, 0, true]);\nassert.deepEqual([pass.collider, pass.initialOverlap], [ahead, false]);\nassert.deepEqual([behind, ahead], [1, 2]);\nassert.ok(Math.abs(pass.distance - 2) < 1e-6);\nconsole.log(stop.collider, stop.distance, pass.collider, pass.distance.toFixed(4));",
+      "executed": true,
+      "output": "1 0 2 2.0000"
+    },
+    {
+      "section": "Scope",
+      "description": "The option also applies when the shape turns. A cube starts in an overlap with the first box, moves 4 m to the right and turns 1.5 rad about +z. The default stops at 0 m. With `false`, the cube leaves the first box, and an edge of the cube hits the second box after 2.0929 m.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst box = { type: 'box', halfExtents: [1, 1, 1] };\nconst [first, second] = [0, 5].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0, 0] }), { shape: box, density: 1 }));\nconst cube = { type: 'box', halfExtents: [0.5, 0.5, 0.5] };\nconst angularDisplacement = [0, 0, 1.5];\nconst stop = shapeCast(world, cube, [1.2, 0, 0], [4, 0, 0], { angularDisplacement });\nconst pass = shapeCast(world, cube, [1.2, 0, 0], [4, 0, 0], { angularDisplacement, stopAtPenetration: false });\nconst angle = 1.5 * pass.fraction;\nconst edge = 1.2 + pass.distance + 0.5 * (Math.cos(angle) + Math.sin(angle));\nassert.deepEqual([stop.collider, stop.distance], [first, 0]);\nassert.equal(pass.collider, second);\nassert.deepEqual([first, second], [1, 2]);\nassert.ok(Math.abs(pass.distance - 2.0929) < 1e-4);\nassert.ok(Math.abs(edge - 4) < 1e-6);\nconsole.log(stop.collider, stop.distance, pass.collider, pass.distance.toFixed(4));",
+      "executed": true,
+      "output": "1 0 2 2.0929"
+    },
+    {
+      "section": "Scope",
+      "description": "A turn can make a motion go deeper. A bar overlaps a circle that is above it, and the origin of the bar moves 0.1 m down, away from the circle. Without a turn, or with a turn of 1 rad, `stopAtPenetration: false` gives no hit. A turn of -1 rad lifts the left end into the circle, so the hit has a fraction of 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddCollider(world, addBody(world, { type: 'static', position: [0, 1] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst bar = { type: 'rectangle', halfExtents: [3, 0.1] };\nconst [none, up, down] = [0, 1, -1].map((angle) => shapeCast(world, bar, [2, 0.5], [0, -0.1], { angularDisplacement: [angle], stopAtPenetration: false }));\nassert.deepEqual([none, up], [undefined, undefined]);\nassert.equal(down.fraction, 0);\nconsole.log(none === undefined, up === undefined, down.fraction);",
+      "executed": true,
+      "output": "true true 0"
+    },
+    {
       "section": "Properties and Relations",
       "description": "The normal points from the obstacle to the shape. Here it is `[-1, 0, 0]`.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst { normal } = shapeCast(world, shape, [0, 0], [20, 0]);\nassert.ok([-1, 0, 0].every((x, i) => Math.abs(normal[i] - x) < 1e-9));\nconsole.log(normal.map((x) => Math.round(x) + 0));",
       "executed": true,
       "output": "[-1,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`stopAtPenetration: false` is not the same as `skipInitial: true`. For a motion deeper into the obstacle, the first option still gives the hit with a fraction of 0, and the second gives no hit. A stationary shape gives no hit with `stopAtPenetration: false`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [behind, ahead] = [-0.5, 4].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst deeper = shapeCast(world, shape, [0, 0], [-10, 0], { stopAtPenetration: false });\nconst skipped = shapeCast(world, shape, [0, 0], [-10, 0], { skipInitial: true });\nconst still = shapeCast(world, shape, [0, 0], [0, 0], { stopAtPenetration: false });\nconst stillDefault = shapeCast(world, shape, [0, 0], [0, 0]);\nassert.deepEqual([deeper.collider, deeper.fraction], [behind, 0]);\nassert.deepEqual([skipped, still], [undefined, undefined]);\nassert.deepEqual([stillDefault.collider, stillDefault.fraction], [behind, 0]);\nconsole.log(deeper.fraction, skipped === undefined, still === undefined, stillDefault.fraction);",
+      "executed": true,
+      "output": "0 true true 0"
     },
     {
       "section": "Possible Issues",

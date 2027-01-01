@@ -7,7 +7,7 @@
     "Without `out` the getter returns a new array each call, so mutating the result never affects the body. With `out` (any `NumericOutput`, such as `Float64Array`), the getter writes the components into `out` and returns it, so a simulation loop can reuse one buffer. An `out` shorter than the component count throws `TypeError: angularVelocity needs an out array of length 3` (length 1 in 2-D).",
     "Reading works for every body type: static, dynamic, `kinematic-position` and `kinematic-velocity`. Only the matching setter is restricted by type: `setAngularVelocity` accepts only zero on a type that does not integrate velocity (`static` and `kinematic-position`).",
     "`setAngularVelocity` checks each component against the `finite` rule (rejecting `NaN` and `Infinity` with a `RangeError` named `angularVelocity[k]`), writes the field, then re-applies the axis locks and wakes the body. `getAngularVelocity` checks only the handle and the length of `out`, and it does not wake the body.",
-    "A handle that names no live body in `world`, such as the handle of a removed body, throws `RangeError: body handle N is stale or not from this world`. A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the getter then returns the angular velocity of that unrelated body.",
+    "A handle that names no live body in `world`, such as the handle of a removed body, throws `RangeError: body handle N is not a live body in this world`. A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the getter then returns the angular velocity of that unrelated body.",
     "Companions: `setAngularVelocity` writes the field, `applyAngularImpulse` changes it immediately at the call, `applyTorque` accumulates a torque that changes it during the next `step`, `getLinearVelocity` reads translational motion, and `getRotation` reads the pose the angular velocity integrates."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyAngularImpulse, applyTorque, createWorld, getAngularVelocity, removeBody, setAngularVelocity, step } from '@danielsimonjr/physjs';",
@@ -71,8 +71,8 @@
     {
       "section": "Possible Issues",
       "description": "A removed body's handle is stale: `getAngularVelocity` throws instead of returning zeros.",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst message = errorOf(() => getAngularVelocity(world, body));\nassert.equal(message, 'RangeError: body handle 0 is stale or not from this world');\nconsole.log(message);",
-      "output": "RangeError: body handle 0 is stale or not from this world",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst message = errorOf(() => getAngularVelocity(world, body));\nassert.equal(message, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(message);",
+      "output": "RangeError: body handle 0 is not a live body in this world",
       "executed": true
     },
     {
@@ -84,5 +84,11 @@
     }
   ],
   "seeAlsoText": "See [`setAngularVelocity`](setAngularVelocity.md) for the writing side of the same field, [`getLinearVelocity`](getLinearVelocity.md) for translational motion, [`applyAngularImpulse`](applyAngularImpulse.md) for changing the spin immediately at the call, [`applyTorque`](applyTorque.md) for changing it during the next step, and [`getRotation`](getRotation.md) for the pose it integrates.",
-  "seeAlso": ["setAngularVelocity", "getLinearVelocity", "applyTorque", "applyAngularImpulse", "getRotation"]
+  "seeAlso": [
+    "setAngularVelocity",
+    "getLinearVelocity",
+    "applyTorque",
+    "applyAngularImpulse",
+    "getRotation"
+  ]
 }

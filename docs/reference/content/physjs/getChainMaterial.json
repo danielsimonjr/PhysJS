@@ -1,12 +1,13 @@
 {
   "usage": "getChainMaterial(world, handle, index)",
-  "definition": "`getChainMaterial(world, handle, index)` returns the five material values of segment `index` of a chain.",
+  "definition": "`getChainMaterial(world, handle, index)` returns the material values of segment `index` of a chain.",
   "details": [
-    "The result has `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`. A rolling value that was not set is 0.",
-    "The defaults are a friction of 0.5 and 0 for the other values.",
+    "The result always has `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`. A rolling value that was not set is 0.",
+    "The smooth-contact (SMC) values `youngModulus` (Pa), `poissonRatio` and `adhesion` are in the result only when they were set for the segment.",
+    "The defaults are a friction of 0.5 and 0 for the other values that are always present.",
     "`index` counts from 0 in vertex order. A value outside the range or a value that is not an integer throws a `RangeError`.",
-    "The result is a new object. It does not include the combination rules.",
-    "A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws a `RangeError`."
+    "The result is a new object. It does not include the combination rules or a material ID.",
+    "A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws `RangeError: chain handle <h> is not live in this world`."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, getChainMaterial, getChainSegments, getCollider, setChainMaterial } from '@danielsimonjr/physjs';",
   "examples": [
@@ -23,6 +24,13 @@
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst materials = [{ friction: 0.1 }, { friction: 0.2 }, { friction: 0.3 }];\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[6, 0], [4, 0], [2, 0], [0, 0]], { materials });\nconst values = [0, 1, 2].map((i) => getChainMaterial(world, chain, i).friction);\nassert.deepEqual(values, [0.1, 0.2, 0.3]);\nconsole.log(values);",
       "executed": true,
       "output": "[0.1,0.2,0.3]"
+    },
+    {
+      "section": "Scope",
+      "description": "Segment 0 has a Young's modulus of 1000000 Pa and an adhesion of 2. Segment 1 has no smooth-contact values, so its result has only the 5 basic fields.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst materials = [{ youngModulus: 1e6, adhesion: 2 }, {}];\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[4, 0], [2, 0], [0, 0]], { materials });\nconst { youngModulus, adhesion } = getChainMaterial(world, chain, 0);\nconst basic = Object.keys(getChainMaterial(world, chain, 1)).length;\nassert.deepEqual([youngModulus, adhesion, basic], [1000000, 2, 5]);\nconsole.log([youngModulus, adhesion, basic]);",
+      "executed": true,
+      "output": "[1000000,2,5]"
     },
     {
       "section": "Properties and Relations",

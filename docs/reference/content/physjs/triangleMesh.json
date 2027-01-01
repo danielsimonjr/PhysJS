@@ -3,78 +3,93 @@
   "definition": "`triangleMesh(vertices, indices, options?)` turns an indexed 3-D triangle soup into one zero-thickness `triangle` `ColliderDescriptor` per index triple. The result is plain data for `addColliders`, `addCollider` or a scenario asset. Vertices are body-frame `[x, y, z]` points in metres, and indices are flat zero-based triples.",
   "details": [
     "`vertices` is a plain array of at least three `[x, y, z]` points in metres. Each point can be a plain array or a typed array. `indices` is a flat zero-based list, plain or typed, whose length is a positive multiple of three. Each index must be a safe integer in `[0, vertices.length)`. The function copies the coordinates, so a later change of the input arrays does not change the descriptors.",
-    "The vertex order of a triple `(a, b, c)` sets the winding normal `(b - a) x (c - a)`. A triangle is two-sided: a ray can hit it from either side, and the hit normal faces the ray origin whatever the winding.",
+    "The vertex order of a triple `(a, b, c)` sets the winding normal `(b - a) x (c - a)`. By default a triangle is two-sided: a ray can hit it from either side, and the hit normal faces the ray origin whatever the winding. With `oneSided: true`, only the front side is solid, which is the side that the winding normal points to. A ray, a shape query or a contact from the back is ignored. A `oneSided` value that is not a boolean throws a `TypeError`.",
+    "`fixInternalEdges: true` is for a mesh that bodies slide over. Faces with this option on the same body are neighbours when they share an edge or a vertex and have the same contact skin, one-sided setting and masks. A contact at a flat or concave shared edge then never gets a sideways normal, and only one face reports a contact on a convex edge. A pair with a sensor does not use this option.",
     "Each descriptor stores its triangle centred on the vertex mean: `offset` is the mean of the three vertices in body coordinates, and `shape.vertices` are relative to `offset`. Each descriptor has `density: 1` and `contributesMass: false`, so the attached faces do not change the mass or the inertia of the body. The builder sets no `rotation`, so the faces attach with the identity rotation.",
-    "The `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `triangleMesh` does not validate these options. The attach call, such as `addColliders`, validates them. Use `setColliderMaterial` or `setSensor` to change one face after the attach call.",
-    "Each index triple gives a separate descriptor with its own copy of its vertices, so the result holds no shared-vertex connectivity. Repeated or overlapping triples stay as separate faces. `heightfield` calls `triangleMesh` with a generated grid. `addTriangleMesh` attaches the faces and returns a binding that keeps the indices for `setTriangleMeshVertices`. `setTerrainGeometry` applies new descriptors to live faces and keeps their handles.",
+    "The other `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `youngModulus`, `poissonRatio`, `adhesion`, `userMaterialId`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `triangleMesh` does not validate these `SurfaceOptions`. The attach call, such as `addColliders`, validates them. Use `setColliderMaterial` or `setSensor` to change one face after the attach call.",
+    "Each index triple gives a separate descriptor with its own copy of its vertices, so the result holds no shared-vertex connectivity. Repeated or overlapping triples stay as separate faces. `heightfield` gives the same faces for a grid, and it can also omit cells and give each cell its own material. `addTriangleMesh` attaches the faces and returns a binding that keeps the indices for `setTriangleMeshVertices`. `setTerrainGeometry` applies new descriptors to live faces and keeps their handles.",
     "Vertex errors: a `vertices` value that is not an array or has fewer than three points throws `RangeError: expected at least 3 vertices`. A point of the wrong length throws a `TypeError` and a non-finite component throws a `RangeError`, and both messages name `vertices[i]`. Every vertex is checked, also one that no triple uses.",
     "Index errors: an empty list, or a length that is not a multiple of three, throws `RangeError: expected complete triangle index triples`. An index that is negative, out of range or not a safe integer throws `RangeError: invalid vertex index at i`, where `i` is the position in `indices`. A triple whose vertices are collinear or repeated throws `RangeError: triangle requires three non-collinear vertices`.",
     "The function takes no world. The `triangle` shape is 3-D, so an attach call in a 2-D world throws `RangeError: triangle is a 3-D shape; this world is 2-D`. In a 2-D world, use `chain2d`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, createScenario, createWorld, getCollider, heightfield, loadScenario, raycast, serializeScenario, triangleMesh } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, createScenario, createWorld, findContacts, getCollider, heightfield, loadScenario, raycast, serializeScenario, triangleMesh } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
       "description": "Build one face from a typed-array index list. The descriptor is centred on the vertex mean `[1, 0, 1]`, with density 1 and no mass contribution.",
       "input": "const faces = triangleMesh([[0, 0, 0], [3, 0, 0], [0, 0, 3]], new Uint16Array([0, 1, 2]));\nconst f = faces[0];\nconst json = JSON.stringify({ count: faces.length, type: f.shape.type, offset: f.offset, vertices: f.shape.vertices, density: f.density, contributesMass: f.contributesMass });\nassert.deepEqual(JSON.parse(json), {\n  count: 1,\n  type: 'triangle',\n  offset: [1, 0, 1],\n  vertices: [[-1, 0, -1], [2, 0, -1], [-1, 0, 2]],\n  density: 1,\n  contributesMass: false,\n});\nconsole.log(json);",
-      "output": "{\"count\":1,\"type\":\"triangle\",\"offset\":[1,0,1],\"vertices\":[[-1,0,-1],[2,0,-1],[-1,0,2]],\"density\":1,\"contributesMass\":false}",
-      "executed": true
+      "executed": true,
+      "output": "{\"count\":1,\"type\":\"triangle\",\"offset\":[1,0,1],\"vertices\":[[-1,0,-1],[2,0,-1],[-1,0,2]],\"density\":1,\"contributesMass\":false}"
     },
     {
       "section": "Basic Examples",
       "description": "Attach the descriptors to a static body at `[2, 2, 0]`. A ray that starts 1 m above the face hits it at a distance of 1 m with an upward normal. A ray outside the hypotenuse misses.",
       "input": "const world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static', position: [2, 2, 0] });\nconst handles = addColliders(world, ground, triangleMesh([[0, 0, 0], [2, 0, 0], [0, 0, 2]], new Uint32Array([0, 1, 2]), { friction: 0.4 }));\nconst hit = raycast(world, [2.25, 3, 0.25], [0, -1, 0]);\nconst miss = raycast(world, [3.25, 3, 1.25], [0, -1, 0]);\nassert.deepEqual(handles, [1]);\nassert.ok(Math.abs(hit.distance - 1) < 1e-9);\nassert.ok(Math.abs(hit.normal[1] - 1) < 1e-9);\nassert.equal(getCollider(world, handles[0]).friction, 0.4);\nassert.equal(miss, undefined);\nconst r = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ handles: [...handles], distance: r(hit.distance), normalY: r(hit.normal[1]), friction: getCollider(world, handles[0]).friction, miss: miss === undefined }));",
-      "output": "{\"handles\":[1],\"distance\":1,\"normalY\":1,\"friction\":0.4,\"miss\":true}",
-      "executed": true
+      "executed": true,
+      "output": "{\"handles\":[1],\"distance\":1,\"normalY\":1,\"friction\":0.4,\"miss\":true}"
     },
     {
       "section": "Scope",
       "description": "Two index triples over four vertices give 2 separate colliders in index order. Each ray hits only its own triangle.",
       "input": "const world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static' });\nconst faces = triangleMesh([[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]], [0, 2, 1, 1, 2, 3], { friction: 0.2 });\nconst handles = addColliders(world, ground, faces);\nconst a = raycast(world, [0.25, 2, 0.5], [0, -1, 0]);\nconst b = raycast(world, [0.75, 2, 0.75], [0, -1, 0]);\nconst result = [faces.length, handles.length, a.collider === handles[0], b.collider === handles[1]];\nassert.deepEqual(result, [2, 2, true, true]);\nconsole.log(JSON.stringify(result));",
-      "output": "[2,2,true,true]",
-      "executed": true
+      "executed": true,
+      "output": "[2,2,true,true]"
     },
     {
       "section": "Scope",
       "description": "The descriptors are plain data, so a scenario asset can hold them. After a YAML round trip, a ray from 3 m above the face hits it at 3 m.",
       "input": "const colliders = triangleMesh([[0, 0, 0], [2, 0, 0], [0, 0, 2]], [0, 1, 2]);\nconst { scenario } = createScenario({ version: 1, world: { dims: 3 }, assets: [{ id: 'pad', body: { type: 'static' }, colliders }], instances: [{ id: 'pad-1', asset: 'pad' }] });\nconst { world } = loadScenario(serializeScenario(scenario, 'yaml'), 'yaml');\nconst hit = raycast(world, [0.5, 3, 0.5], [0, -1, 0]);\nassert.equal(colliders[0].shape.type, 'triangle');\nassert.ok(Math.abs(hit.distance - 3) < 1e-9);\nconst r = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ type: colliders[0].shape.type, hit: hit !== undefined, distance: r(hit.distance) }));",
-      "output": "{\"type\":\"triangle\",\"hit\":true,\"distance\":3}",
-      "executed": true
+      "executed": true,
+      "output": "{\"type\":\"triangle\",\"hit\":true,\"distance\":3}"
+    },
+    {
+      "section": "Scope",
+      "description": "With `oneSided: true`, only the front side is solid. The winding normal of this face points along +y. A ray from above hits it at 3 m, and a ray from below misses it.",
+      "input": "const world = createWorld({ dims: 3 });\naddColliders(world, addBody(world, { type: 'static' }), triangleMesh([[0, 0, 0], [0, 0, 2], [2, 0, 0]], [0, 1, 2], { oneSided: true }));\nconst above = raycast(world, [0.5, 3, 0.5], [0, -1, 0]);\nconst below = raycast(world, [0.5, -3, 0.5], [0, 1, 0]);\nassert.ok(Math.abs(above.distance - 3) < 1e-9);\nassert.equal(below, undefined);\nconsole.log(above.distance.toFixed(6), below === undefined);",
+      "executed": true,
+      "output": "3.000000 true"
     },
     {
       "section": "Properties and Relations",
-      "description": "`heightfield` is `triangleMesh` with generated vertices and indices: the same grid written by hand gives the same 2 descriptors.",
+      "description": "`heightfield` gives the same 2 descriptors as `triangleMesh` with the grid written by hand.",
       "input": "const grid = triangleMesh([[0, 0, 0], [1, 1, 0], [0, 0, 1], [1, 1, 1]], [0, 2, 3, 0, 3, 1]);\nconst field = heightfield([[0, 1], [0, 1]]);\nconst result = [grid.length, field.length, JSON.stringify(grid) === JSON.stringify(field)];\nassert.deepEqual(result, [2, 2, true]);\nconsole.log(JSON.stringify(result));",
-      "output": "[2,2,true]",
-      "executed": true
+      "executed": true,
+      "output": "[2,2,true]"
     },
     {
       "section": "Properties and Relations",
       "description": "The winding normal of this face points along -y, but the face is two-sided. A ray from above gets a normal with y = 1, and a ray from below gets a normal with y = -1. Both rays start 3 m from the face.",
       "input": "const world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static' });\naddColliders(world, ground, triangleMesh([[0, 0, 0], [2, 0, 0], [0, 0, 2]], [0, 1, 2]));\nconst r = (x) => Math.round(x * 1e6) / 1e6;\nconst fromAbove = raycast(world, [0.5, 3, 0.5], [0, -1, 0]);\nconst fromBelow = raycast(world, [0.5, -3, 0.5], [0, 1, 0]);\nassert.ok(Math.abs(fromAbove.distance - 3) < 1e-9);\nassert.ok(Math.abs(fromBelow.distance - 3) < 1e-9);\nassert.ok(Math.abs(fromAbove.normal[1] - 1) < 1e-9);\nassert.ok(Math.abs(fromBelow.normal[1] + 1) < 1e-9);\nconsole.log(JSON.stringify([r(fromAbove.distance), r(fromAbove.normal[1]), r(fromBelow.normal[1])]));",
-      "output": "[3,1,-1]",
-      "executed": true
+      "executed": true,
+      "output": "[3,1,-1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`fixInternalEdges` removes the false contact at the diagonal of a flat square. A sphere near the diagonal has 2 contacts without the option and 1 contact with it.",
+      "input": "const count = (fixInternalEdges) => {\n  const world = createWorld({ dims: 3 });\n  const square = [[0, 0, 0], [0, 0, 2], [2, 0, 2], [2, 0, 0]];\n  addColliders(world, addBody(world, { type: 'static' }), triangleMesh(square, [0, 1, 2, 0, 2, 3], { fixInternalEdges }));\n  const body = addBody(world, { type: 'dynamic', position: [0.9, 0.45, 1.1] });\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\n  return findContacts(world).length;\n};\nconst counts = [count(false), count(true)];\nassert.deepEqual(counts, [2, 1]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,1]"
     },
     {
       "section": "Possible Issues",
       "description": "The indices must be complete triples of safe integers that are in range. The error gives the position of the wrong index.",
       "input": "const vertices = [[0, 0, 0], [1, 0, 0], [1, 1, 0]];\nconst attempt = (indices) => {\n  try {\n    triangleMesh(vertices, indices);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst results = [[1, 2], [], [1, 2, 3], [1, 2, -1], [0.5, 1, 2]].map(attempt);\nassert.deepEqual(results, [\n  'RangeError: expected complete triangle index triples',\n  'RangeError: expected complete triangle index triples',\n  'RangeError: invalid vertex index at 2',\n  'RangeError: invalid vertex index at 2',\n  'RangeError: invalid vertex index at 0',\n]);\nfor (const line of results) console.log(line);",
-      "output": "RangeError: expected complete triangle index triples\nRangeError: expected complete triangle index triples\nRangeError: invalid vertex index at 2\nRangeError: invalid vertex index at 2\nRangeError: invalid vertex index at 0",
-      "executed": true
+      "executed": true,
+      "output": "RangeError: expected complete triangle index triples\nRangeError: expected complete triangle index triples\nRangeError: invalid vertex index at 2\nRangeError: invalid vertex index at 2\nRangeError: invalid vertex index at 0"
     },
     {
       "section": "Possible Issues",
       "description": "The vertices must be at least three complete, finite `[x, y, z]` points.",
       "input": "const attempt = (verts) => {\n  try {\n    triangleMesh(verts, [0, 1, 2]);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst results = [\n  [[0, 0, 0], [1, 0, 0]],\n  [[0, 0, 0], [1, 0, 0], [1, 2]],\n  [[0, 0, 0], [1, 0, 0], [Infinity, 0, 0]],\n].map(attempt);\nassert.deepEqual(results, [\n  'RangeError: expected at least 3 vertices',\n  'TypeError: vertices[2] must be an array of 3 numbers; got [1,2]',\n  'RangeError: vertices[2][0] must be a finite number; got Infinity',\n]);\nfor (const line of results) console.log(line);",
-      "output": "RangeError: expected at least 3 vertices\nTypeError: vertices[2] must be an array of 3 numbers; got [1,2]\nRangeError: vertices[2][0] must be a finite number; got Infinity",
-      "executed": true
+      "executed": true,
+      "output": "RangeError: expected at least 3 vertices\nTypeError: vertices[2] must be an array of 3 numbers; got [1,2]\nRangeError: vertices[2][0] must be a finite number; got Infinity"
     },
     {
       "section": "Possible Issues",
       "description": "A collinear face or a face with repeated vertices throws when the descriptors are built. The world dimension is checked only when the faces are attached.",
       "input": "const attempt = (run) => {\n  try {\n    run();\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst flat = createWorld({ dims: 2 });\nconst base = addBody(flat, { type: 'static' });\nconst faces = triangleMesh([[0, 0, 0], [1, 0, 0], [0, 0, 1]], [0, 1, 2]);\nconst results = [\n  attempt(() => triangleMesh([[0, 0, 0], [1, 0, 0], [2, 0, 0]], [0, 1, 2])),\n  attempt(() => triangleMesh([[1, 0, 0], [1, 0, 0], [1, 0, 0]], [0, 1, 2])),\n  attempt(() => addColliders(flat, base, faces)),\n];\nassert.deepEqual(results, [\n  'RangeError: triangle requires three non-collinear vertices',\n  'RangeError: triangle requires three non-collinear vertices',\n  'RangeError: triangle is a 3-D shape; this world is 2-D',\n]);\nfor (const line of results) console.log(line);",
-      "output": "RangeError: triangle requires three non-collinear vertices\nRangeError: triangle requires three non-collinear vertices\nRangeError: triangle is a 3-D shape; this world is 2-D",
-      "executed": true
+      "executed": true,
+      "output": "RangeError: triangle requires three non-collinear vertices\nRangeError: triangle requires three non-collinear vertices\nRangeError: triangle is a 3-D shape; this world is 2-D"
     }
   ],
   "seeAlsoText": "See [`addTriangleMesh`](addTriangleMesh.md) to attach the faces and keep a binding, [`setTriangleMeshVertices`](setTriangleMeshVertices.md) to move the vertices of a bound mesh, [`heightfield`](heightfield.md) and [`chain2d`](chain2d.md) for the other terrain builders, [`setTerrainGeometry`](setTerrainGeometry.md) to replace the geometry of live terrain faces, and [`addColliders`](addColliders.md) for the atomic attach call.",

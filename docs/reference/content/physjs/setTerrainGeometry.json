@@ -3,15 +3,17 @@
   "definition": "`setTerrainGeometry(world, handles, descriptors)` replaces the geometry of a set of `triangle` or `segment2d` colliders on one body. The handles stay the same.",
   "details": [
     "`descriptors[i]` gives the new shape, offset and rotation for `handles[i]`. Make the descriptors with `triangleMesh`, `heightfield` or `chain2d`.",
-    "Only the geometry changes. The colliders keep their material, masks, sensor flag and enabled flag. Material values in the new descriptors have no effect.",
+    "Only the geometry changes. The colliders keep their material, masks, contact skin, sensor flag, enabled flag and `fixInternalEdges` setting. These values in the new descriptors have no effect.",
     "For a segment, the one-sided setting and the neighbour points also come from the descriptor. A descriptor without `oneSided` gives a two-sided segment.",
-    "The two lists must have the same length. All handles must be live, on the same body, and of the same shape type as their descriptor. If not, the call throws a `RangeError`.",
+    "For a triangle, `oneSided` in the descriptor replaces the setting of the face. A descriptor without `oneSided` keeps it.",
+    "The two lists must have the same length. All handles must be live, on the same body, and of the same shape type as their descriptor. If not, the call throws a `RangeError`. A hole or a `NaN` height in a `heightfield` grid changes the number of descriptors.",
     "The operation is atomic, and empty lists do nothing.",
     "An edit of a solid, enabled face wakes its body, and the bodies that it touches or now reaches, when the solver groups accept the pair. Sensors, disabled faces and faces of a disabled body wake no body.",
     "A segment of an attached chain throws a `RangeError`. Use `setChainVertices` for it.",
+    "A face of a live heightfield from `addHeightfield` throws `RangeError: edit the parent heightfield instead of its collider`. Use `setHeightfieldHeights` for it.",
     "A collider handle holds no world identity. A handle from another world can name an unrelated face of `world`; the call then changes that face and does not throw."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, chain2d, createWorld, getCollider, heightfield, raycast, setTerrainGeometry, triangleMesh } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, addHeightfield, chain2d, createWorld, getCollider, getHeightfieldColliders, heightfield, raycast, setTerrainGeometry, triangleMesh } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -35,11 +37,25 @@
       "output": "0.9"
     },
     {
+      "section": "Properties and Relations",
+      "description": "A one-sided triangle stays one-sided when the new descriptor has no `oneSided` field. The value `false` makes it two-sided.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0, 0], [0, 0, 1], [1, 0, 0]];\nconst handles = addColliders(world, body, triangleMesh(vertices, [0, 1, 2], { oneSided: true }));\nsetTerrainGeometry(world, handles, triangleMesh(vertices, [0, 1, 2]));\nconst kept = getCollider(world, handles[0]).oneSided;\nsetTerrainGeometry(world, handles, triangleMesh(vertices, [0, 1, 2], { oneSided: false }));\nconst replaced = getCollider(world, handles[0]).oneSided;\nassert.deepEqual([kept, replaced], [true, false]);\nconsole.log([kept, replaced]);",
+      "executed": true,
+      "output": "[true,false]"
+    },
+    {
       "section": "Possible Issues",
       "description": "The number of faces cannot change. A mesh with 1 face does not accept 2 descriptors.",
       "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst vertices = [[0, 0, 0], [0, 0, 1], [1, 0, 0]];\nconst handles = addColliders(world, body, triangleMesh(vertices, [0, 1, 2]));\nconst next = heightfield([[0, 0], [0, 0]]);\nassert.equal(next.length, 2);\nlet message = '';\ntry {\n  setTerrainGeometry(world, handles, next);\n} catch (error) {\n  message = error.message;\n}\nassert.equal(message, 'expected one terrain descriptor per handle');\nassert.equal(handles.length, 1);\nconsole.log(message);",
       "executed": true,
       "output": "expected one terrain descriptor per handle"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A live heightfield owns its faces, so the call rejects them.",
+      "input": "const world = createWorld({ dims: 3 });\nconst terrain = addHeightfield(world, addBody(world, { type: 'static' }), [[0, 0], [0, 0]]);\nconst handles = getHeightfieldColliders(world, terrain);\nlet message = '';\ntry {\n  setTerrainGeometry(world, handles, heightfield([[1, 1], [1, 1]]));\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: edit the parent heightfield instead of its collider');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: edit the parent heightfield instead of its collider"
     },
     {
       "section": "Possible Issues",

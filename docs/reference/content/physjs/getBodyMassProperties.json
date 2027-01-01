@@ -2,15 +2,17 @@
   "usage": "getBodyMassProperties(world, body)",
   "definition": "`getBodyMassProperties(world, body)` returns a `BodyMassProperties` record: the mass, the principal moments, and the world-frame response of `body` to impulses, with its axis locks applied.",
   "details": [
-    "`mass` is in kg and `inverseMass` is its reciprocal. A static or kinematic body has a `mass` of `Infinity` and an `inverseMass` of 0.",
-    "`principalInertia` and `inversePrincipalInertia` are in the principal frame of the body, which is the frame of `getRotation`. With `massFrame: 'automatic'` this frame can differ from the authored frame. They have 3 entries in 3-D and 1 entry, about z, in 2-D.",
+    "`mass` is in kg and `inverseMass` is its reciprocal. A static or kinematic body, and a dynamic body without a finite mass, has a `mass` of `Infinity` and an `inverseMass` of 0.",
+    "`principalInertia` and `inversePrincipalInertia` are in the principal frame of the body, which is the frame of `getRotation`. With `massFrame: 'automatic'`, `inertiaTensor` or `setMassProperties`, this frame can differ from the authored frame. They have 3 entries in 3-D and 1 entry, about z, in 2-D.",
     "`effectiveInverseMass` has one entry for each world axis. A locked translation axis gives 0.",
     "`effectiveWorldInverseInertia` is `R I^-1 R^T` as rows of a symmetric matrix, with zero rows and columns for locked rotation axes. In 2-D it is a 1 x 1 matrix.",
     "`effectiveAngularInertia` is the pseudoinverse of that matrix, in kg m^2. A direction without response gives 0, not `Infinity`.",
+    "`rawInertiaTensor` is the authored 3 x 3 tensor in body coordinates, made symmetric, as rows. It is there only in 3-D, after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. In all other cases the property is absent.",
+    "`setBodyType` with a new type, `removeBody` and each mass computation from the colliders clear `rawInertiaTensor`. A later `setMassProperties` replaces or clears it.",
     "The record is a copy of the current state. The function does not change the world. Contacts and joints are not included.",
-    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyImpulse, createWorld, getBodyMassProperties, getLinearVelocity, setAxisLocks } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyImpulse, createWorld, getBodyMassProperties, getLinearVelocity, setAxisLocks, setBodyType, setMassProperties } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -27,6 +29,13 @@
       "output": "[\"0.500000\",\"1.000000\",\"0.250000\"]"
     },
     {
+      "section": "Scope",
+      "description": "Read back a full tensor of 9 numbers. The small difference between the entries 1 and 1.0000002 is averaged to 1.0000001.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetMassProperties(world, body, 1, [1, 0, 0, 0, 3, 1, 0, 1.0000002, 3]);\nconst { rawInertiaTensor: raw } = getBodyMassProperties(world, body);\nassert.deepEqual(raw[0], [1, 0, 0]);\nassert.equal(raw[1][2], raw[2][1]);\nassert.ok(Math.abs(raw[1][2] - 1.0000001) < 1e-12);\nconsole.log(raw.map((row) => row.map((x) => x.toFixed(7))));",
+      "output": "[[\"1.0000000\",\"0.0000000\",\"0.0000000\"],[\"0.0000000\",\"3.0000000\",\"1.0000001\"],[\"0.0000000\",\"1.0000001\",\"3.0000000\"]]",
+      "executed": true
+    },
+    {
       "section": "Properties and Relations",
       "description": "An impulse of 1 N s changes the velocity by `effectiveInverseMass`. With a lock on x the response is `[0, 0.5]`.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetAxisLocks(world, body, { translation: [true, false] });\nconst { effectiveInverseMass } = getBodyMassProperties(world, body);\napplyImpulse(world, body, [1, 1]);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(effectiveInverseMass, [0, 0.5]);\nassert.deepEqual(v, effectiveInverseMass);\nconsole.log(effectiveInverseMass);",
@@ -41,11 +50,25 @@
       "output": "[\"1.000000\",\"0.000000\",\"4.000000\"]"
     },
     {
+      "section": "Properties and Relations",
+      "description": "For a body without locks and without an authored rotation, `effectiveAngularInertia` is equal to the authored tensor. The entries on the y row are 0, 3 and 1 kg m^2.",
+      "input": "const world = createWorld({ dims: 3 });\nconst inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst { rawInertiaTensor: raw, effectiveAngularInertia: m } = getBodyMassProperties(world, body);\nassert.deepEqual(raw[1], [0, 3, 1]);\nassert.ok(m.every((row, i) => row.every((x, k) => Math.abs(x - raw[i][k]) < 1e-9)));\nconsole.log(raw[1], m[1].map((x) => Math.abs(x).toFixed(6)));",
+      "output": "[0,3,1] [\"0.000000\",\"3.000000\",\"1.000000\"]",
+      "executed": true
+    },
+    {
       "section": "Possible Issues",
       "description": "A static body has infinite mass, but its `effectiveAngularInertia` is 0. Read a 0 there as no response, not as no resistance.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nconst p = getBodyMassProperties(world, wall);\nassert.equal(p.mass, Infinity);\nassert.deepEqual(p.effectiveAngularInertia, [[0]]);\nconsole.log(String(p.mass), p.effectiveAngularInertia);",
       "executed": true,
       "output": "Infinity [[0]]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The authored tensor does not stay after a mass computation or a type change. The entry of 3 kg m^2 is there at first. A solid cube of 8 kg then removes the tensor from one body, and `setBodyType` removes it from the other body.",
+      "input": "const world = createWorld({ dims: 3 });\nconst inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];\nconst first = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst second = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst entry = getBodyMassProperties(world, first).rawInertiaTensor[1][1];\naddCollider(world, first, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });\nsetBodyType(world, second, 'static');\nconst { mass } = getBodyMassProperties(world, first);\nconst present = [first, second].map((body) => 'rawInertiaTensor' in getBodyMassProperties(world, body));\nassert.equal(entry, 3);\nassert.ok(Math.abs(mass - 8) < 1e-9);\nassert.deepEqual(present, [false, false]);\nconsole.log(entry, mass.toFixed(6), present);",
+      "output": "3 8.000000 [false,false]",
+      "executed": true
     },
     {
       "section": "Possible Issues",

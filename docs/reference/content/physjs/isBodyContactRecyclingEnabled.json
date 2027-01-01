@@ -7,7 +7,7 @@
     "`setBodyContactRecycling(world, body, false)` is the call that makes the answer `false`. It stores the body in `solver.freshContacts` and deletes every cached manifold that touches the body. The recorded variant `changeBodyRecycling`, which a Box recording replay uses, shares that logic and is not exported from the top-level index.",
     "The exclusion is durable across steps: contact detection only reads `freshContacts` and never removes an entry. The entry clears through `setBodyContactRecycling(world, body, true)`, or through `removeBody`, which drops the body's entry. `restore` replaces the solver state, so the answer then follows the snapshot and can change in either direction.",
     "The per-body permission is independent of the world-wide threshold from `setContactRecycleDistance` and `getContactRecycleDistance`: a body can be excluded while the threshold is positive, and enabled while the world-wide recycling is off.",
-    "A handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`.",
+    "A handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is not a live body in this world`.",
     "A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the answer is then about that unrelated body.",
     "In an ordinary `step`, a pair can reuse its cached manifold only when neither body is excluded; a pair is tested fresh whenever either body carries the exclusion."
   ],
@@ -17,73 +17,77 @@
       "section": "Basic Examples",
       "description": "Every live body of a fresh world has permission to recycle its contacts.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nconst enabled = isBodyContactRecyclingEnabled(w, body);\nassert.equal(enabled, true);\nconsole.log(enabled);",
-      "output": "true",
-      "executed": true
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Basic Examples",
       "description": "The report follows the per-body switch.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nconst excluded = isBodyContactRecyclingEnabled(w, body);\nsetBodyContactRecycling(w, body, true);\nconst restored = isBodyContactRecyclingEnabled(w, body);\nassert.deepEqual([excluded, restored], [false, true]);\nconsole.log(excluded);\nconsole.log(restored);",
-      "output": "false\ntrue",
-      "executed": true
+      "executed": true,
+      "output": "false\ntrue"
     },
     {
       "section": "Scope",
       "description": "The permission is per body: excluding one body leaves every other body enabled.",
       "input": "const w = createWorld({ dims: 2 });\nconst a = addBody(w, { type: 'dynamic' });\nconst b = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, b, false);\nassert.equal(isBodyContactRecyclingEnabled(w, a), true);\nassert.equal(isBodyContactRecyclingEnabled(w, b), false);\nconsole.log(isBodyContactRecyclingEnabled(w, a), isBodyContactRecyclingEnabled(w, b));",
-      "output": "true false",
-      "executed": true
+      "executed": true,
+      "output": "true false"
     },
     {
       "section": "Scope",
       "description": "The exclusion survives steps: detection reads the map but no step clears an entry.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nstep(w, 0.01);\nconst first = isBodyContactRecyclingEnabled(w, body);\nstep(w, 0.01);\nconst second = isBodyContactRecyclingEnabled(w, body);\nassert.deepEqual([first, second], [false, false]);\nconsole.log(first);\nconsole.log(second);",
-      "output": "false\nfalse",
-      "executed": true
+      "executed": true,
+      "output": "false\nfalse"
     },
     {
       "section": "Properties and Relations",
       "description": "The report is the complement of membership in the solver's per-body exclusion map `world.solver.freshContacts`, which is created lazily by the first exclusion.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nassert.equal(isBodyContactRecyclingEnabled(w, body), true);\nassert.equal(w.solver.freshContacts, undefined);\nconsole.log(isBodyContactRecyclingEnabled(w, body), w.solver.freshContacts === undefined);\nsetBodyContactRecycling(w, body, false);\nassert.equal(isBodyContactRecyclingEnabled(w, body), false);\nassert.equal(w.solver.freshContacts.get(body), true);\nconsole.log(isBodyContactRecyclingEnabled(w, body), w.solver.freshContacts.get(body));",
-      "output": "true true\nfalse true",
-      "executed": true
+      "executed": true,
+      "output": "true true\nfalse true"
     },
     {
       "section": "Properties and Relations",
       "description": "The per-body flag is an independent permission next to the world-wide threshold: setting the threshold to 0 turns recycling off and leaves the per-body answer untouched.",
       "input": "const w = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.0035 } });\nconst body = addBody(w, { type: 'dynamic' });\nassert.equal(getContactRecycleDistance(w), 0.0035);\nsetContactRecycleDistance(w, 0);\nassert.equal(getContactRecycleDistance(w), 0);\nassert.equal(isBodyContactRecyclingEnabled(w, body), true);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, body));\nsetBodyContactRecycling(w, body, false);\nassert.equal(getContactRecycleDistance(w), 0);\nassert.equal(isBodyContactRecyclingEnabled(w, body), false);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, body));",
-      "output": "0 true\n0 false",
-      "executed": true
+      "executed": true,
+      "output": "0 true\n0 false"
     },
     {
       "section": "Properties and Relations",
       "description": "`snapshot` captures the exclusions and `restore` puts them back, so the answer follows the restored state.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nconst saved = snapshot(w);\nsetBodyContactRecycling(w, body, true);\nconst before = isBodyContactRecyclingEnabled(w, body);\nrestore(w, saved);\nconst after = isBodyContactRecyclingEnabled(w, body);\nassert.deepEqual([before, after], [true, false]);\nconsole.log(before);\nconsole.log(after);",
-      "output": "true\nfalse",
-      "executed": true
+      "executed": true,
+      "output": "true\nfalse"
     },
     {
       "section": "Possible Issues",
       "description": "The companion setter validates its flag: anything other than `true` or `false` raises a `TypeError` and changes nothing.",
       "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nlet text = 'no error';\ntry {\n  setBodyContactRecycling(w, body, 1);\n} catch (e) {\n  text = e.name + ': ' + e.message;\n}\nassert.equal(text, 'TypeError: expected a boolean recycling flag');\nassert.equal(isBodyContactRecyclingEnabled(w, body), true);\nconsole.log(text);\nconsole.log(isBodyContactRecyclingEnabled(w, body));",
-      "output": "TypeError: expected a boolean recycling flag\ntrue",
-      "executed": true
+      "executed": true,
+      "output": "TypeError: expected a boolean recycling flag\ntrue"
     },
     {
       "section": "Possible Issues",
       "description": "The handle of a removed body is stale, so the call throws a `RangeError`. A body added into the freed slot gets a new handle and starts enabled.",
-      "input": "const w = createWorld({ dims: 3 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nremoveBody(w, body);\nlet text = 'no error';\ntry {\n  isBodyContactRecyclingEnabled(w, body);\n} catch (e) {\n  text = e.name + ': ' + e.message;\n}\nassert.equal(text, 'RangeError: body handle 0 is stale or not from this world');\nconsole.log(text);\nconst replacement = addBody(w, { type: 'dynamic' });\nassert.notEqual(replacement, body);\nassert.equal(isBodyContactRecyclingEnabled(w, replacement), true);\nconsole.log(isBodyContactRecyclingEnabled(w, replacement));",
-      "output": "RangeError: body handle 0 is stale or not from this world\ntrue",
-      "executed": true
+      "input": "const w = createWorld({ dims: 3 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nremoveBody(w, body);\nlet text = 'no error';\ntry {\n  isBodyContactRecyclingEnabled(w, body);\n} catch (e) {\n  text = e.name + ': ' + e.message;\n}\nassert.equal(text, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(text);\nconst replacement = addBody(w, { type: 'dynamic' });\nassert.notEqual(replacement, body);\nassert.equal(isBodyContactRecyclingEnabled(w, replacement), true);\nconsole.log(isBodyContactRecyclingEnabled(w, replacement));",
+      "executed": true,
+      "output": "RangeError: body handle 0 is not a live body in this world\ntrue"
     },
     {
       "section": "Possible Issues",
       "description": "A handle from another world is not always rejected. The first body of every new world has the same handle number, so a call with the wrong world reports on the unrelated body there.",
       "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst bodyOfA = addBody(a, { type: 'dynamic' });\nconst bodyOfB = addBody(b, { type: 'dynamic' });\nassert.equal(bodyOfA, bodyOfB);\nsetBodyContactRecycling(a, bodyOfA, false);\nconst intended = isBodyContactRecyclingEnabled(a, bodyOfA);\nconst wrongWorld = isBodyContactRecyclingEnabled(b, bodyOfA);\nassert.deepEqual([intended, wrongWorld], [false, true]);\nconsole.log(intended, wrongWorld);",
-      "output": "false true",
-      "executed": true
+      "executed": true,
+      "output": "false true"
     }
   ],
   "seeAlsoText": "See [`setBodyContactRecycling`](setBodyContactRecycling.md) to change the permission that this function reads, and [`getContactRecycleDistance`](getContactRecycleDistance.md) with [`setContactRecycleDistance`](setContactRecycleDistance.md) for the independent world-wide threshold.",
-  "seeAlso": ["setBodyContactRecycling", "getContactRecycleDistance", "setContactRecycleDistance"]
+  "seeAlso": [
+    "setBodyContactRecycling",
+    "getContactRecycleDistance",
+    "setContactRecycleDistance"
+  ]
 }

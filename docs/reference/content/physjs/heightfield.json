@@ -1,88 +1,138 @@
 {
   "usage": "heightfield(heights, options?)",
-  "definition": "`heightfield(heights, options?)` triangulates a rectangular row-major height grid into zero-thickness `triangle` collider descriptors: two per grid cell, ready for `addColliders` or a scenario asset.",
+  "definition": "`heightfield(heights, options?)` triangulates a rectangular row-major height grid into zero-thickness `triangle` collider descriptors: two per solid grid cell, ready for `addColliders` or a scenario asset.",
   "details": [
-    "`heights` is a plain array of rows in order of increasing z: `heights[z][x]` is the height in metres, relative to `origin[1]`, at column `x` and row `z`. The vertex at `(x, z)` is `[origin[0] + x * spacing[0], origin[1] + heights[z][x], origin[2] + z * spacing[1]]` in body coordinates. Thus columns run along +x, rows run along +z and heights displace along +y. Each row can be a plain array or a typed array. Every height must be a finite number and can be negative.",
-    "The grid needs at least 2 rows of at least 2 heights, and every row must have the length of `heights[0]`. A grid of `r` rows and `c` columns produces `2 * (r - 1) * (c - 1)` descriptors. Vertices are numbered row by row. For the cell whose corner with the largest `x` and `z` is vertex `i`, the two faces are `(i - c - 1, i - 1, i)` and `(i - c - 1, i, i - c)`. With this winding, the normal `(b - a) x (d - a)` of a face `(a, b, d)` has a positive y component for all heights.",
+    "`heights` is a plain array of rows in order of increasing z: `heights[z][x]` is the height in metres, relative to `origin[1]`, at column `x` and row `z`. The vertex at `(x, z)` is `[origin[0] + x * spacing[0], origin[1] + heights[z][x], origin[2] + z * spacing[1]]` in body coordinates. Thus columns run along +x, rows run along +z and heights displace along +y. Each row can be a plain array or a typed array. A height is a finite number, which can be negative, or `NaN` for a missing vertex.",
+    "The grid needs at least 2 rows of at least 2 heights, and every row must have the length of `heights[0]`. A grid of `r` rows and `c` columns without holes produces `2 * (r - 1) * (c - 1)` descriptors, cell by cell in row order. For the cell with its smallest corner at `(x, z)`, call the corners `a = (x, z)`, `b = (x + 1, z)`, `c = (x, z + 1)` and `d = (x + 1, z + 1)`. The two faces are `(a, c, d)` and `(a, d, b)`. With `clockwise: true`, the cell uses the other diagonal, and the faces are `(a, c, b)` and `(b, c, d)`. In both cases, the normal `(q - p) x (r - p)` of a face `(p, q, r)` has a positive y component for all heights.",
+    "`holes` is an optional mask of `r - 1` rows with `c - 1` booleans. The value `true` at `holes[z][x]` removes the two faces of that cell. A `NaN` height removes the faces of each cell that uses the vertex, thus up to four cells. When no cell stays solid, the result is an empty array.",
+    "`materials` is an optional palette, and `materialIds[z][x]` is the palette index of a cell. The palette entry replaces the shared surface values, such as `friction`, for the two faces of the cell. An entry accepts only the material coefficients: `friction`, `restitution`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `youngModulus`, `poissonRatio` and `adhesion`. A palette with one entry applies to all cells when `materialIds` is absent. A palette with more entries needs `materialIds`.",
     "Each descriptor stores its triangle centred on the face centroid: `offset` is the mean of the three vertices in body coordinates, and `shape.vertices` are relative to `offset`. Each descriptor has `density: 1` and `contributesMass: false`, so the attached faces do not change the mass or the inertia of the body.",
-    "`origin` defaults to `[0, 0, 0]` and `spacing` to `[1, 1]`, both in metres. The other `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `heightfield` does not validate these options. The attach call, such as `addColliders`, validates them.",
-    "Checks run in this order. First `origin`, then `spacing`: a wrong length or type throws a `TypeError`, a non-finite `origin` component or a `spacing` component that is not finite and positive throws a `RangeError`. Then a `heights` value that is not an array, has fewer than 2 rows, or has a first row with fewer than 2 heights throws `RangeError: expected a rectangular grid at least 2 by 2`. Then each row is read in order: a wrong-length row throws a `TypeError` that names `heights[z]`, and a non-finite height throws `RangeError: heights[z][x] must be a finite number; got ...`.",
-    "Internally the call is a `triangleMesh` build over the generated vertices and indices. Each face has its own copy of its vertices, so the result holds no shared-vertex connectivity. The faces are two-sided: a ray can hit a face from above or below, and the hit normal faces the ray origin.",
-    "The `triangle` shape is 3-D, so the descriptors can be attached only in a 3-D world. In a 2-D world, use `chain2d`. To change live terrain in place, build a new grid of the same size and pass its descriptors to `setTerrainGeometry`."
+    "`origin` defaults to `[0, 0, 0]` and `spacing` to `[1, 1]`, both in metres. `clockwise` defaults to `false`. `oneSided`, a boolean, is copied onto every face. The other `options` are `SurfaceOptions` that are copied onto every face: `friction`, `restitution`, `rollingFriction`, `spinningFriction`, `rollingResistance`, `youngModulus`, `poissonRatio`, `adhesion`, `userMaterialId`, `fixInternalEdges`, `combine`, `contactSkin`, `sensor`, `enabled`, the contact-event thresholds, the collision and solver groups, the active masks, and `surfaceVelocity` in collider-local coordinates (m/s). `heightfield` does not validate these `SurfaceOptions`. The attach call, such as `addColliders`, validates them.",
+    "Checks run in this order: `clockwise`, `origin`, `spacing`, the grid, `holes`, the palette and `materialIds`. A `clockwise` value that is not a boolean throws a `TypeError`. For `origin` and `spacing`, a wrong length or type throws a `TypeError`, and a non-finite `origin` component or a `spacing` component that is not finite and positive throws a `RangeError`. A `heights` value that is not an array, has fewer than 2 rows, or has a first row with fewer than 2 heights throws `RangeError: expected a rectangular grid at least 2 by 2`. Then each row is read in order: a wrong-length row throws `RangeError: heights[z] must have length <c>`, and an infinite height or a value that is not a number throws `RangeError: heights[z][x] must be a finite number or NaN`. A mask, a palette or an index list with a wrong size throws a `RangeError`, and so does an index outside the palette. A hole value that is not a boolean throws a `TypeError`.",
+    "Without holes and a palette, the result is equal to a `triangleMesh` build over the same vertices and faces. Each face has its own copy of its vertices, so the result holds no shared-vertex connectivity. By default the faces are two-sided: a ray can hit a face from above or below, and the hit normal faces the ray origin. With `oneSided: true`, only the upper side (+y) is solid.",
+    "With `fixInternalEdges: true`, a body that slides over the terrain gets no sideways contact normal at a flat or concave edge between two faces. The two faces must be on the same body, with the same option, contact skin and masks.",
+    "The `triangle` shape is 3-D, so the descriptors can be attached only in a 3-D world. In a 2-D world, use `heightfield2d` or `chain2d`. To change attached faces in place, pass the descriptors of a new grid with the same number of faces to `setTerrainGeometry`. When holes or materials change, attach the terrain with `addHeightfield` instead. It takes these options, but in a 3-D world it rejects `oneSided` and `userMaterialId` with a `TypeError`. `setHeightfieldHeights`, `setHeightfieldHoles` and `setHeightfieldMaterial` edit it. A cell that stays solid keeps its collider handles."
   ],
-  "exampleImports": "import assert from \"node:assert/strict\";\nimport { heightfield, triangleMesh, addColliders, addBody, createWorld, getMass, raycast } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, addHeightfield, createWorld, findContacts, getHeightfieldColliders, getMass, heightfield, raycast, setHeightfieldHoles, triangleMesh } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
       "description": "A 2x2 grid of heights yields two triangle descriptors, each stored centred on its face centroid.",
       "input": "const parts = heightfield([[0, 3], [3, 0]], { spacing: [3, 3] });\nassert.equal(parts.length, 2);\nassert.deepEqual(parts[0].shape.vertices, [[-1, -1, -2], [-1, 2, 1], [2, -1, 1]]);\nassert.deepEqual(parts[0].offset, [1, 1, 2]);\nassert.deepEqual(parts[1].shape.vertices, [[-2, -1, -1], [1, -1, 2], [1, 2, -1]]);\nassert.deepEqual(parts[1].offset, [2, 1, 1]);\nassert.ok(parts.every((p) => p.density === 1 && p.contributesMass === false));\nconsole.log(parts.length);\nconsole.log(JSON.stringify(parts[0]));\nconsole.log(JSON.stringify(parts[1]));",
-      "output": "2\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-1,-1,-2],[-1,2,1],[2,-1,1]]},\"offset\":[1,1,2],\"density\":1,\"contributesMass\":false}\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-2,-1,-1],[1,-1,2],[1,2,-1]]},\"offset\":[2,1,1],\"density\":1,\"contributesMass\":false}",
-      "executed": true
+      "executed": true,
+      "output": "2\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-1,-1,-2],[-1,2,1],[2,-1,1]]},\"offset\":[1,1,2],\"density\":1,\"contributesMass\":false}\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-2,-1,-1],[1,-1,2],[1,2,-1]]},\"offset\":[2,1,1],\"density\":1,\"contributesMass\":false}"
     },
     {
       "section": "Basic Examples",
       "description": "`origin` and `spacing` place the vertices, and a surface option such as `friction` is copied onto every face; mass contribution stays off.",
       "input": "const parts = heightfield([[0, 3], [0, 3]], { origin: [1, 7, -2], spacing: [3, 3], friction: 0.3 });\nassert.equal(parts.length, 2);\nassert.ok(parts.every((p) => p.friction === 0.3 && p.density === 1 && p.contributesMass === false));\nassert.equal(JSON.stringify(parts.map((p) => p.offset)), '[[2,8,0],[3,9,-1]]');\nconsole.log(parts.length);\nconsole.log(JSON.stringify([parts[0].friction, parts[0].density, parts[0].contributesMass === false]));\nconsole.log(JSON.stringify(parts.map((p) => p.offset)));",
-      "output": "2\n[0.3,1,true]\n[[2,8,0],[3,9,-1]]",
-      "executed": true
+      "executed": true,
+      "output": "2\n[0.3,1,true]\n[[2,8,0],[3,9,-1]]"
     },
     {
       "section": "Scope",
-      "description": "The face count follows the cell count: `2 * (r - 1) * (c - 1)` descriptors for an r-by-c grid.",
+      "description": "Without holes, the face count follows the cell count: `2 * (r - 1) * (c - 1)` descriptors for an r-by-c grid.",
       "input": "const twoByThree = heightfield([[0, 0, 0], [0, 0, 0]]);\nconst fourByFour = heightfield([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);\nassert.equal(twoByThree.length, 2 * (2 - 1) * (3 - 1));\nassert.equal(twoByThree.length, 4);\nassert.equal(fourByFour.length, 2 * (4 - 1) * (4 - 1));\nassert.equal(fourByFour.length, 18);\nconsole.log(JSON.stringify([twoByThree.length, fourByFour.length]));",
-      "output": "[4,18]",
-      "executed": true
+      "executed": true,
+      "output": "[4,18]"
     },
     {
       "section": "Scope",
-      "description": "`heightfield` is a `triangleMesh` build over the generated vertices and index triples: the two calls produce identical descriptors.",
+      "description": "`heightfield` gives the same descriptors as a `triangleMesh` build over the same vertices and index triples.",
       "input": "const vertices = [[0, 0, 0], [1, 1, 0], [0, 1, 1], [1, 0, 1]];\nconst grid = heightfield([[0, 1], [1, 0]]);\nconst soup = triangleMesh(vertices, [0, 2, 3, 0, 3, 1]);\nassert.equal(JSON.stringify(grid), JSON.stringify(soup));\nconsole.log(JSON.stringify(grid) === JSON.stringify(soup));",
-      "output": "true",
-      "executed": true
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "A `NaN` height and a `holes` mask both remove cells. The grid has 4 cells (8 faces). The `NaN` at a corner of the grid removes 1 cell, and the mask removes 1 more, so 4 faces stay. A `NaN` in the centre removes all cells and gives 0 faces.",
+      "input": "const flat = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];\nconst full = heightfield(flat).length;\nconst some = heightfield([[NaN, 0, 0], [0, 0, 0], [0, 0, 0]], { holes: [[false, false], [false, true]] }).length;\nconst none = heightfield([[0, 0, 0], [0, NaN, 0], [0, 0, 0]]).length;\nassert.deepEqual([full, some, none], [8, 4, 0]);\nconsole.log([full, some, none]);",
+      "executed": true,
+      "output": "[8,4,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "A palette gives each cell its own material. The first cell has a friction of 0.1 and the second cell 0.9. Both keep the shared restitution of 0.2.",
+      "input": "const faces = heightfield([[0, 0, 0], [0, 0, 0]], {\n  restitution: 0.2,\n  materials: [{ friction: 0.1 }, { friction: 0.9 }],\n  materialIds: [[0, 1]],\n});\nconst frictions = faces.map((f) => f.friction);\nassert.deepEqual(frictions, [0.1, 0.1, 0.9, 0.9]);\nassert.ok(faces.every((f) => f.restitution === 0.2));\nconsole.log(frictions);",
+      "executed": true,
+      "output": "[0.1,0.1,0.9,0.9]"
     },
     {
       "section": "Properties and Relations",
       "description": "On a flat 2-by-3 grid, all four triangles (two per cell) are wound so their normals point along +y.",
       "input": "const faces = heightfield([[0, 0, 0], [0, 0, 0]]);\nconst normals = faces.map(({ shape }) => {\n  const [a, b, c] = shape.vertices;\n  const [ux, uy, uz] = b.map((x, k) => x - a[k]);\n  const [vx, vy, vz] = c.map((x, k) => x - a[k]);\n  const m = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];\n  return m.map((x) => Math.round(x * 1e9) / 1e9);\n});\nassert.equal(faces.length, 4);\nassert.equal(JSON.stringify(normals), '[[0,1,0],[0,1,0],[0,1,0],[0,1,0]]');\nconsole.log(JSON.stringify(normals));",
-      "output": "[[0,1,0],[0,1,0],[0,1,0],[0,1,0]]",
-      "executed": true
+      "executed": true,
+      "output": "[[0,1,0],[0,1,0],[0,1,0],[0,1,0]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`clockwise` changes the diagonal of each cell, but the normals still point up. For a cell of 1 m by 1 m, the y component of each normal `(q - p) x (r - p)` is 1.",
+      "input": "const grid = [[0, 3], [1, -2]];\nconst up = [false, true].map((clockwise) =>\n  heightfield(grid, { clockwise }).map(({ shape: { vertices: [p, q, r] } }) =>\n    Math.round(((q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2])) * 1e9) / 1e9\n  )\n);\nassert.deepEqual(up, [[1, 1], [1, 1]]);\nconsole.log(up);",
+      "executed": true,
+      "output": "[[1,1],[1,1]]"
     },
     {
       "section": "Properties and Relations",
       "description": "Attached to a static body, the surface can be hit by a ray. The terrain rises 1 m for each 2 m along +x, so the unit normal at the hit is `[-1, 2, 0] / sqrt(5)`. The example prints the normal multiplied by `sqrt(5)`.",
       "input": "const world = createWorld({ dims: 3 });\nconst faces = heightfield([[0, 1, 2], [0, 1, 2]], { origin: [-2, 1, -1], spacing: [2, 2], friction: 0.4 });\nconst handles = addColliders(world, addBody(world, { type: 'static' }), faces);\nconst hit = raycast(world, [1, 4, 0.25], [0, -1, 0]);\nconst n = hit.normal.map((x) => Math.round(x * Math.sqrt(5) * 1e9) / 1e9);\nassert.equal(hit.collider, handles[2]);\nassert.ok(Math.abs(hit.distance - 1.5) < 1e-12);\n[-1, 2, 0].forEach((x, k) => assert.ok(Math.abs(hit.normal[k] - x / Math.sqrt(5)) < 1e-12));\nconsole.log(JSON.stringify([hit.collider === handles[2], hit.distance, n]));",
-      "output": "[true,1.5,[-1,2,0]]",
-      "executed": true
+      "executed": true,
+      "output": "[true,1.5,[-1,2,0]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`fixInternalEdges` removes the sideways contact at the seam between two cells. A sphere near the seam at x = 1 has 2 contacts without the option, and one of them is not vertical. With the option it has 1 vertical contact.",
+      "input": "const contacts = (fixInternalEdges) => {\n  const world = createWorld({ dims: 3 });\n  addColliders(world, addBody(world, { type: 'static' }), heightfield([[0, 0, 0], [0, 0, 0]], { fixInternalEdges }));\n  const body = addBody(world, { type: 'dynamic', position: [0.9, 0.45, 0.5] });\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\n  return findContacts(world).map(({ normal }) => Math.abs(normal[1]) > 1 - 1e-9);\n};\nconst vertical = [contacts(false), contacts(true)];\nassert.deepEqual(vertical, [[true, false], [true]]);\nassert.deepEqual(vertical.map((v) => v.length), [2, 1]);\nconsole.log(vertical);",
+      "executed": true,
+      "output": "[[true,false],[true]]"
     },
     {
       "section": "Properties and Relations",
       "description": "The faces do not contribute mass: a dynamic body with an explicit mass of 5 kg keeps that mass after the attach call.",
       "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nconst handles = addColliders(world, body, heightfield([[0, 0], [0, 0]]));\nassert.equal(getMass(world, body), 5);\nassert.equal(handles.length, 2);\nconsole.log(JSON.stringify([getMass(world, body), handles.length]));",
-      "output": "[5,2]",
-      "executed": true
+      "executed": true,
+      "output": "[5,2]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`addHeightfield` takes the same grid and keeps it editable. A hole in the first cell removes its 2 colliders, the other 2 keep their handles, and a ray through the hole hits nothing.",
+      "input": "const world = createWorld({ dims: 3 });\nconst terrain = addHeightfield(world, addBody(world, { type: 'static' }), [[0, 0, 0], [0, 0, 0]]);\nconst before = getHeightfieldColliders(world, terrain);\nsetHeightfieldHoles(world, terrain, [[true, false]]);\nconst after = getHeightfieldColliders(world, terrain);\nconst miss = raycast(world, [0.25, 1, 0.5], [0, -1, 0]);\nassert.deepEqual([before.length, after.length], [4, 2]);\nassert.deepEqual(after, before.slice(2));\nassert.equal(miss, undefined);\nconsole.log([before.length, after.length], miss === undefined);",
+      "executed": true,
+      "output": "[4,2] true"
     },
     {
       "section": "Possible Issues",
       "description": "`origin` and `spacing` are checked before the grid: wrong values reject with messages naming the option field and index.",
       "input": "const attempt = (heights, options) => {\n  try {\n    heightfield(heights, options);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst spacing = attempt([[0, 0], [0, 0]], { spacing: [1, -1] });\nconst origin = attempt([[0, 0], [0, 0]], { origin: [0, Infinity, 0] });\nassert.equal(spacing, 'RangeError: spacing[1] must be a finite number > 0; got -1');\nassert.equal(origin, 'RangeError: origin[1] must be a finite number; got Infinity');\nconsole.log(spacing);\nconsole.log(origin);",
-      "output": "RangeError: spacing[1] must be a finite number > 0; got -1\nRangeError: origin[1] must be a finite number; got Infinity",
-      "executed": true
+      "executed": true,
+      "output": "RangeError: spacing[1] must be a finite number > 0; got -1\nRangeError: origin[1] must be a finite number; got Infinity"
     },
     {
       "section": "Possible Issues",
-      "description": "The grid itself must be rectangular and at least 2 by 2, with finite heights. These checks run before any face is built.",
-      "input": "const attempt = (heights) => {\n  try {\n    heightfield(heights);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst results = [[[0, 0], [0]], [0, 0], [[0, 0]], [[0, NaN], [0, 0]]].map(attempt);\nassert.equal(results[0], 'TypeError: heights[1] must be an array of 2 numbers; got [0]');\nassert.equal(results[1], 'RangeError: expected a rectangular grid at least 2 by 2');\nassert.equal(results[2], 'RangeError: expected a rectangular grid at least 2 by 2');\nassert.equal(results[3], 'RangeError: heights[0][1] must be a finite number; got NaN');\nfor (const line of results) console.log(line);",
-      "output": "TypeError: heights[1] must be an array of 2 numbers; got [0]\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: heights[0][1] must be a finite number; got NaN",
-      "executed": true
+      "description": "The grid itself must be rectangular and at least 2 by 2, and a height cannot be infinite. These checks run before any face is built.",
+      "input": "const attempt = (heights) => {\n  try {\n    heightfield(heights);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst results = [[[0, 0], [0]], [0, 0], [[0, 0]], [[0, Infinity], [0, 0]]].map(attempt);\nassert.equal(results[0], 'RangeError: heights[1] must have length 2');\nassert.equal(results[1], 'RangeError: expected a rectangular grid at least 2 by 2');\nassert.equal(results[2], 'RangeError: expected a rectangular grid at least 2 by 2');\nassert.equal(results[3], 'RangeError: heights[0][1] must be a finite number or NaN');\nfor (const line of results) console.log(line);",
+      "executed": true,
+      "output": "RangeError: heights[1] must have length 2\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: heights[0][1] must be a finite number or NaN"
     },
     {
       "section": "Possible Issues",
-      "description": "`heightfield` copies the surface options without validation, so an option that a triangle cannot use fails only in the attach call.",
-      "input": "const parts = heightfield([[0, 0], [0, 0]], { fixInternalEdges: true });\nassert.equal(parts.length, 2);\nconst world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static' });\nlet message = 'accepted';\ntry {\n  addColliders(world, ground, parts);\n} catch (e) {\n  message = e.name + ': ' + e.message;\n}\nassert.equal(message, 'RangeError: fixInternalEdges needs a box, rectangle, polygon or convex polyhedron');\nconsole.log(message);",
-      "output": "RangeError: fixInternalEdges needs a box, rectangle, polygon or convex polyhedron",
-      "executed": true
+      "description": "A palette with 2 materials needs `materialIds`, and each index must be in the palette.",
+      "input": "const attempt = (options) => {\n  try {\n    heightfield([[0, 0], [0, 0]], options);\n    return 'accepted';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst materials = [{ friction: 0.1 }, { friction: 0.9 }];\nconst results = [attempt({ materials }), attempt({ materials, materialIds: [[2]] })];\nassert.equal(materials.length, 2);\nassert.deepEqual(results, [\n  'RangeError: materialIds is required when multiple materials are supplied',\n  'RangeError: materialIds[0][0] must be an integer in [0, 1]',\n]);\nfor (const line of results) console.log(line);",
+      "executed": true,
+      "output": "RangeError: materialIds is required when multiple materials are supplied\nRangeError: materialIds[0][0] must be an integer in [0, 1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`heightfield` copies the surface options without validation, so a wrong value fails only in the attach call.",
+      "input": "const parts = heightfield([[0, 0], [0, 0]], { friction: -1 });\nassert.equal(parts.length, 2);\nconst world = createWorld({ dims: 3 });\nconst ground = addBody(world, { type: 'static' });\nlet message = 'accepted';\ntry {\n  addColliders(world, ground, parts);\n} catch (e) {\n  message = e.name + ': ' + e.message;\n}\nassert.equal(message, 'RangeError: friction must be a finite number >= 0; got -1');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: friction must be a finite number >= 0; got -1"
     }
   ],
-  "seeAlsoText": "See [`chain2d`](chain2d.md) for the 2-D polyline builder of the same module, [`triangleMesh`](triangleMesh.md) for the indexed builder that this function calls, [`addTriangleMesh`](addTriangleMesh.md) to attach an indexed triangle soup and keep its connectivity for vertex edits, and [`setTerrainGeometry`](setTerrainGeometry.md) to replace live terrain faces.",
-  "seeAlso": ["chain2d", "triangleMesh", "addTriangleMesh", "setTerrainGeometry"]
+  "seeAlsoText": "See [`chain2d`](chain2d.md) for the 2-D polyline builder of the same module, [`triangleMesh`](triangleMesh.md) for the indexed builder, [`addTriangleMesh`](addTriangleMesh.md) to attach an indexed triangle soup and keep its connectivity for vertex edits, and [`setTerrainGeometry`](setTerrainGeometry.md) to replace live terrain faces.",
+  "seeAlso": [
+    "chain2d",
+    "triangleMesh",
+    "addTriangleMesh",
+    "setTerrainGeometry"
+  ]
 }

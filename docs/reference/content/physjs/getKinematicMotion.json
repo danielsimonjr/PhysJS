@@ -12,7 +12,7 @@
     "`setKinematicTarget` makes no record, so the result after such a step is zeros.",
     "The function returns new arrays. A change to them does not change the world.",
     "The body must have the type `kinematic-position`. Any other type throws a `RangeError`.",
-    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getKinematicMotion, getLinearVelocity, getPosition, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';",
   "examples": [

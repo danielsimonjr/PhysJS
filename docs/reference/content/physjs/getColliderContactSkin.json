@@ -5,7 +5,7 @@
     "The skin is a distance that is added around the shape for physical contacts only. Two colliders rest at a gap equal to the sum of their skins.",
     "A sensor keeps its value, but the value has no effect while the collider is a sensor.",
     "The function does not change the world. It also accepts a packed collider of a voxel grid.",
-    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getColliderContactSkin, setColliderContactSkin } from '@danielsimonjr/physjs';",
   "examples": [
@@ -33,9 +33,9 @@
     {
       "section": "Possible Issues",
       "description": "A handle that is not live throws.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nlet message = '';\ntry {\n  getColliderContactSkin(world, 7);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: collider handle 7 is not live in this world');\nconsole.log(message);",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nlet message = '';\ntry {\n  getColliderContactSkin(world, 7);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: collider handle 7 is not a live collider in this world');\nconsole.log(message);",
       "executed": true,
-      "output": "RangeError: collider handle 7 is not live in this world"
+      "output": "RangeError: collider handle 7 is not a live collider in this world"
     },
     {
       "section": "Possible Issues",

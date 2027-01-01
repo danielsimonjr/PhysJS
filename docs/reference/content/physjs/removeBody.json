@@ -1,14 +1,14 @@
 {
   "usage": "removeBody(world, handle)",
-  "definition": "`removeBody(world, handle)` removes a body with its colliders, chains, voxel grids and joints. The handle is then no longer valid.",
+  "definition": "`removeBody(world, handle)` removes a body with its colliders, chains, voxel grids, heightfields and joints. The handle is then no longer valid.",
   "details": [
-    "The locks, the persistent load, the additional mass, the solver options and a pending target of the body are also removed.",
+    "The locks, the persistent load, the additional mass, the authored inertia tensor, the solver options and a pending target of the body are also removed.",
     "The slot of the body gets a new generation. A later body can use the slot, but it gets a different handle, so an old copy of the handle does not name the new body.",
     "Bodies in contact with a solid collider of the body wake.",
     "A pair that had a begin event gets its `contactEnd` or `sensorEnd` event from the next `step`.",
-    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, bodyCount, createWorld, getCollider, hasBody, removeBody } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, bodyCount, createWorld, getBodyMassProperties, getCollider, hasBody, removeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -32,15 +32,22 @@
       "output": "[0,16777216]"
     },
     {
-      "section": "Possible Issues",
-      "description": "A second removal throws.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nremoveBody(world, body);\nlet message = '';\ntry {\n  removeBody(world, body);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: body handle 0 is stale or not from this world');\nconsole.log(message);",
-      "executed": true,
-      "output": "RangeError: body handle 0 is stale or not from this world"
+      "section": "Properties and Relations",
+      "description": "The authored inertia tensor goes with the body. The entry is 3 kg m^2 before the removal, and the world stores 1 tensor. After the removal the world stores none.",
+      "input": "const world = createWorld({ dims: 3 });\nconst inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst entry = getBodyMassProperties(world, body).rawInertiaTensor[1][1];\nconst stored = world.bodies.rawInertia.size;\nremoveBody(world, body);\nconst left = world.bodies.rawInertia;\nassert.deepEqual([entry, stored], [3, 1]);\nassert.equal(left, undefined);\nconsole.log(entry, stored, String(left));",
+      "output": "3 1 undefined",
+      "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "The message names another world, but the check cannot detect one. A handle from world `a` removes the unrelated first body of world `b`. The counts are 1 and 0.",
+      "description": "A second removal throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nremoveBody(world, body);\nlet message = '';\ntry {\n  removeBody(world, body);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: body handle 0 is not a live body in this world"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The function cannot detect a handle from another world. A handle from world `a` removes the unrelated first body of world `b`. The counts are 1 and 0.",
       "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'dynamic', mass: 1 });\nremoveBody(b, fromA);\nconst counts = [bodyCount(a), bodyCount(b)];\nassert.deepEqual(counts, [1, 0]);\nconsole.log(counts);",
       "executed": true,
       "output": "[1,0]"

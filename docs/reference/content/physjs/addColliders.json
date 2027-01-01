@@ -1,17 +1,18 @@
 {
-  "usage": "addColliders(world, body, descriptors)",
-  "definition": "`addColliders(world, body, descriptors)` attaches a list of shapes to `body` in one operation and returns their handles in the same order.",
+  "usage": "addColliders(world, body, descriptors, options?)",
+  "definition": "`addColliders(world, body, descriptors, options?)` attaches a list of shapes to `body` in one operation and returns their handles in the same order.",
   "details": [
-    "The mass check applies to the complete set. Each part can be off the centre when the whole set is balanced.",
+    "By default, the call computes the mass of the body again. The mass check applies to the complete set. Each part can be off the centre when the whole set is balanced.",
     "For a dynamic body without `massFrame: \"automatic\"`, the mass-bearing colliders must keep their common centre of mass at the body origin. In 3-D their common axes must also be principal axes. If not, the function throws a `RangeError` and the world does not change.",
-    "A body with `massFrame: \"automatic\"` accepts each layout. The solver frame moves to the new centre of mass and the authored frame stays.",
-    "The operation is atomic. If one descriptor or the total is not valid, no collider is attached.",
+    "A body with `massFrame: \"automatic\"` accepts each layout. By default, the solver frame moves to the new centre of mass and the authored frame stays.",
+    "The operation is atomic. If one descriptor is not valid, or the total does not pass the mass check, no collider is attached.",
+    "`options.updateMass` is `true` by default. With `{ updateMass: false }`, the call attaches the colliders and does no mass work: the mass, the inertia and the automatic mass frame of the body stay, and there is no check of the total. The next collider edit that computes the mass of the body, or a call of `applyMassFromShapes`, uses all the mass-bearing colliders and does the check then. An unknown option field throws a `TypeError`, and so does an `updateMass` value that is not a boolean.",
     "Each descriptor has the fields of `addCollider`. `principalCompound` can compute balanced offsets.",
     "An empty list returns an empty array and changes nothing. A value that is not an array throws a `TypeError`.",
     "A new solid, enabled collider wakes the body.",
-    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, createWorld, getBodyMassProperties, getCollider, getMass, principalCompound } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, applyMassFromShapes, createWorld, getBodyMassProperties, getCollider, getMass, principalCompound } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -35,11 +36,25 @@
       "output": "2.333333"
     },
     {
+      "section": "Properties and Relations",
+      "description": "With `updateMass: false`, the explicit mass of 5 kg stays. `applyMassFromShapes` then computes 2 kg from the 2 colliders.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nconst shape = { type: 'rectangle', halfExtents: [0.5, 0.5] };\nconst parts = [-1, 1].map((x) => ({ shape, density: 1, offset: [x, 0] }));\nconst handles = addColliders(world, body, parts, { updateMass: false });\nconst before = getMass(world, body);\napplyMassFromShapes(world, body);\nconst after = getMass(world, body);\nassert.equal(handles.length, 2);\nassert.deepEqual([before, after], [5, 2]);\nconsole.log([before, after]);",
+      "executed": true,
+      "output": "[5,2]"
+    },
+    {
       "section": "Possible Issues",
       "description": "A set that is not balanced throws, and the number of colliders stays 0.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst shape = { type: 'circle', radius: 1 };\nlet threw = false;\ntry {\n  addColliders(world, body, [\n    { shape, density: 1 },\n    { shape, density: 1, offset: [2, 0] },\n  ]);\n} catch (error) {\n  threw = error instanceof RangeError;\n}\nconst count = world.colliders.byHandle.size;\nassert.equal(threw, true);\nassert.equal(count, 0);\nconsole.log(threw, count);",
       "executed": true,
       "output": "true 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`updateMass: false` only delays the check. The set that is not balanced is attached, so the number of colliders is 2, and `applyMassFromShapes` throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst shape = { type: 'circle', radius: 1 };\naddColliders(world, body, [{ shape, density: 1 }, { shape, density: 1, offset: [2, 0] }], { updateMass: false });\nconst count = world.colliders.byHandle.size;\nlet threw = false;\ntry {\n  applyMassFromShapes(world, body);\n} catch (error) {\n  threw = error instanceof RangeError;\n}\nassert.equal(count, 2);\nassert.equal(threw, true);\nconsole.log(count, threw);",
+      "executed": true,
+      "output": "2 true"
     },
     {
       "section": "Possible Issues",

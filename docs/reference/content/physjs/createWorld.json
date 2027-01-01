@@ -5,13 +5,15 @@
     "`dims` is required: 3, or 2 for the plane z = 0. A 2-D world uses `[x, y]` vectors and one angle about +z.",
     "`gravity` is in m/s^2. The default is standard gravity along -y: 9.80665 m/s^2.",
     "`integrator` is `\"semi-implicit-euler\"` (the default), `\"angular-momentum\"` or `\"gyroscopic-euler\"`. The last two include the gyroscopic effect in 3-D.",
-    "`solver` overrides solver settings, for example `iterations` (10), `sleeping` (true), `sleepTime` (0.5 s), `contactMargin` (0.02 m), `broadphase` (`\"sweep\"` or `\"tree\"`) and `frictionModel`.",
+    "`solver` overrides solver settings, for example `iterations` (10), `sleeping` (true), `sleepTime` (0.5 s), `contactMargin` (0.02 m), `broadphase` (`\"sweep\"` or `\"tree\"`) and `frictionModel`. A setting with the value `undefined` keeps its default.",
+    "`solver.maxLinearSpeed` (m/s, greater than 0) limits the speed of each moving body in each step. `solver.hitSpeedThreshold` (m/s, 0 or more) is the threshold for hit events of the colliders that have no threshold of their own. Without these settings there is no limit and no default threshold.",
+    "`solver.contactForceModel` (`\"hertz\"`, `\"hooke\"` or `\"flores\"`), `tangentialDisplacementModel` (`\"none\"`, `\"oneStep\"` or `\"multiStep\"`), `adhesionModel` (`\"constant\"` or `\"dmt\"`), `characteristicImpactVelocity` (m/s) and `characteristicRadius` (m) apply only to the smooth contacts of colliders with a finite `youngModulus`.",
     "`initialBodyCapacity` is the number of body slots at the start. The default is 16. The store grows when it is full.",
     "The world is a plain object with `time` and `steps` at 0. Change it only through the functions of the package.",
-    "An unknown option, a gravity of the wrong length or type, and a solver switch that is not a boolean throw a `TypeError`. A dimension, integrator or capacity that is not valid, and a solver number outside its range, throw a `RangeError`.",
+    "An unknown option, a gravity of the wrong length or type, a solver switch that is not a boolean, and a solver speed, distance or time that is not a number throw a `TypeError`. A dimension, integrator or capacity that is not valid, an unknown name for a solver model, and a solver number outside its range throw a `RangeError`. `contactDamping` without `contactStiffness` also throws a `RangeError`.",
     "Handles from one world must not be used in another world. They hold no world identity, so the other world can accept them and use an unrelated object."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, createWorld, getBodyType, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, createWorld, getBodyType, getLinearVelocity, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -35,6 +37,13 @@
       "output": "20 false 0.5"
     },
     {
+      "section": "Scope",
+      "description": "Limit the speed in the world to 5 m/s. A body that starts at `[6, 8]` m/s, which is a speed of 10 m/s, keeps its direction and has `[3, 4]` m/s after the step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0], solver: { maxLinearSpeed: 5 } });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [6, 8] });\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.ok(Math.abs(v[0] - 3) < 1e-12 && Math.abs(v[1] - 4) < 1e-12);\nconsole.log(v.map((x) => x.toFixed(6)));",
+      "output": "[\"3.000000\",\"4.000000\"]",
+      "executed": true
+    },
+    {
       "section": "Properties and Relations",
       "description": "A new world has 0 bodies. `step` advances its time by `dt` and its step count by 1.",
       "input": "const world = createWorld({ dims: 2 });\nconst count = bodyCount(world);\nstep(world, 0.5);\nassert.deepEqual([count, world.time, world.steps], [0, 0.5, 1]);\nconsole.log(count, world.time, world.steps);",
@@ -47,6 +56,13 @@
       "input": "let message = '';\ntry {\n  createWorld({ dims: 2, gravity: [0, -10, 0] });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'TypeError: gravity must be an array of 2 numbers; got [0,-10,0]');\nconsole.log(message);",
       "executed": true,
       "output": "TypeError: gravity must be an array of 2 numbers; got [0,-10,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A solver number outside its range throws. The limit `maxLinearSpeed` must be greater than 0.",
+      "input": "let message = '';\ntry {\n  createWorld({ dims: 2, solver: { maxLinearSpeed: 0 } });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: maxLinearSpeed must be a finite number > 0; got 0');\nconsole.log(message);",
+      "output": "RangeError: maxLinearSpeed must be a finite number > 0; got 0",
+      "executed": true
     },
     {
       "section": "Possible Issues",

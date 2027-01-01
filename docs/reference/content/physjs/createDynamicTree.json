@@ -2,16 +2,20 @@
   "usage": "createDynamicTree(padding?)",
   "definition": "`createDynamicTree(padding?)` creates an incremental, height-balanced AABB tree (`DynamicTree`) that indexes changing world-frame bounds in metres, with an optional padding margin in metres around each leaf proxy.",
   "details": [
-    "Generic factory: `T extends number` is the ID type and defaults to `number`. The return object exposes a `size` getter plus `upsert`, `remove`, `query`, `cast`, `raycast`, `rebuild` and `stats`.",
+    "Generic factory: `T extends number` is the ID type and defaults to `number`. The return object exposes a `size` getter plus `upsert`, `remove`, `query`, `cast`, `raycast`, `visitRay`, `queryRay`, `visitNearest`, `rebuild` and `stats`.",
     "The optional `padding` is a margin in metres (default 0) added to every leaf proxy while the exact bounds are stored separately: an `upsert` whose exact bounds still fit inside the stored proxy returns `false` and keeps the proxy, so small movements avoid reinsertion. Padded proxy components clamp at ±Number.MAX_VALUE.",
-    "Validation throws `RangeError`: `padding` must be finite and non-negative; `upsert` needs a safe-integer ID, three finite components per bound with `min` not exceeding `max` on every axis, and a uint32 `membership` (default `0xffffffff`); `query` and `cast` validate their boxes; `cast` and `raycast` need three finite components in every vector; `query`, `cast` and `raycast` need a uint32 mask.",
+    "Validation throws `RangeError`: `padding` must be finite and non-negative; `upsert` needs a safe-integer ID, three finite components per bound with `min` not exceeding `max` on every axis, and a uint32 `membership` (default `0xffffffff`); `query` and `cast` validate their boxes; `cast` and `raycast` need three finite components in every vector; every search needs a uint32 mask.",
+    "`visitRay` and `queryRay` also need three finite components in `origin` and `direction`, and a `maxDistance` of 0 or more. `Infinity` is allowed. `visitNearest` needs three finite components in its point.",
     "`query(box, mask)` tests inclusive overlap against exact bounds only, never the padded proxies, and returns IDs in ascending order. Boundary contact counts as overlap.",
     "`cast(box, translation, mask)` sweeps the box over the full displacement and returns `{ id, fraction }` hits in `TreeHit` objects sorted by fraction and then ID. `fraction` is the slab-test entry fraction in [0, 1] against exact bounds, so it marks the first contact, at the near face of the leaf. A box that starts overlapping a leaf reports fraction 0. A box that first touches the near face of a leaf at the last instant of the displacement reports fraction 1. `raycast(origin, translation, mask)` is the degenerate case of a point box at `origin`.",
+    "`visitRay(origin, direction, maxDistance, visitor, mask)` calls `visitor(id, entryDistance)` for the leaves whose exact bounds the ray enters. It visits the nearer branch first. `maxDistance` and `entryDistance` count lengths of `direction`, so they are in metres when `direction` is a unit vector. A return value below the current limit becomes the new limit. A negative return value stops the search.",
+    "`queryRay(origin, direction, maxDistance, mask)` returns the IDs of all leaves that the same ray enters. The IDs are in ascending order, not in the order of distance.",
+    "`visitNearest(point, visitor, mask, tolerance)` calls `visitor(id, boxDistance)` with the distance in metres from `point` to the exact bounds, or 0 inside them. It visits the nearer branch first and skips a box that is farther away than the limit plus `tolerance` (default 0). The limit starts at `Infinity`, and a smaller return value becomes the new limit. The calls are not fully sorted by distance.",
     "`rebuild()` rebuilds the hierarchy from the exact bounds by a median split along the widest axis and recomputes each proxy from exact bounds plus `padding`. For n leaves the rebuilt height is `Math.ceil(Math.log2(n))`; `maxBalance` is 0 when n is a power of two and stays at 1 or less otherwise.",
     "`stats()` returns `{ height, nodes, areaRatio, maxBalance }`; `nodes` counts leaves and branches (2n-1 for n leaves), and `areaRatio` is the dimensionless sum of all node proxy surface areas divided by the root surface area. The empty tree reports zeros for all four values. Incremental insertion and removal keep `maxBalance` at 1 or less.",
     "`upsert` copies the supplied bounds, so later mutation of the caller's arrays does not change the tree.",
     "The tree always uses three components. For planar data, use the same z bounds for all boxes, for example 0 and 0. A zero extent is allowed.",
-    "The tree backs the `tree` broadphase: `createWorld({ solver: { broadphase: 'tree' } })`, which keeps its own internal tree with a padding of 0.05 m. Companion `aabbOverlap` is the inclusive pair test behind `query`."
+    "The tree backs the `tree` broadphase: `createWorld({ solver: { broadphase: 'tree' } })`, which keeps its own internal tree with a padding of 0.05 m. A world with 8 or more colliders also uses such a tree for its live scene queries, for example `raycast`. Companion `aabbOverlap` is the inclusive pair test behind `query`."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { createDynamicTree } from '@danielsimonjr/physjs';",
   "examples": [
@@ -44,10 +48,24 @@
       "executed": true
     },
     {
+      "section": "Scope",
+      "description": "Search along a ray. `queryRay` sorts by ID and gives `[1, 2, 3]`, or `[2, 3]` within 4 m. `visitRay` visits the nearer branch first, so the entry distances here are 1.5, 3.5 and 5.5 m.",
+      "input": "const box = (x, r) => ({ min: [x - r, -r, -r], max: [x + r, r, r] });\nconst tree = createDynamicTree();\ntree.upsert(1, box(6, 0.5));\ntree.upsert(2, box(2, 0.5));\ntree.upsert(3, box(4, 0.5));\nconst all = tree.queryRay([0, 0, 0], [1, 0, 0], Infinity);\nconst near = tree.queryRay([0, 0, 0], [1, 0, 0], 4);\nconst visits = [];\ntree.visitRay([0, 0, 0], [1, 0, 0], Infinity, (id, distance) => {\n  visits.push([id, distance]);\n  return Infinity;\n});\nassert.deepEqual([all, near], [[1, 2, 3], [2, 3]]);\nassert.deepEqual(visits, [[2, 1.5], [3, 3.5], [1, 5.5]]);\nconsole.log(all, near);\nconsole.log(visits);",
+      "output": "[1,2,3] [2,3]\n[[2,1.5],[3,3.5],[1,5.5]]",
+      "executed": true
+    },
+    {
       "section": "Properties and Relations",
       "description": "raycast is the point-box case of cast: both return TreeHit records in fraction order against exact bounds. The ray ends at x = 1.5, the near face of leaf 9, so leaf 9 reports fraction 1. The cast box starts on leaf 9, so leaf 9 reports fraction 0.",
       "input": "const box = (x, r) => ({ min: [x - r, -r, -r], max: [x + r, r, r] });\nconst tree = createDynamicTree();\ntree.upsert(2, box(0.5, 0.5));\ntree.upsert(9, box(2, 0.5));\nconst ray = tree.raycast([-1, 0, 0], [2.5, 0, 0]);\nconst swept = tree.cast(box(2, 0.5), [-2, 0, 0]);\nassert.equal(-1 + 2.5 * ray[1].fraction, box(2, 0.5).min[0]);\nassert.deepEqual(ray.map((hit) => hit.id), [2, 9]);\nassert.ok(Math.abs(ray[0].fraction - 0.4) < 1e-6);\nassert.ok(Math.abs(ray[1].fraction - 1) < 1e-6);\nassert.deepEqual(swept.map((hit) => hit.id), [9, 2]);\nassert.ok(Math.abs(swept[0].fraction) < 1e-6);\nassert.ok(Math.abs(swept[1].fraction - 0.25) < 1e-6);\nconsole.log(JSON.stringify(ray));\nconsole.log(JSON.stringify(swept));",
       "output": "[{\"id\":2,\"fraction\":0.4},{\"id\":9,\"fraction\":1}]\n[{\"id\":9,\"fraction\":0},{\"id\":2,\"fraction\":0.25}]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Find the nearest box with `visitNearest`: the visitor keeps the best leaf and returns its distance as the new limit. Box 4 is nearest, at 1.5 m. The search does not visit all 4 boxes.",
+      "input": "const box = (x, r) => ({ min: [x - r, -r, -r], max: [x + r, r, r] });\nconst tree = createDynamicTree();\n[8, -3, 5, 2].forEach((x, i) => tree.upsert(i + 1, box(x, 0.5)));\nlet best = { id: 0, distance: Infinity };\nlet visits = 0;\ntree.visitNearest([0, 0, 0], (id, distance) => {\n  visits += 1;\n  if (distance < best.distance) best = { id, distance };\n  return best.distance;\n});\nassert.deepEqual(best, { id: 4, distance: 1.5 });\nassert.ok(visits < 4);\nconsole.log(best);",
+      "output": "{\"id\":4,\"distance\":1.5}",
       "executed": true
     },
     {
@@ -76,6 +94,13 @@
       "description": "upsert returns false when the exact bounds stay inside the stored padded proxy and when only the mask changes; true is reserved for leaves that enter or re-enter the tree.",
       "input": "const box = (x, r) => ({ min: [x - r, -r, -r], max: [x + r, r, r] });\nconst tree = createDynamicTree(0.25);\ntree.upsert(1, box(0, 0.5), 1);\nconst inside = tree.upsert(1, box(0.25, 0.5), 1);\nconst maskOnly = tree.upsert(1, box(0.25, 0.5), 2);\nconst outside = tree.upsert(1, box(0.5, 0.5), 2);\nassert.equal(inside, false);\nassert.equal(maskOnly, false);\nassert.equal(outside, true);\nconsole.log(inside);\nconsole.log(maskOnly);\nconsole.log(outside);",
       "output": "false\nfalse\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A visitor that returns 0 does not stop `visitRay` when more boxes contain the origin. Here it visits 2 boxes. A negative value stops the search after 1 box.",
+      "input": "const box = (x, r) => ({ min: [x - r, -r, -r], max: [x + r, r, r] });\nconst tree = createDynamicTree();\ntree.upsert(1, box(0, 1));\ntree.upsert(2, box(0.5, 1));\ntree.upsert(3, box(4, 0.5));\nconst visitsWith = (limit) => {\n  let visits = 0;\n  tree.visitRay([0, 0, 0], [1, 0, 0], Infinity, () => {\n    visits += 1;\n    return limit;\n  });\n  return visits;\n};\nconst counts = [visitsWith(0), visitsWith(-1)];\nassert.deepEqual(counts, [2, 1]);\nconsole.log(counts);",
+      "output": "[2,1]",
       "executed": true
     }
   ],

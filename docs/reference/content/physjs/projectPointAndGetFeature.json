@@ -10,6 +10,7 @@
     "`feature` names a `vertex`, an `edge` or a `face` of the sharp core with a local `id`. The side of a 2-D shape is a `face`. Polygons, segments, triangles and convex polyhedra also report `vertices`, the indices into `shape.vertices`, and `weights`, the interpolation weights of these vertices.",
     "For a rounded shape, the function first finds the closest point of the sharp core. Then it moves the surface point by `borderRadius` along the normal and subtracts `borderRadius` from the signed distance.",
     "If two colliders are at exactly the same absolute distance, the collider with the lowest handle wins.",
+    "With 8 or more colliders in the world, the search uses a tree of bounding boxes and visits the nearer boxes first. It skips a collider whose box is farther away than the best projection. The result is the same. A `predicate` then runs for fewer colliders and in a different order, so do not depend on the number or the order of its calls.",
     "Disabled colliders and the colliders of disabled bodies are skipped. Sensors are included unless the filter excludes them.",
     "The filter accepts all the `QueryFilter` rules: `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate`. `flags` is a bitwise OR of `QueryFilterFlags`, an integer from 0 to 31.",
     "A half-space has an unbounded solid side. Each point projects to its perpendicular foot on the plane, and a point on the plane or on the solid side is inside.",
@@ -76,6 +77,13 @@
     },
     {
       "section": "Properties and Relations",
+      "description": "The rule for equal distances is the same in a world with 9 colliders, where the search uses a tree. The circles 3 and 7 are both 2 m away, and the result is the collider 3 with the surface point `[2, 0, 0]`.",
+      "input": "const world = createWorld({ dims: 2 });\nfor (const x of [9, -9, 3, 8, -8, 7, -3, -7, 6]) {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n}\nconst hit = projectPointAndGetFeature(world, [0, 0]);\nassert.deepEqual([hit.collider, hit.distance], [3, 2]);\nassert.equal(JSON.stringify(hit.point), '[2,0,0]');\nconst next = projectPointAndGetFeature(world, [0, 0], { excludeCollider: 3 });\nassert.deepEqual([next.collider, next.distance], [7, 2]);\nconsole.log(hit.collider, hit.distance, JSON.stringify(hit.point));",
+      "output": "3 2 [2,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
       "description": "A point on either side of a half-space projects to its perpendicular foot on the plane. The point 2 m above is outside, and the point 3 m below is inside.",
       "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static' }), {\n  shape: { type: 'halfSpace2d', normal: [0, 1] },\n  density: 1,\n});\nconst above = projectPointAndGetFeature(world, [0, 2]);\nconst buried = projectPointAndGetFeature(world, [0, -3]);\nassert.deepEqual([above.distance, above.inside], [2, false]);\nassert.deepEqual([buried.distance, buried.inside], [3, true]);\nfor (const { point, normal } of [above, buried]) assert.equal(JSON.stringify([point, normal]), '[[0,0,0],[0,1,0]]');\nconsole.log(above.distance, JSON.stringify(above.point), JSON.stringify(above.normal));\nconsole.log(buried.distance, buried.inside, JSON.stringify(buried.point), JSON.stringify(buried.normal));",
       "output": "2 [0,0,0] [0,1,0]\n3 true [0,0,0] [0,1,0]",
@@ -119,10 +127,20 @@
   ],
   "seeAlsoText": "See [`projectPoint`](projectPoint.md) for the solid search, which leaves an interior point in place, [`projectPointOnShape`](projectPointOnShape.md) for the same projection on one shape without a world, [`pointQuery`](pointQuery.md) for the handles of the colliders that contain a point, [`overlap`](overlap.md) for the handles of the colliders that overlap a placed shape, and [`createQueryIndex`](createQueryIndex.md) for queries on a captured scene.",
   "seeAlso": [
-    { "name": "projectPoint" },
-    { "name": "projectPointOnShape" },
-    { "name": "pointQuery" },
-    { "name": "overlap" },
-    { "name": "createQueryIndex" }
+    {
+      "name": "projectPoint"
+    },
+    {
+      "name": "projectPointOnShape"
+    },
+    {
+      "name": "pointQuery"
+    },
+    {
+      "name": "overlap"
+    },
+    {
+      "name": "createQueryIndex"
+    }
   ]
 }

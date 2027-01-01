@@ -1,120 +1,138 @@
 {
-  "usage": "removeColliders(world, handles)",
-  "definition": "`removeColliders(world, handles)` detaches every named collider in one atomic pass: it validates all handles, re-aggregates the mass of each affected body against the remainder, and only then deletes the records and retires the stale contact caches.",
+  "usage": "removeColliders(world, handles, options?)",
+  "definition": "`removeColliders(world, handles, options?)` detaches every named collider in one atomic pass: it validates all handles, by default re-aggregates the mass of each affected body against the remainder, and only then deletes the records and retires the stale contact caches.",
   "details": [
     "`handles` is an array of `ColliderHandle`s; duplicates collapse into one removal, an empty array does nothing, and handles may belong to different bodies - each affected body is checked and then updated within the single call.",
-    "Validation runs for the whole batch before anything changes. A handle that names no live collider in `world`, such as an already-removed handle, throws `RangeError: collider handle <N> is not live in this world`. A collider packed by a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`, and a chain segment throws `RangeError: remove the parent chain instead of its segment`; both must be removed through their owners.",
+    "Validation runs for the whole batch before anything changes. A handle that names no live collider in `world`, such as an already-removed handle, throws `RangeError: collider handle <N> is not a live collider in this world`. A collider packed by a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`, a chain segment throws `RangeError: remove the parent chain instead of its segment`, and a collider of a live heightfield throws `RangeError: remove the parent heightfield instead of its collider`. Remove these parts through their owners.",
     "A collider handle is a counter that starts at 1 in every world, and it carries no world identity. A handle from another world is not detected when `world` holds a live collider with the same number: the call then deletes that unrelated collider.",
-    "For each dynamic body that loses a mass-bearing part (`contributesMass` not `false`), the remaining parts plus any additional mass are re-summed. The result depends on the `massFrame` of the body.",
+    "By default, for each dynamic body that loses a mass-bearing part (`contributesMass` not `false`), the remaining parts plus any additional mass are re-summed. The result depends on the `massFrame` of the body.",
+    "`options.updateMass` is `true` by default. With `{ updateMass: false }`, the call removes the parts and does no mass work: the mass, the inertia and the automatic mass frame of each body stay, and there is no check of the remainder. The next collider edit that computes the mass of the body, or a call of `applyMassFromShapes`, uses all the mass-bearing colliders and does the check then. An unknown option field throws a `TypeError`, and so does an `updateMass` value that is not a boolean.",
     "With the default `massFrame: 'principal'`, the remainder must keep the centre of mass on the body origin (relative tolerance 1e-12). Otherwise the call throws `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false`. In a 3-D world the body axes must also stay principal inertia axes. Otherwise the call throws `RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia`.",
     "With `massFrame: 'automatic'`, an off-centre remainder is not rejected. The call fits a new centre of mass and new principal axes, so `getPosition` and `getRotation` can change, while the authored origin (`getBodyOriginPose`) and the world poses of the remaining colliders stay the same.",
-    "Removal of the last mass-bearing part of a dynamic body restores the default mass and inertia (`Infinity`) only when the body has no additional mass. A positive scalar from `setAdditionalMass` stays as the mass, with infinite inertia. A full additional-mass object supplies both the mass and the inertia.",
+    "By default, removal of the last mass-bearing part of a dynamic body restores the default mass and inertia (`Infinity`) only when the body has no additional mass. A positive scalar from `setAdditionalMass` stays as the mass, with infinite inertia. A full additional-mass object supplies both the mass and the inertia.",
     "Removing a `contributesMass: false` part runs no aggregation, so explicit `addBody` mass and inertia survive a removal of only massless parts. Static and `kinematic-velocity` bodies skip the mass step, and so do `kinematic-position` bodies with the default mass frame. A `kinematic-position` body with `massFrame: 'automatic'` is recentred on the remainder, but its mass still reads `Infinity`.",
     "The commit clears the cached contact impulses and manifolds of every pair that involves a removed collider. For each removed collider that is enabled and is not a sensor, it wakes the owning body and the body of every non-sensor collider that touched it at the last step, so a sleeping body that rests on a removed support is awake as soon as the call returns.",
     "Removal of a sensor or a disabled collider does not wake the owning body or the touching bodies. One exception exists: a removal that refits an automatic mass frame always wakes the refitted body.",
     "Removed handles are retired: `world.colliders.next` only increases as colliders are added, so `addColliders` mints fresh values and does not re-issue a removed handle. `restore` puts back the counter of the snapshot together with the colliders, so handles minted after the snapshot can be issued again.",
     "`removeCollider(world, handle)` is exactly this call with a one-element array; `removeBody` detaches a body's parts through its own internal path; to change geometry while keeping the handle, use `setColliderShapes` instead of remove-then-add."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, createWorld, getBodyOriginPose, getCollider, getLinearVelocity, getMass, getPosition, isSleeping, removeColliders, setAdditionalMass, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, applyMassFromShapes, createWorld, getBodyOriginPose, getCollider, getLinearVelocity, getMass, getPosition, isSleeping, removeColliders, setAdditionalMass, sleepBody, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
       "description": "Remove a two-part compound at once: the aggregate is recomputed, the body returns to infinite mass because nothing mass-bearing and no additional mass remains, and the records disappear.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst parts = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [-1, 0] },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [1, 0] },\n]);\nassert.ok(Math.abs(getMass(world, body) - 8) < 1e-6);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, parts);\nassert.equal(getMass(world, body), Infinity);\nassert.equal(getCollider(world, parts[0]), undefined);\nconsole.log(String(getMass(world, body)));\nconsole.log(String(getCollider(world, parts[0])));",
-      "output": "8\nInfinity\nundefined",
-      "executed": true
+      "executed": true,
+      "output": "8\nInfinity\nundefined"
     },
     {
       "section": "Basic Examples",
       "description": "A partial removal re-aggregates the body mass over the surviving parts; the kept record keeps its own mass.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 2 },\n]);\nassert.ok(Math.abs(getMass(world, body) - 12) < 1e-6);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, [a]);\nassert.ok(Math.abs(getMass(world, body) - 8) < 1e-6);\nassert.ok(Math.abs(getCollider(world, b).mass - 8) < 1e-6);\nconsole.log(String(getMass(world, body)));\nconsole.log(String(getCollider(world, b).mass));",
-      "output": "12\n8\n8",
-      "executed": true
+      "executed": true,
+      "output": "12\n8\n8"
     },
     {
       "section": "Scope",
       "description": "An empty array is a no-op and duplicate handles collapse into one removal; the removal re-aggregates the remainder.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 2 },\n]);\nremoveColliders(world, []);\nassert.ok(Math.abs(getMass(world, body) - 12) < 1e-6);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, [a, a]);\nassert.ok(Math.abs(getMass(world, body) - 8) < 1e-6);\nconsole.log(String(getMass(world, body)));",
-      "output": "12\n8",
-      "executed": true
+      "executed": true,
+      "output": "12\n8"
     },
     {
       "section": "Scope",
       "description": "One call can span bodies: a massless part on a dynamic body and a solid part on a static body both go, and the dynamic body's explicit mass is untouched.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic', mass: 3, inertia: [1] });\nconst right = addBody(world, { type: 'static' });\nconst ha = addCollider(world, left, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, contributesMass: false });\nconst hb = addCollider(world, right, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\nremoveColliders(world, [ha, hb]);\nassert.equal(getMass(world, left), 3);\nassert.equal(getCollider(world, ha), undefined);\nassert.equal(getCollider(world, hb), undefined);\nconsole.log([String(getMass(world, left)), String(getCollider(world, ha) ?? 'gone'), String(getCollider(world, hb) ?? 'gone')].join(' '));",
-      "output": "3 gone gone",
-      "executed": true
+      "executed": true,
+      "output": "3 gone gone"
     },
     {
       "section": "Scope",
       "description": "A body with `massFrame: 'automatic'` is recentred, not rejected. Parts of 1 kg at x = -2 and 3 kg at x = 2 put the centre of mass at x = 1. Removal of the 3 kg part moves the centre to x = -2, and the authored origin stays at 0.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nconst circle = { type: 'circle', radius: 0.5 };\nconst [light, heavy] = addColliders(world, body, [\n  { shape: circle, density: 1, massOverride: 1, offset: [-2, 0] },\n  { shape: circle, density: 1, massOverride: 3, offset: [2, 0] },\n]);\nconst round = (v) => Math.round(v * 1e9) / 1e9;\nconst read = () => ({ mass: round(getMass(world, body)), centre: getPosition(world, body).map(round) });\nconst before = read();\nremoveColliders(world, [heavy]);\nconst after = read();\nconst origin = getBodyOriginPose(world, body).position.map(round);\nassert.ok(Math.abs(before.mass - 4) < 1e-6);\nassert.ok(Math.abs(before.centre[0] - 1) < 1e-6);\nassert.ok(Math.abs(after.mass - 1) < 1e-6);\nassert.ok(Math.abs(after.centre[0] - -2) < 1e-6);\nassert.ok(origin.every((x) => Math.abs(x) < 1e-6));\nconsole.log(JSON.stringify(before));\nconsole.log(JSON.stringify(after));\nconsole.log(JSON.stringify(origin));",
-      "output": "{\"mass\":4,\"centre\":[1,0]}\n{\"mass\":1,\"centre\":[-2,0]}\n[0,0]",
-      "executed": true
+      "executed": true,
+      "output": "{\"mass\":4,\"centre\":[1,0]}\n{\"mass\":1,\"centre\":[-2,0]}\n[0,0]"
     },
     {
       "section": "Properties and Relations",
       "description": "`removeCollider` is the one-part form; a removed handle value is not re-issued because adding colliders only advances the world's collider counter.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst a = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveColliders(world, [a]);\nconst c = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nassert.deepEqual([a, b, c], [1, 2, 3]);\nconsole.log(JSON.stringify([a, b, c]));",
-      "output": "[1,2,3]",
-      "executed": true
+      "executed": true,
+      "output": "[1,2,3]"
     },
     {
       "section": "Properties and Relations",
       "description": "Removing the support wakes the sleeper resting on it: the touching-pair dependents are woken during the commit, so the ball reads awake immediately after the call and the next step shows it falling.",
       "input": "const world = createWorld({ dims: 3 });\nconst ground = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0, 2, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nfor (let i = 0; i < 180; i++) step(world, 1 / 60);\nassert.equal(isSleeping(world, ball), true);\nconsole.log(String(isSleeping(world, ball)));\nremoveColliders(world, [ground]);\nassert.equal(isSleeping(world, ball), false);\nstep(world, 1 / 60);\nassert.ok(getLinearVelocity(world, ball)[1] < 0);\nconsole.log([String(isSleeping(world, ball)), String(getLinearVelocity(world, ball)[1] < 0)].join(' '));",
-      "output": "true\nfalse true",
-      "executed": true
+      "executed": true,
+      "output": "true\nfalse true"
     },
     {
       "section": "Properties and Relations",
       "description": "Additional mass survives the removal of every collider: a 2 kg part plus a scalar load of 2.25 kg reads 4.25 kg, and the body keeps 2.25 kg after the part is gone.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst part = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, massOverride: 2 });\nsetAdditionalMass(world, body, 2.25);\nconst before = getMass(world, body);\nremoveColliders(world, [part]);\nconst after = getMass(world, body);\nassert.ok(Math.abs(before - 4.25) < 1e-6);\nassert.ok(Math.abs(after - 2.25) < 1e-6);\nconsole.log(String(before));\nconsole.log(String(after));",
-      "output": "4.25\n2.25",
-      "executed": true
+      "executed": true,
+      "output": "4.25\n2.25"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`updateMass: false` delays the mass step and its check. The removal of one of two 4 kg parts keeps the mass at 8 kg. `applyMassFromShapes` then rejects the remainder, and the mass stays 8 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst shape = { type: 'rectangle', halfExtents: [1, 1] };\nconst [a, b] = addColliders(world, body, [-2, 2].map((x) => ({ shape, density: 1, offset: [x, 0] })));\nremoveColliders(world, [a], { updateMass: false });\nconst deferred = getMass(world, body);\nlet threw = false;\ntry {\n  applyMassFromShapes(world, body);\n} catch (error) {\n  threw = error instanceof RangeError;\n}\nassert.equal(getCollider(world, b).mass, 4);\nassert.equal(getCollider(world, a), undefined);\nassert.equal(deferred, 8);\nassert.equal(threw, true);\nassert.equal(getMass(world, body), 8);\nconsole.log(deferred, threw);",
+      "executed": true,
+      "output": "8 true"
     },
     {
       "section": "Possible Issues",
       "description": "With the default mass frame, a remainder that unbalances the body is rejected before any mutation - the mass and the records are unchanged, and the balanced full removal then succeeds.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [-2, 0] },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [2, 0] },\n]);\nassert.ok(Math.abs(getMass(world, body) - 8) < 1e-6);\nconsole.log(String(getMass(world, body)));\ntry {\n  removeColliders(world, [a]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nassert.ok(Math.abs(getMass(world, body) - 8) < 1e-6);\nassert.notEqual(getCollider(world, a), undefined);\nconsole.log(String(getMass(world, body)) + ' ' + String(getCollider(world, a) !== undefined));\nremoveColliders(world, [a, b]);\nassert.equal(getMass(world, body), Infinity);\nconsole.log(String(getMass(world, body)));",
-      "output": "8\nRangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\n8 true\nInfinity",
-      "executed": true
+      "executed": true,
+      "output": "8\nRangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\n8 true\nInfinity"
     },
     {
       "section": "Possible Issues",
       "description": "In a 3-D world a balanced remainder can still fail on its axes. Four 1 kg spheres at the corners of a square have principal axes along x, y and z. Removal of one diagonal pair keeps the centre but tilts the principal axes, so the call throws a different message and the mass stays at 4 kg.",
       "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst corners = [[1, 1, 0], [-1, -1, 0], [1, -1, 0], [-1, 1, 0]];\nconst parts = addColliders(world, body, corners.map((offset) => ({\n  shape: { type: 'sphere', radius: 0.5 },\n  density: 1,\n  massOverride: 1,\n  offset,\n})));\ntry {\n  removeColliders(world, [parts[2], parts[3]]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nassert.ok(Math.abs(getMass(world, body) - 4) < 1e-6);\nassert.notEqual(getCollider(world, parts[2]), undefined);\nconsole.log(String(getMass(world, body)) + ' ' + String(getCollider(world, parts[2]) !== undefined));",
-      "output": "RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia\n4 true",
-      "executed": true
+      "executed": true,
+      "output": "RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia\n4 true"
     },
     {
       "section": "Possible Issues",
       "description": "Removal is not idempotent: a second call with the same handle, and a call with a never-minted value, both reject as not live.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst h = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveColliders(world, [h]);\nconst errors = [];\nfor (const attempt of [h, 5]) {\n  try {\n    removeColliders(world, [attempt]);\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n  }\n}\nassert.deepEqual(errors, [\n  'RangeError: collider handle 1 is not live in this world',\n  'RangeError: collider handle 5 is not live in this world',\n]);\nconsole.log(errors.join('\\n'));",
-      "output": "RangeError: collider handle 1 is not live in this world\nRangeError: collider handle 5 is not live in this world",
-      "executed": true
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst h = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveColliders(world, [h]);\nconst errors = [];\nfor (const attempt of [h, 5]) {\n  try {\n    removeColliders(world, [attempt]);\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n  }\n}\nassert.deepEqual(errors, [\n  'RangeError: collider handle 1 is not a live collider in this world',\n  'RangeError: collider handle 5 is not a live collider in this world',\n]);\nconsole.log(errors.join('\\n'));",
+      "executed": true,
+      "output": "RangeError: collider handle 1 is not a live collider in this world\nRangeError: collider handle 5 is not a live collider in this world"
     },
     {
       "section": "Possible Issues",
       "description": "Removal of a sensor does not wake its sleeping body. Removal of an enabled solid part does.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst circle = { type: 'circle', radius: 0.5 };\nconst sensor = addCollider(world, body, { shape: circle, density: 1, contributesMass: false, sensor: true });\nconst solid = addCollider(world, body, { shape: circle, density: 1, contributesMass: false });\nsleepBody(world, body);\nremoveColliders(world, [sensor]);\nconst afterSensor = isSleeping(world, body);\nremoveColliders(world, [solid]);\nconst afterSolid = isSleeping(world, body);\nassert.deepEqual([afterSensor, afterSolid], [true, false]);\nconsole.log(String(afterSensor));\nconsole.log(String(afterSolid));",
-      "output": "true\nfalse",
-      "executed": true
+      "executed": true,
+      "output": "true\nfalse"
     },
     {
       "section": "Possible Issues",
       "description": "A handle from another world is not always rejected. The first collider of every new world has the handle 1, so a call with the wrong world deletes the unrelated collider there and leaves the intended collider in place.",
       "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst circle = { shape: { type: 'circle', radius: 1 }, density: 1 };\nconst intended = addCollider(a, addBody(a, { type: 'static' }), circle);\nconst unrelated = addCollider(b, addBody(b, { type: 'static' }), circle);\nassert.equal(intended, 1);\nassert.equal(unrelated, 1);\nremoveColliders(b, [intended]);\nconst left = [getCollider(b, unrelated) !== undefined, getCollider(a, intended) !== undefined];\nassert.deepEqual(left, [false, true]);\nconsole.log(left.map(String).join(' '));",
-      "output": "false true",
-      "executed": true
+      "executed": true,
+      "output": "false true"
     }
   ],
   "seeAlsoText": "See [`removeCollider`](removeCollider.md) for the one-part form, [`addColliders`](addColliders.md) for the matching atomic attach, [`getCollider`](getCollider.md) for reading a record back, [`getMass`](getMass.md) for the aggregated body mass, and [`setAdditionalMass`](setAdditionalMass.md) for the load that survives a removal.",
   "seeAlso": [
-    { "name": "removeCollider" },
-    { "name": "addColliders" },
-    { "name": "getCollider" },
-    { "name": "getMass" },
-    { "name": "setAdditionalMass" }
+    {
+      "name": "removeCollider"
+    },
+    {
+      "name": "addColliders"
+    },
+    {
+      "name": "getCollider"
+    },
+    {
+      "name": "getMass"
+    },
+    {
+      "name": "setAdditionalMass"
+    }
   ]
 }

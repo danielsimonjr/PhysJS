@@ -1,15 +1,16 @@
 {
   "usage": "setCollisionGroups(world, handle, value)",
-  "definition": "`setCollisionGroups(world, handle, value)` sets the `{ membership, filter }` masks that decide which colliders this collider can touch. A pair is detected only when `(a.membership & b.filter) != 0` and `(b.membership & a.filter) != 0`.",
+  "definition": "`setCollisionGroups(world, handle, value)` sets the `{ membership, filter, groupIndex? }` filter that decides which colliders this collider can touch. Without a shared `groupIndex`, a pair is detected only when `(a.membership & b.filter) != 0` and `(b.membership & a.filter) != 0`.",
   "details": [
     "`membership` holds the groups of this collider. `filter` holds the groups that it accepts. Both sides must accept the other side.",
-    "A collider without masks behaves as if all 32 bits are set in both masks.",
+    "`groupIndex` is an optional signed 32-bit integer. When both colliders have the same index and it is not 0, the index decides and the masks are not used: a positive index accepts the pair, and a negative index rejects it. With an index of 0, without an index, or with different indices, the masks decide. A value that is not a signed 32-bit integer throws a `RangeError`. The other pair rules still apply, for example the rule that two colliders of one body never touch.",
+    "A collider without masks behaves as if all 64 bits are set in both masks.",
     "A rejected pair has no contact, no impulse and no begin event. This includes sensors. A pair that touched before the call queues its `contactEnd` or `sensorEnd` event at the next step.",
-    "Scene queries use these masks only when the query has a `groups` filter.",
-    "Each mask is an unsigned 32-bit integer, from 0 to 4294967295. Another value throws a `RangeError`. An unknown field throws a `TypeError`.",
+    "Scene queries use this filter only when the query has a `groups` filter. The same rules then apply, with `groupIndex` and 64-bit masks.",
+    "Each mask is a number from 0 to 4294967295 (32 bits) or a `bigint` from `0n` to `0xffffffffffffffffn` (64 bits). The two kinds can be mixed, and a number has no bit above bit 31. Another value throws a `RangeError`. An unknown field throws a `TypeError`.",
     "A solid, enabled collider wakes its body and the bodies in contact with it. A sensor or a disabled collider wakes no body. The stored contact impulses of the collider are cleared in each case.",
     "A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.",
-    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws `RangeError: collider handle <h> is not a live collider in this world`."
   ],
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, findContacts, getCollider, raycast, setCollisionGroups, setSolverGroups } from '@danielsimonjr/physjs';",
   "examples": [
@@ -28,11 +29,25 @@
       "output": "0"
     },
     {
+      "section": "Scope",
+      "description": "A `bigint` mask gives 64 groups. Two colliders in group 40 touch, so the count is 1. A 32-bit mask with all its bits set does not contain group 40, and the count is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst a = addCollider(world, addBody(world, { type: 'dynamic' }), { shape, density: 1 });\nconst b = addCollider(world, addBody(world, { type: 'dynamic', position: [1.5, 0] }), { shape, density: 1 });\nconst group40 = { membership: 1n << 40n, filter: 1n << 40n };\nsetCollisionGroups(world, a, group40);\nsetCollisionGroups(world, b, group40);\nconst same = findContacts(world).length;\nsetCollisionGroups(world, b, { membership: 0xffffffff, filter: 0xffffffff });\nconst low = findContacts(world).length;\nassert.deepEqual([same, low], [1, 0]);\nassert.equal(getCollider(world, a).collisionGroups.filter, 1099511627776n);\nconsole.log([same, low]);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
       "section": "Properties and Relations",
       "description": "Collision groups remove the contact. Solver groups keep it and remove only the impulse, so the counts are 1 and 0.",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic' });\nconst right = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetSolverGroups(world, a, { membership: 1, filter: 0 });\nconst solver = findContacts(world).length;\nsetCollisionGroups(world, a, { membership: 1, filter: 0 });\nconst collision = findContacts(world).length;\nassert.deepEqual([solver, collision], [1, 0]);\nconsole.log([solver, collision]);",
       "executed": true,
       "output": "[1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A shared `groupIndex` replaces the masks. The index 3 accepts a pair with empty masks (1 contact). The index -3 rejects a pair with equal masks (0 contacts). With the different indices 3 and -3, the equal masks decide (1 contact).",
+      "input": "const count = (first, second) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  [first, second].forEach((groups, i) => {\n    const body = addBody(world, { type: 'dynamic', position: [1.5 * i, 0] });\n    const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\n    setCollisionGroups(world, h, groups);\n  });\n  return findContacts(world).length;\n};\nconst none = { membership: 0, filter: 0 };\nconst one = { membership: 1, filter: 1 };\nconst counts = [\n  count({ ...none, groupIndex: 3 }, { ...none, groupIndex: 3 }),\n  count({ ...one, groupIndex: -3 }, { ...one, groupIndex: -3 }),\n  count({ ...one, groupIndex: 3 }, { ...one, groupIndex: -3 }),\n];\nassert.deepEqual(counts, [1, 0, 1]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[1,0,1]"
     },
     {
       "section": "Properties and Relations",

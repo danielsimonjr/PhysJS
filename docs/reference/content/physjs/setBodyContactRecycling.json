@@ -2,7 +2,7 @@
   "usage": "setBodyContactRecycling(world, body, enabled)",
   "definition": "`setBodyContactRecycling(world, body, enabled)` grants or withdraws per-body permission to reuse cached contact manifolds between steps; `enabled: false` also discards every cached contact witness of that body at once.",
   "details": [
-    "Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.",
+    "Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is not a live body in this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.",
     "A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the call then changes that unrelated body.",
     "`enabled: true` removes `body` from the solver's per-body exclusion map `world.solver.freshContacts` (`?.delete`, so it is a no-op when the map or the entry is absent) and leaves every cached manifold untouched.",
     "`enabled: false` creates `world.solver.freshContacts` lazily, stores `body -> true`, and immediately deletes every cached manifold in `world.solver.manifolds` whose `bodyA` or `bodyB` is `body`. The cached witnesses are gone, so re-enabling does not instantly restore reuse; detection rebuilds the cache.",
@@ -60,8 +60,8 @@
     {
       "section": "Possible Issues",
       "description": "Both arguments are validated before any state changes. The flag must be exactly `true` or `false`. Handle liveness is checked first, so a stale handle is reported as a `RangeError` even when the flag argument is also wrong.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst wrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nremoveBody(w, body);\nconst staleAndWrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nassert.equal(wrongFlag, 'TypeError: expected a boolean recycling flag');\nassert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is stale or not from this world');\nconsole.log(wrongFlag);\nconsole.log(staleAndWrongFlag);",
-      "output": "TypeError: expected a boolean recycling flag\nRangeError: body handle 0 is stale or not from this world",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst wrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nremoveBody(w, body);\nconst staleAndWrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nassert.equal(wrongFlag, 'TypeError: expected a boolean recycling flag');\nassert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is not a live body in this world');\nconsole.log(wrongFlag);\nconsole.log(staleAndWrongFlag);",
+      "output": "TypeError: expected a boolean recycling flag\nRangeError: body handle 0 is not a live body in this world",
       "executed": true
     },
     {

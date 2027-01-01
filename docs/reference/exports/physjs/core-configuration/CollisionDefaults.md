@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/config.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/config.ts#L33)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/config.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/config.ts#L33)
 
 **Usage**
 
@@ -54,6 +54,6 @@ interface CollisionDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/config.ts#L33)
+- Source [`core/src/config.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/config.ts#L33)
 
 <!-- END GENERATED -->

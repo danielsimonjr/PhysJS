@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/dynamics/box-planar.ts#L50)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/box-planar.ts#L50)
 
 **Usage**
 
@@ -44,6 +44,6 @@ type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMotion'>>
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/dynamics/box-planar.ts#L50)
+- Source [`functions/src/dynamics/box-planar.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/box-planar.ts#L50)
 
 <!-- END GENERATED -->

@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBeamSection, createAncfBeam, ancfBeamPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the world force and the moment about the centerline at the midspan cut of a beam at rest.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst { force, moment } = ancfBeamSection(beam, 0, 0.5);\nassert.ok(Math.hypot(...force) < 1e-10);\nassert.ok(Math.hypot(...moment) < 1e-10);\nconsole.log(JSON.stringify({\n  force: force.map((x) => Number(x.toFixed(10))),\n  moment: moment.map((x) => Number(x.toFixed(10))),\n}));",
+      "executed": true,
+      "output": "{\"force\":[0,0,0],\"moment\":[0,0,0]}"
+    },
+    {
+      "section": "Scope",
+      "description": "Query the two ends of a uniformly extended beam. The positive-X cut force has the same axial component at both ends.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst stretch = 1.125;\nbeam.displacement[3] = beam.displacement[12] = beam.displacement[15] = stretch - 1;\nconst strain = (stretch ** 2 - 1) / 2;\n\nconst axial = [0, 1].map((t) => ancfBeamSection(beam, 0, t).force[0]!);\nconst expected = stretch * 1024 * strain * 0.25 * 0.25;\nassert.ok(axial.every((force) => Math.abs(force - expected) < 1e-10));\nconsole.log(JSON.stringify(axial.map((force) => Number(force.toFixed(6)))));",
+      "executed": true,
+      "output": "[9.5625,9.5625]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For this uniform axial stretch, multiply the world Cauchy stress by the cross-sectional area to obtain the axial section force.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst stretch = 1.125;\nbeam.displacement[3] = beam.displacement[12] = beam.displacement[15] = stretch - 1;\nconst strain = (stretch ** 2 - 1) / 2;\n\nconst stress = ancfBeamPoint(beam, 0, 0.5).cauchy[0]![0]!;\nconst { force } = ancfBeamSection(beam, 0, 0.5);\nassert.ok(Math.abs(force[0]! - stress * 0.25 * 0.25) < 1e-10);\nassert.ok(Math.abs(force[0]! - 9.5625) < 1e-10);\nconsole.log(force[0]!.toFixed(6));",
+      "executed": true,
+      "output": "9.562500"
+    }
+  ]
+}

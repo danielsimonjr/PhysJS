@@ -86,7 +86,7 @@
 | [`PointProjection`](PointProjection.md) | interface | Closest point returned by a projection. |
 | [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascend |
 | [`PolygonDecompositionOptions`](PolygonDecompositionOptions.md) | interface | Controls for splitting a polygon into convex pieces. |
-| [`polyline3d`](polyline3d.md) | function | A 3-D polyline of zero-thickness `segment` colliders. Supply flat index pairs in `indices` or omit `indices` to connect consecutive vertices |
+| [`polyline3d`](polyline3d.md) | function | Build zero-thickness 3-D segment collider descriptors from points in body coordinates. |
 | [`ProjectionOptions`](ProjectionOptions.md) | interface | Point projection filter and treatment of interior points. |
 | [`projectPoint`](projectPoint.md) | function | `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with |
 | [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point  |

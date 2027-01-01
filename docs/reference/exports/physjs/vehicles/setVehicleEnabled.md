@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:607`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-suspension.ts#L607)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:607`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-suspension.ts#L607)
 
 **Usage**
 
@@ -271,6 +271,6 @@ See [`detachVehicleSuspension`](detachVehicleSuspension.md) to permanently remov
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L607`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/vehicle-suspension.ts#L607)
+- Source [`functions/src/vehicle-suspension.ts#L607`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-suspension.ts#L607)
 
 <!-- END GENERATED -->

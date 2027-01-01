@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfCableSpringForces, createAncfCable, createSparseAncfCable } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read tension, endpoint forces, and stored energy for a spring extended by 1 m.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n  springs: [{ a: { position: [0, 0, 0] }, b: { node: 1 }, stiffness: 8, restLength: 1 }],\n});\n\nconst [spring] = ancfCableSpringForces(cable);\nassert.equal(spring!.extension, 1);\nassert.equal(spring!.tension, 8);\nassert.equal(spring!.forceOnA[0], 8);\nassert.equal(spring!.forceOnB[0], -8);\nassert.equal(spring!.energy, 4);\nconsole.log(spring!.extension, spring!.tension, spring!.energy);",
+      "executed": true,
+      "output": "1 8 4"
+    },
+    {
+      "section": "Scope",
+      "description": "At the default neutral length, separating the endpoints produces dashpot tension and dissipates power.",
+      "input": "const cable = createSparseAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n  springs: [{ a: { position: [0, 0, 0] }, b: { node: 1 }, stiffness: 8, damping: 3 }],\n});\n\ncable.velocity[6] = 2;\nconst [spring] = ancfCableSpringForces(cable);\nassert.equal(spring!.extension, 0);\nassert.equal(spring!.speed, 2);\nassert.equal(spring!.tension, 6);\nassert.equal(spring!.dampingPower, 12);\nconsole.log(spring!.speed, spring!.tension, spring!.dampingPower);",
+      "executed": true,
+      "output": "2 6 12"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A compressed spring pushes its endpoints apart. Reading its force leaves the load vector unchanged.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n  springs: [{ a: { position: [0, 0, 0] }, b: { node: 1 }, stiffness: 8, restLength: 3 }],\n});\n\nconst before = cable.load.slice();\nconst [spring] = ancfCableSpringForces(cable);\nassert.equal(spring!.tension, -8);\nassert.equal(spring!.forceOnA[0], -8);\nassert.equal(spring!.forceOnB[0], 8);\nassert.deepEqual(cable.load, before);\nconsole.log(spring!.tension, spring!.forceOnA[0], spring!.forceOnB[0]);",
+      "executed": true,
+      "output": "-8 -8 8"
+    }
+  ]
+}

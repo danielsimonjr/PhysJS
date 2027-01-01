@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/decomposition.ts#L242)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/decomposition.ts#L242)
 
 **Usage**
 
@@ -301,6 +301,6 @@ See [`convexDecomposition`](convexDecomposition.md) for the indexed-segment vari
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/collision/decomposition.ts#L242)
+- Source [`functions/src/collision/decomposition.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/decomposition.ts#L242)
 
 <!-- END GENERATED -->

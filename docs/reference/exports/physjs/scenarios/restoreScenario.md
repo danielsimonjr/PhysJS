@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:506`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario-snapshot.ts#L506)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario-snapshot.ts:506`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario-snapshot.ts#L506)
 
 **Usage**
 
@@ -161,6 +161,6 @@ See [`snapshotScenario`](snapshotScenario.md) to create a checkpoint, [`restore`
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario-snapshot.ts#L506`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/scenario-snapshot.ts#L506)
+- Source [`functions/src/scenario-snapshot.ts#L506`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/scenario-snapshot.ts#L506)
 
 <!-- END GENERATED -->

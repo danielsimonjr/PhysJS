@@ -1,0 +1,31 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addSoftBody, addSoftCluster, addSoftClusterProxy, createWorld, getSoftClusterProxy, hasBody, removeSoftCluster } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a proxy and retrieve its body handle from the cluster.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nconst handle = addSoftClusterProxy(cluster);\nconst registered = getSoftClusterProxy(cluster) === handle;\nassert.equal(registered, true);\nconsole.log(registered);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "A second proxy request fails while the first proxy exists.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nconst first = addSoftClusterProxy(cluster);\nassert.throws(() => addSoftClusterProxy(cluster));\nconst retained = getSoftClusterProxy(cluster) === first;\nassert.equal(retained, true);\nconsole.log(retained);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Removing the cluster also removes its proxy body from the world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0], [4, 0]] });\nconst cluster = addSoftCluster(body, [0, 1]);\n\nconst handle = addSoftClusterProxy(cluster);\nassert.equal(getSoftClusterProxy(cluster), handle);\nassert.equal(hasBody(world, handle), true);\nassert.equal(removeSoftCluster(cluster), true);\nassert.equal(getSoftClusterProxy(cluster), undefined);\nconst bodyExists = hasBody(world, handle);\nassert.equal(bodyExists, false);\nconsole.log(bodyExists);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "addSoftCluster",
+    "getSoftClusterProxy",
+    "removeSoftClusterProxy"
+  ]
+}

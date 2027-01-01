@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/soft-scenario-step.ts#L36)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario-step.ts#L36)
 
 **Usage**
 
@@ -190,6 +190,6 @@ See [`stepSoftBodies`](../continuum/stepSoftBodies.md) for the low-level soft-bo
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario-step.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/soft-scenario-step.ts#L36)
+- Source [`functions/src/soft-scenario-step.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario-step.ts#L36)
 
 <!-- END GENERATED -->

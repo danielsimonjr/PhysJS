@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch-thermal.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/clutch-thermal.ts#L7)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch-thermal.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/clutch-thermal.ts#L7)
 
 **Usage**
 
@@ -56,6 +56,6 @@ interface ClutchThermalOptions
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/clutch-thermal.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/joints/clutch-thermal.ts#L7)
+- Source [`functions/src/joints/clutch-thermal.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/clutch-thermal.ts#L7)
 
 <!-- END GENERATED -->

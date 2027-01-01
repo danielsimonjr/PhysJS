@@ -187,7 +187,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`PointProjection`](exports/physjs/collision/PointProjection.md) (interface) — Closest point returned by a projection.
 - [`pointQuery`](exports/physjs/collision/pointQuery.md) (function) — `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascending collider-handle order; the point enters the narrowphase as a core of radius 0, and the test uses the same surface gap that `findContacts` and `overlap` use.
 - [`PolygonDecompositionOptions`](exports/physjs/collision/PolygonDecompositionOptions.md) (interface) — Controls for splitting a polygon into convex pieces.
-- [`polyline3d`](exports/physjs/collision/polyline3d.md) (function) — A 3-D polyline of zero-thickness `segment` colliders. Supply flat index pairs in `indices` or omit `indices` to connect consecutive vertices (optionally closed).
+- [`polyline3d`](exports/physjs/collision/polyline3d.md) (function) — Build zero-thickness 3-D segment collider descriptors from points in body coordinates.
 - [`ProjectionOptions`](exports/physjs/collision/ProjectionOptions.md) (interface) — Point projection filter and treatment of interior points.
 - [`projectPoint`](exports/physjs/collision/projectPoint.md) (function) — `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with the `point`, the outward `normal` and an `inside` flag, or `undefined` when no enabled collider passes the `filter`.
 - [`projectPointAndGetFeature`](exports/physjs/collision/projectPointAndGetFeature.md) (function) — `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point outside or inside a solid. The result also has the normal, the signed distance, the `collider` and `body` handles and the local core `feature`. The function returns `undefined` if no active collider passes the filter.
@@ -1137,8 +1137,8 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`RoundedRectangleShape`](exports/physjs/core-types/RoundedRectangleShape.md) (interface) — A rectangle swept by a disc. Half extents describe the inner rectangle.
 - [`RoundedTriangleShape`](exports/physjs/core-types/RoundedTriangleShape.md) (interface) — A solid obtained by sweeping a sphere over a non-collinear triangular core.
 - [`Segment2dShape`](exports/physjs/core-types/Segment2dShape.md) (interface) — A two-sided line segment without thickness (2-D).
-- [`SegmentShape`](exports/physjs/core-types/SegmentShape.md) (interface) — A line segment without thickness (3-D).
-- [`ShapeDescriptor`](exports/physjs/core-types/ShapeDescriptor.md) (type) — Any shape in the `SHAPES` catalog.
+- [`SegmentShape`](exports/physjs/core-types/SegmentShape.md) (interface) — A zero-thickness 3-D segment with two endpoints in shape coordinates.
+- [`ShapeDescriptor`](exports/physjs/core-types/ShapeDescriptor.md) (type) — A shape in the `SHAPES` catalog. The `type` field selects the geometry and its fields.
 - [`SphereShape`](exports/physjs/core-types/SphereShape.md) (interface) — A ball.
 - [`TriangleShape`](exports/physjs/core-types/TriangleShape.md) (interface) — One two-sided triangle without thickness (3-D).
 - [`VoxelBlock`](exports/physjs/core-types/VoxelBlock.md) (interface) — A packed box. The integer upper bound is exclusive. Each hidden face patch is an axis, a sign and two bounding corners in box-local metres.
@@ -2119,7 +2119,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`getBodySensorOverlaps`](exports/physjs/world/getBodySensorOverlaps.md) (function) — All active sensor overlap pairs involving any collider owned by `body` from the last sensor pass.
 - [`getBodySolverOptions`](exports/physjs/world/getBodySolverOptions.md) (function) — `getBodySolverOptions(world, body)` returns a copy of the solver options of a body, with the defaults for the options that were not set.
 - [`getBodyType`](exports/physjs/world/getBodyType.md) (function) — `getBodyType(world, handle)` returns the type name of a body: `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`.
-- [`getBodyUserData`](exports/physjs/world/getBodyUserData.md) (function) — Read the application metadata associated with a live body, or `undefined`.
+- [`getBodyUserData`](exports/physjs/world/getBodyUserData.md) (function) — Read the application metadata for a live body. Return `undefined` if the body has no metadata.
 - [`getBodyVoxelGrids`](exports/physjs/world/getBodyVoxelGrids.md) (function) — `getBodyVoxelGrids(world, body)` returns the handles of the voxel grids that are attached to `body`, as a new array.
 - [`getChain`](exports/physjs/world/getChain.md) (function) — `getChain(world, handle)` returns a copy of the topology of a chain, or `undefined` when `handle` names no live chain of `world`.
 - [`getChainMaterial`](exports/physjs/world/getChainMaterial.md) (function) — `getChainMaterial(world, handle, index)` returns the material values of segment `index` of a chain.
@@ -2187,7 +2187,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`setBodySolverOptions`](exports/physjs/world/setBodySolverOptions.md) (function) — `setBodySolverOptions(world, body, options)` changes solver options of a dynamic body. An option that you omit keeps its value.
 - [`setBodyType`](exports/physjs/world/setBodyType.md) (function) — `setBodyType(world, body, type, options?)` changes a body to `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. The handle and the colliders stay.
 - [`SetBodyTypeOptions`](exports/physjs/world/SetBodyTypeOptions.md) (interface) — Options for setBodyType.
-- [`setBodyUserData`](exports/physjs/world/setBodyUserData.md) (function) — Set or clear (`undefined`) the application metadata associated with a live body.
+- [`setBodyUserData`](exports/physjs/world/setBodyUserData.md) (function) — Set or clear the application metadata for a live body.
 - [`setChainMaterial`](exports/physjs/world/setChainMaterial.md) (function) — `setChainMaterial(world, handle, material, index?)` changes material values of one segment of a chain, or of all segments when `index` is omitted.
 - [`setChainVertices`](exports/physjs/world/setChainVertices.md) (function) — Replace the body-local vertices of a live chain and update its segment colliders.
 - [`setColliderContactSkin`](exports/physjs/world/setColliderContactSkin.md) (function) — `setColliderContactSkin(world, handle, distance)` sets the contact skin of a collider, in metres. Physical contacts then start at a gap instead of at the surface.

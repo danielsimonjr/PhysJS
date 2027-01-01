@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell-impact.ts#L85)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 **Usage**
 
@@ -215,6 +215,6 @@ See [`stepAdaptiveCoupledAncfShell`](stepAdaptiveCoupledAncfShell.md), which thr
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/continuum/ancf-shell-impact.ts#L85)
+- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 <!-- END GENERATED -->

@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBeamResponse, createAncfBeam } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a beam in its rest configuration with zero velocity. Both energies are zero.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst result = ancfBeamResponse(beam);\nassert.ok(Math.abs(result.strainEnergy) < 1e-12);\nassert.equal(result.kinetic, 0);\nconsole.log(JSON.stringify([Number(result.strainEnergy.toFixed(12)), result.kinetic]));",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Supply a trial velocity for rigid X translation. The model velocity stays zero.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst trial = new Float64Array(beam.velocity.length);\ntrial[0] = trial[12] = 2;\nconst result = ancfBeamResponse(beam, beam.displacement, trial);\nassert.ok(Math.abs(result.kinetic - 64) < 1e-10);\nassert.ok(beam.velocity.every((value) => value === 0));\nconsole.log(result.kinetic.toFixed(6));",
+      "executed": true,
+      "output": "64.000000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Extend the beam uniformly while keeping its cross section unchanged. With zero Poisson’s ratio, strain energy equals half the reference volume times Young’s modulus times the squared axial Green strain.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst beam = createAncfBeam({ nodes, elements: [element] });\n\nconst stretch = 1.125;\nbeam.displacement[3] = beam.displacement[12] = beam.displacement[15] = stretch - 1;\nconst strain = (stretch ** 2 - 1) / 2;\n\nconst result = ancfBeamResponse(beam);\nconst expected = 0.5 * 0.25 * 0.25 * 1024 * strain ** 2;\nassert.ok(Math.abs(result.strainEnergy - expected) < 1e-10);\nconsole.log(result.strainEnergy.toFixed(6));",
+      "executed": true,
+      "output": "0.564453"
+    }
+  ]
+}

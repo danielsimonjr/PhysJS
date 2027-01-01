@@ -48,7 +48,7 @@
 | [`getBodySensorOverlaps`](getBodySensorOverlaps.md) | function | All active sensor overlap pairs involving any collider owned by `body` from the last sensor pass. |
 | [`getBodySolverOptions`](getBodySolverOptions.md) | function | `getBodySolverOptions(world, body)` returns a copy of the solver options of a body, with the defaults for the options that were not set. |
 | [`getBodyType`](getBodyType.md) | function | `getBodyType(world, handle)` returns the type name of a body: `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. |
-| [`getBodyUserData`](getBodyUserData.md) | function | Read the application metadata associated with a live body, or `undefined`. |
+| [`getBodyUserData`](getBodyUserData.md) | function | Read the application metadata for a live body. Return `undefined` if the body has no metadata. |
 | [`getBodyVoxelGrids`](getBodyVoxelGrids.md) | function | `getBodyVoxelGrids(world, body)` returns the handles of the voxel grids that are attached to `body`, as a new array. |
 | [`getChain`](getChain.md) | function | `getChain(world, handle)` returns a copy of the topology of a chain, or `undefined` when `handle` names no live chain of `world`. |
 | [`getChainMaterial`](getChainMaterial.md) | function | `getChainMaterial(world, handle, index)` returns the material values of segment `index` of a chain. |
@@ -116,7 +116,7 @@
 | [`setBodySolverOptions`](setBodySolverOptions.md) | function | `setBodySolverOptions(world, body, options)` changes solver options of a dynamic body. An option that you omit keeps its value. |
 | [`setBodyType`](setBodyType.md) | function | `setBodyType(world, body, type, options?)` changes a body to `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. The  |
 | [`SetBodyTypeOptions`](SetBodyTypeOptions.md) | interface | Options for setBodyType. |
-| [`setBodyUserData`](setBodyUserData.md) | function | Set or clear (`undefined`) the application metadata associated with a live body. |
+| [`setBodyUserData`](setBodyUserData.md) | function | Set or clear the application metadata for a live body. |
 | [`setChainMaterial`](setChainMaterial.md) | function | `setChainMaterial(world, handle, material, index?)` changes material values of one segment of a chain, or of all segments when `index` is om |
 | [`setChainVertices`](setChainVertices.md) | function | Replace the body-local vertices of a live chain and update its segment colliders. |
 | [`setColliderContactSkin`](setColliderContactSkin.md) | function | `setColliderContactSkin(world, handle, distance)` sets the contact skin of a collider, in metres. Physical contacts then start at a gap inst |

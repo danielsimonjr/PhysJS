@@ -1,7 +1,7 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: 21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6 -->
+<!-- source-ref: c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea -->
 
 Public API reference for **@danielsimonjr/physjs** (2128 exports across 32 categories; 1820 documented, 308 unverified).
 

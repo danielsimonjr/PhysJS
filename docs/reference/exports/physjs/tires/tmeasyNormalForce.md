@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:294`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tmeasy.ts#L294)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:294`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tmeasy.ts#L294)
 
 **Usage**
 
@@ -214,6 +214,6 @@ See [`stepTMeasyTire`](stepTMeasyTire.md) for handling forces and [`tmsimpleNorm
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L294`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/functions/src/tmeasy.ts#L294)
+- Source [`functions/src/tmeasy.ts#L294`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tmeasy.ts#L294)
 
 <!-- END GENERATED -->

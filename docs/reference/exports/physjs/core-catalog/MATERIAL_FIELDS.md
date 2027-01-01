@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/materials.ts#L32)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/materials.ts#L32)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const MATERIAL_FIELDS: { readonly friction: { readonly initial: 0.5; readonly ru
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/materials.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/21b4746bd1ffb53cb83a1c52deb990fd0d68cdb6/core/src/catalog/materials.ts#L32)
+- Source [`core/src/catalog/materials.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/materials.ts#L32)
 
 <!-- END GENERATED -->

@@ -979,4 +979,84 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     expect(s.real('b.pos.y')).toBeCloseTo(0.5, 9);
     s.terminate();
   });
+
+  it('limits the friction impulse of a 3D impact to the Coulomb cone in every direction', () => {
+    const mu = 0.1;
+    for (const heading of [0, 0.3, Math.PI / 4, 1.9, 4]) {
+      const direction = [Math.cos(heading), Math.sin(heading)];
+      const scenario: Scenario = {
+        version: 1,
+        world: { dims: 3, gravity: [0, 0, 0] },
+        assets: [
+          {
+            id: 'floor',
+            body: { type: 'static' },
+            colliders: [
+              { shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1, friction: mu },
+            ],
+          },
+          {
+            id: 'ball',
+            body: { type: 'dynamic', mass: 2, inertia: [1, 1, 1] },
+            axisLocks: { rotation: true },
+            colliders: [
+              {
+                shape: { type: 'sphere', radius: 0.5 },
+                density: 1,
+                contributesMass: false,
+                friction: mu,
+              },
+            ],
+          },
+        ],
+        instances: [
+          { id: 'ground', asset: 'floor', position: [0, 0, 0] },
+          {
+            id: 'b',
+            asset: 'ball',
+            position: [0, 1, 0],
+            linearVelocity: [4 * direction[0]!, -1, 4 * direction[1]!],
+          },
+        ],
+      };
+      const model = exportFmi3ModelExchange(scenario, {
+        modelIdentifier: 'Cone',
+        ports: [{ name: 'b', body: 'b' }],
+      });
+      const s = startFmi3ModelExchange(model.description, model.instantiate(), { maxStep: 0.01 });
+      s.advance(1);
+      // The normal impulse removes 1 m/s, so friction removes mu x 1 m/s against the motion.
+      expect(s.real('b.pos_dt.y')).toBeCloseTo(0, 9);
+      expect(s.real('b.pos_dt.x')).toBeCloseTo((4 - mu) * direction[0]!, 8);
+      expect(s.real('b.pos_dt.z')).toBeCloseTo((4 - mu) * direction[1]!, 8);
+      s.terminate();
+    }
+  });
+
+  it('does not move a body along a locked axis when the host sets a velocity there', () => {
+    const scenario: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0] },
+      assets: [
+        {
+          id: 'box',
+          body: { type: 'dynamic', mass: 1, inertia: [1, 1, 1] },
+          axisLocks: { translation: [true, false, false], rotation: [true, true, false] },
+        },
+      ],
+      instances: [{ id: 'b', asset: 'box', position: [0, 0, 0] }],
+    };
+    const model = exportFmi3ModelExchange(scenario, {
+      modelIdentifier: 'Locks',
+      ports: [{ name: 'b', body: 'b' }],
+    });
+    const fmu = model.instantiate();
+    fmu.enterInitializationMode(undefined, 0);
+    fmu.exitInitializationMode();
+    fmu.enterContinuousTimeMode();
+    // Position 3, quaternion 4, linear velocity 3, angular velocity 3.
+    fmu.setContinuousStates(new Float64Array([0, 0, 0, 1, 0, 0, 0, 3, 2, 1, 5, 4, 6]));
+    const rates = fmu.getContinuousStateDerivatives(13);
+    expect(Array.from(rates.slice(0, 7), (v) => v + 0)).toEqual([0, 2, 1, 0, 0, 0, 3]);
+  });
 });

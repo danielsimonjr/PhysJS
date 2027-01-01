@@ -1636,35 +1636,27 @@ export function prepareRigidEvents(
         let maxDelta = 0;
         for (let r = 0; r < impRows.length; r++) {
           const item = impRows[r]!;
-          if (item.effMass === 0) continue;
-          const jv = rowVel(item.row, x);
-          const dLam = item.effMass * (item.target - jv);
-          let lo = item.min;
-          let hi = item.max;
-          if (item.frictionOf !== undefined) {
+          const block = [item];
+          if (item.frictionOf !== undefined && impRows[r + 1]?.frictionOf === item.frictionOf)
+            block.push(impRows[++r]!);
+          const next = block.map(
+            (b) => b.impulse + (b.effMass && b.effMass * (b.target - rowVel(b.row, x)))
+          );
+          if (item.frictionOf === undefined)
+            next[0] = Math.max(item.min, Math.min(item.max, next[0]!));
+          else {
+            // Project both tangent impulses together onto the disk of the Coulomb cone.
             const cap = (item.mu ?? 0) * impRows[item.frictionOf]!.impulse;
-            lo = -cap;
-            hi = cap;
+            const size = Math.hypot(...next);
+            if (size > cap) for (const k of next.keys()) next[k]! *= cap / size;
           }
-          const next = Math.max(lo, Math.min(hi, item.impulse + dLam));
-          const applied = next - item.impulse;
-          if (Math.abs(applied) > 0) {
-            item.impulse = next;
+          for (const [k, { row, impulse }] of block.entries()) {
+            const applied = next[k]! - impulse;
+            if (applied === 0) continue;
+            block[k]!.impulse = next[k]!;
             maxDelta = Math.max(maxDelta, Math.abs(applied));
-            applyBodyDeltaVel(
-              world,
-              x,
-              item.row.a,
-              scale(item.row.lin, -applied),
-              scale(item.row.angA, -applied)
-            );
-            applyBodyDeltaVel(
-              world,
-              x,
-              item.row.b,
-              scale(item.row.lin, applied),
-              scale(item.row.angB, applied)
-            );
+            applyBodyDeltaVel(world, x, row.a, scale(row.lin, -applied), scale(row.angA, -applied));
+            applyBodyDeltaVel(world, x, row.b, scale(row.lin, applied), scale(row.angB, applied));
           }
         }
         if (maxDelta < 1e-13) break;

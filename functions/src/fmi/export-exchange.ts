@@ -194,8 +194,15 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
     const sample = new Float64Array(SAMPLE_LAYOUT.length);
     for (const { body, slot, offset: i, lock } of entries) {
       const row = BODY_TYPES[world.bodies.typeIndex[slot]!]!;
-      const linear = x.subarray(i + poseWidth, i + poseWidth + dims);
-      const omega = Array.from(x.subarray(i + poseWidth + dims, i + names.length));
+      const rotationLocked = (axis: number) =>
+        lock?.rotation === true || (Array.isArray(lock?.rotation) && !!lock.rotation[axis]);
+      // A host can set a velocity on a locked axis. It must not move the body.
+      const linear = Array.from(x.subarray(i + poseWidth, i + poseWidth + dims), (v, k) =>
+        lock?.translation?.[k] ? 0 : v
+      );
+      const omega = Array.from(x.subarray(i + poseWidth + dims, i + names.length), (w, k) =>
+        rotationLocked(flat ? 2 : k) ? 0 : w
+      );
       outRates.set(linear, i);
       if (flat) outRates[i + dims] = omega[0]!;
       else {
@@ -224,9 +231,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       }
       for (const [k, w] of omega.entries()) {
         const axis = flat ? 2 : k;
-        const rotLocked =
-          lock?.rotation === true || (Array.isArray(lock?.rotation) && lock.rotation[axis]);
-        outRates[i + poseWidth + dims + k] = rotLocked
+        outRates[i + poseWidth + dims + k] = rotationLocked(axis)
           ? 0
           : sample[SAMPLE_LAYOUT.angular + axis]! + gyro[axis]! - fields.angularDamping[slot]! * w;
       }

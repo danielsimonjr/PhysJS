@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- FMI 3.0 Model Exchange export limits the friction impulse of a 3D impact to the Coulomb cone in every direction, and a velocity on a locked axis no longer moves the body.
 - FMI 3.0 Model Exchange export no longer fails on the first event update when a model has rigid contacts or joints and a port on a mechanism link. It refuses joint and collider options that its equations omit, and it combines contact materials by the same rule as the solver.
 - FMI 3.0 Model Exchange export: a force on a rigid-body port no longer stays in the exported model after an event of a scenario with reduced joint stops.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.

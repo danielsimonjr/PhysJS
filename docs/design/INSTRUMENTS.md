@@ -41,7 +41,35 @@ const compass = readMagnetometer(world, mount, [0, -45e-6, -20e-6]);
 
 World **+X is east, +Y is up and −Z is north**. The two conversion helpers accept east, north, up (ENU) triples in metres. They use a fixed tangent frame at the reference, a WGS84 semi-major axis of 6,378,137 m and inverse flattening of 298.257223563. The conversion goes through Earth-centred, Earth-fixed Cartesian coordinates. Large horizontal translations along a tangent plane increase ellipsoidal altitude. At a pole the reference longitude defines the meridian. Positions near the centre of Earth can be ambiguous and are rejected.
 
-A `GnssSample` includes the fix, simulation `time` and `velocityEnu` in m/s in the tangent frame at the fix. Velocity includes the rigid body's angular motion at the mount. The optional fourth argument to `readGnss` adds a position error in reference ENU metres. There is no satellite constellation or signal propagation model.
+A `GnssSample` includes the fix, simulation `time` and `velocityEnu` in m/s in the tangent frame at the fix. Velocity includes the rigid body's angular motion at the mount. The optional fourth argument to `readGnss` adds a position error in reference ENU metres.
+
+### Satellite signals and WLS fix
+
+For constellation-based navigation, use `readGnssSignal(world, mount, reference, options)` (or pass `signals` on a `'gnss'` stream in `createSensorManager`):
+
+```ts
+const constellation = createWalkerConstellation({ planes: 6, satsPerPlane: 4 });
+const fix = readGnssSignal(world, mount, reference, {
+  constellation,
+  elevationMaskDeg: 5,
+  ionosphere: { zenithDelayM: 4.0 },
+  troposphere: { zenithDelayM: 2.3 },
+  multipath: { sigmaM: 0.25, biasM: 0.15 },
+  occlusion: { enabled: true },
+});
+```
+
+- `createWalkerConstellation` generates symmetric Walker-Delta Keplerian constellations (default 24-SV GPS-like 6×4 at 55° inclination and 26,560 km semi-major axis). `propagateSatelliteEcef` solves Kepler's equation and rotates into ECEF with Earth rotation $\omega_E$.
+- Each satellite above `elevationMaskDeg` is evaluated at the time it sent the signal, for optional 3D world raycast occlusion (ignoring the host body and trigger sensors), Sagnac correction, thin-shell ionospheric delay, altitude-scaled tropospheric delay, elevation-weighted multipath (plus optional NLOS bias when occluded), thermal pseudorange noise, and modeled $C/N_0$.
+- When at least four usable satellites yield a well-conditioned geometry, Gauss-Newton WLS solves the 4-state ECEF position and receiver clock bias and reports `gdop`, `pdop`, `hdop`, `vdop`, `tdop`, `clockBiasM` and per-satellite `observations`. Fewer than four usable satellites, singular geometry, or a GDOP above 1e5 produce `fixValid: false`.
+
+### Local magnetic interference
+
+`readMagnetometer` and `readGeomagneticField` accept an optional fourth `interference` argument (also supported on `'magnetometer'` streams in `createSensorManager`):
+
+- `worldAnomalies`: additive world-frame uniform crustal/storm offsets, fixed magnetic dipoles (`dipole`), and dipoles attached to moving/rotating physics bodies (`bodyDipole`) evaluated with MathTS `magneticConstant` ($\mu_0 / 4\pi$).
+- `softIron` (3×3 row-major distortion matrix, flat or nested), `hardIron` (instrument-frame permanent bias in tesla), and `vehicleCurrents` (sensitivity vector $\times$ current in amperes).
+- `worldMagneticAnomalyField`, `applyMagneticInterference`, and `compensateMagnetometer` expose the standalone anomaly, distortion, and calibration-inversion steps ($S^{-1}(\mathbf{B}_{\text{meas}} - \mathbf{b}_{\text{hard}})$). The inversion does not remove anomalies or current fields.
 
 `readMagnetometer` returns `time` and `magneticField` in instrument axes, in tesla. Supply a uniform field in world axes. The example uses a 45 µT downward and 20 µT northward field.
 

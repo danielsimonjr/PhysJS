@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Character sweeps use face normals to order simultaneous slope hits.
 - Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
+- `readGnssSignal` evaluates each satellite at the time it sent the signal, not at the reception time. The ranges change by tens of metres.
+- `readGnssSignal` returns an invalid fix for singular or ill-conditioned satellite geometry. It returned `fixValid: true` with `gdop` 0. A GDOP above 1e5 is also an invalid fix. `INSTRUMENTS.md` states the rule, and the tests pin both sides of the limit.
 - The multibody contact solver throws a `RangeError` when a bounded impulse search fails to converge.
 - The API reference documents Box3D contact response, V-HACD mesh decomposition, and ROS 2 lifecycle response decoding. The reference shows complete multiline type signatures and includes working links between categories.
 - Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.
@@ -38,6 +40,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
 - `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
+- The GNSS and magnetic interference sources and tests pass `bun run typecheck`. `compensateMagnetometer` accepts a complete `MagneticInterference` object by type, as it does at run time.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 - Ray queries use the 3D segment kernel's scaled hit tolerance in live scenes and snapshots.
 - The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.

@@ -27,7 +27,7 @@ Use distinct frame names without leading slashes. The adapter preserves instrume
 | `ros2JointState` | sensor_msgs/JointState | Distinct joint names with optional position, velocity and effort columns |
 | `ros2Imu` | sensor_msgs/Imu | Specific force and angular velocity. The first orientation covariance entry is −1 to indicate unavailable orientation. |
 | `ros2MagneticField` | sensor_msgs/MagneticField | Magnetic flux density in tesla |
-| `ros2NavSatFix` | sensor_msgs/NavSatFix | Valid GPS fix in WGS84 degrees and ellipsoid metres, unknown covariance |
+| `ros2NavSatFix` | sensor_msgs/NavSatFix | GPS fix in WGS84 degrees and ellipsoid metres, unknown covariance. A lost fix has status −1 and NaN coordinates |
 | `ros2DepthImage` | sensor_msgs/Image | 32FC1 optical depth in metres in top-left pixel order, NaN for a miss |
 | `ros2Lidar` | sensor_msgs/PointCloud2 | Organized float32 x, y, z and range in metres |
 | `ros2Radar` | sensor_msgs/PointCloud2 | Lidar fields plus radial_velocity in m/s and doppler_hz in Hz |

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:266`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/soft-body.ts#L266)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:266`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L266)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function setSoftVolumePreservation(s: SoftBody, enabled: boolean): void
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L266`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/soft-body.ts#L266)
+- Source [`functions/src/continuum/soft-body.ts#L266`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L266)
 
 <!-- END GENERATED -->

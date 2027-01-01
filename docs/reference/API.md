@@ -2,7 +2,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2110 public exports.
+Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2118 public exports.
 
 ## Install
 
@@ -1327,8 +1327,12 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 ## Hydraulics
 
 - [`applyHydraulicActuator`](exports/physjs/hydraulics/applyHydraulicActuator.md) (function) — Sample two local anchors and queue the equal and opposite start-of-step cylinder loads. Call once per mechanical timestep, then retain result.next.
+- [`darcyFrictionFactor`](exports/physjs/hydraulics/darcyFrictionFactor.md) (function) — Darcy-Weisbach friction factor for pipe flow: exact Hagen-Poiseuille (64/Re) for Re <= 2300, Haaland explicit Colebrook-White approximation for Re >= 4000, and C1 Hermite transition in between.
+- [`effectiveBulkModulus`](exports/physjs/hydraulics/effectiveBulkModulus.md) (function) — Effective bulk modulus of hydraulic oil with entrained air and vapor cavitation (Cho-Merritt mixture law with a smooth C1 transition from the vapor modulus above vaporPressure).
+- [`effectiveViscosity`](exports/physjs/hydraulics/effectiveViscosity.md) (function) — Temperature-dependent dynamic viscosity mu(T) = max(minViscosity, mu0 * exp(-beta * (T - Tref))).
 - [`getHydraulicMotion`](exports/physjs/hydraulics/getHydraulicMotion.md) (function) — Current actuator travel and speed using the velocities at both pins.
 - [`HydraulicAttachment`](exports/physjs/hydraulics/HydraulicAttachment.md) (interface) — Bodies and local anchors at the ends of a hydraulic actuator.
+- [`HydraulicCavitationOptions`](exports/physjs/hydraulics/HydraulicCavitationOptions.md) (interface) — Cavitation and entrained-air bulk-modulus model (Cho-Merritt mixture law). All pressures of a circuit that uses this model are absolute.
 - [`HydraulicCircuit`](exports/physjs/hydraulics/HydraulicCircuit.md) (interface) — One cylinder with prescribed motion for stepHydraulicNetwork.
 - [`HydraulicDrive`](exports/physjs/hydraulics/HydraulicDrive.md) (interface) — Actuator attachment and control inputs for a coupled step.
 - [`HydraulicHoseOptions`](exports/physjs/hydraulics/HydraulicHoseOptions.md) (interface) — Uniform line. Effective bulk modulus includes the wall compliance.
@@ -1353,10 +1357,14 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`hydraulicResponse`](exports/physjs/hydraulics/hydraulicResponse.md) (function) — Instantaneous N, m³/s, Pa/s and normalized spool speed. Positive flows enter the piston chamber, leave the rod chamber and leave the third hose.
 - [`HydraulicSolveOptions`](exports/physjs/hydraulics/HydraulicSolveOptions.md) (interface) — Convergence controls for the coupled hydraulic solve.
 - [`HydraulicState`](exports/physjs/hydraulics/HydraulicState.md) (interface) — Plain restart data. The optional third pressure belongs to the throttle hose.
+- [`HydraulicThermalOptions`](exports/physjs/hydraulics/HydraulicThermalOptions.md) (interface) — Lumped fluid thermal balance and optional viscosity-temperature feedback.
+- [`HydraulicThermalReport`](exports/physjs/hydraulics/HydraulicThermalReport.md) (interface) — End-of-step fluid thermal telemetry.
+- [`HydraulicThermalState`](exports/physjs/hydraulics/HydraulicThermalState.md) (interface) — Restartable lumped fluid thermal state.
 - [`ScenarioHydraulicMachine`](exports/physjs/hydraulics/ScenarioHydraulicMachine.md) (interface) — A machine bound to a named rotary joint in a scenario.
 - [`ScenarioHydraulicSolveOptions`](exports/physjs/hydraulics/ScenarioHydraulicSolveOptions.md) (interface) — *Unverified: no doc comment*
 - [`stepHydraulicActuator`](exports/physjs/hydraulics/stepHydraulicActuator.md) (function) — Backward Euler port flows at the given piston kinematics. Returns a fresh state. The caller can commit it with its mechanical step.
 - [`stepHydraulicNetwork`](exports/physjs/hydraulics/stepHydraulicNetwork.md) (function) — Simultaneous backward Euler step on a network of hydraulic cylinders at supplied piston kinematics. Cylinder and link flows use final pressures. linkInflows is positive INTO each chamber, piston first. The optional rail supplies every cylinder. Pass prescribed machine motions as the fifth argument. With no cylinders the rail itself must specify supply and tank. Retain rail.next with each results[i].next.
+- [`stepHydraulicThermal`](exports/physjs/hydraulics/stepHydraulicThermal.md) (function) — Backward Euler update of lumped circuit oil temperature with exact discrete first-law conservation.
 - [`stepHydraulicWorld`](exports/physjs/hydraulics/stepHydraulicWorld.md) (function) — Advance cylinders, rotary machines and the rigid world together once. Neither a trial nor a failed solve consumes a pending load, event, target or fluid state. Retain results[i].next and, if present, rail.next for the next step. Input states are immutable. The optional machines array lists torque and terminal speed in input order. torqueResidual is measured in N m.
 - [`stepScenarioHydraulics`](exports/physjs/hydraulics/stepScenarioHydraulics.md) (function) — Advance a loaded world's named cylinders together. Supply one signed command per cylinder, including zero for valves commanded closed. For scenes with a shared supply pass its command in options.railCommand. The optional machines map reports by machine ID.
 

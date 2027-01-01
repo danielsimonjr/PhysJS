@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/drucker-prager.ts#L6)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/drucker-prager.ts#L6)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface DruckerPragerOptions
 <a id="member-dilationangle"></a>
 - `readonly dilationAngle?: number` — Plastic potential angle in radians, from zero to frictionAngle. Defaults to associated flow.
 <a id="member-calibration"></a>
-- `readonly calibration?: "shear" | "tension" | "compression"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
+- `readonly calibration?: "compression" | "shear" | "tension"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
 <a id="member-cappressure"></a>
 - `readonly capPressure?: number` — Initial hydrostatic compressive cap yield pressure in Pa (> 0). Bounds meanStress >= −p_c.
 <a id="member-caphardening"></a>
@@ -56,6 +56,6 @@ interface DruckerPragerOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/drucker-prager.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/drucker-prager.ts#L6)
+- Source [`functions/src/continuum/drucker-prager.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/drucker-prager.ts#L6)
 
 <!-- END GENERATED -->

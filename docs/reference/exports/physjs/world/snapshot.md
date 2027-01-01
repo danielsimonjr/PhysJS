@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/snapshot.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/snapshot.ts#L300)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/snapshot.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/snapshot.ts#L300)
 
 **Usage**
 
@@ -265,6 +265,6 @@ See [`restore`](restore.md) for the reverse operation, [`checksum`](checksum.md)
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/snapshot.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/snapshot.ts#L300)
+- Source [`functions/src/world/snapshot.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/snapshot.ts#L300)
 
 <!-- END GENERATED -->

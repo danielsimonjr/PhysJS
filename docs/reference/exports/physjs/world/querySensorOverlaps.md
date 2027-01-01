@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/observations.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/observations.ts#L186)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/observations.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/observations.ts#L186)
 
 **Usage**
 
@@ -189,7 +189,7 @@ console.log(count);
 
 ## See Also
 
-See [`getSensorOverlaps`](getSensorOverlaps.md) for the overlaps of the last step, [`overlap`](overlap.md) for a query with a free shape, [`setSensor`](setSensor.md), [`setPosition`](setPosition.md), and [`addJoint`](addJoint.md).
+See [`getSensorOverlaps`](getSensorOverlaps.md) for the overlaps of the last step, [`overlap`](../collision/overlap.md) for a query with a free shape, [`setSensor`](setSensor.md), [`setPosition`](setPosition.md), and [`addJoint`](../joints/addJoint.md).
 
 [`getSensorOverlaps`](getSensorOverlaps.md) · [`overlap`](../collision/overlap.md) · [`setSensor`](setSensor.md) · [`setPosition`](setPosition.md) · [`addJoint`](../joints/addJoint.md)
 
@@ -198,6 +198,6 @@ See [`getSensorOverlaps`](getSensorOverlaps.md) for the overlaps of the last ste
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/observations.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/observations.ts#L186)
+- Source [`functions/src/world/observations.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/observations.ts#L186)
 
 <!-- END GENERATED -->

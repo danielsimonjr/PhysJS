@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L54)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L54)
 
 **Usage**
 
@@ -150,7 +150,7 @@ console.log(v);
 
 ## See Also
 
-See [`getLinearVelocity`](getLinearVelocity.md) and [`getAngularVelocity`](getAngularVelocity.md) for the two parts, [`worldPoint`](worldPoint.md) to convert a body point, and [`applyDrag`](applyDrag.md), which uses this velocity.
+See [`getLinearVelocity`](../world/getLinearVelocity.md) and [`getAngularVelocity`](../world/getAngularVelocity.md) for the two parts, [`worldPoint`](worldPoint.md) to convert a body point, and [`applyDrag`](applyDrag.md), which uses this velocity.
 
 [`getLinearVelocity`](../world/getLinearVelocity.md) · [`getAngularVelocity`](../world/getAngularVelocity.md) · [`worldPoint`](worldPoint.md) · [`applyDrag`](applyDrag.md)
 
@@ -159,6 +159,6 @@ See [`getLinearVelocity`](getLinearVelocity.md) and [`getAngularVelocity`](getAn
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L54)
+- Source [`functions/src/dynamics/actions.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L54)
 
 <!-- END GENERATED -->

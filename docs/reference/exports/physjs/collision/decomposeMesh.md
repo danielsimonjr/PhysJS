@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:269`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L269)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:269`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L269)
 
 **Usage**
 
@@ -24,7 +24,7 @@ import { decomposeMesh } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `vertices` takes `[x, y, z]` rows, a flat `number[]`, or a packed typed array such as `Float32Array`; `indices` takes the same numeric input forms (`number[]`, `Uint32Array`, ...) and is read three entries per triangle. `options` must be a non-null, non-array object; anything else throws `TypeError`. A non-finite coordinate, an incomplete packed list, a non-integer, negative or out-of-range index (`RangeError('invalid decomposition index')`), referenced points with no extent along an axis (`RangeError('flat or degenerate input')`), or a zero-area triangle (`RangeError('degenerate mesh triangle')`) throws before any partitioning. Vertices that no index references do not affect the result.
+- `vertices` takes `[x, y, z]` rows, a flat `number[]`, or a packed typed array such as `Float32Array`; `indices` takes the same numeric input forms (`number[]`, `Uint32Array`, ...) and is read three entries per triangle. `options` must be a non-null, non-array object; anything else throws `TypeError`. A non-finite coordinate, an incomplete packed list, a non-integer, negative or out-of-range index (`RangeError('invalid decomposition index')`), or referenced points with no extent along an axis (`RangeError('flat or degenerate input')`) throws before partitioning. Exact and voxel modes also reject zero-area triangles. Vertices that no index references do not affect the result.
 - Exact and voxel modes require a closed mesh. Vertices with identical coordinates are welded first. The welded index list must then describe a closed, orientable two-manifold surface: every undirected edge shared by exactly two triangles (`RangeError('expected a closed two-manifold triangle mesh')`), one connected triangle fan per vertex (`RangeError('disconnected mesh vertex fan')`), no intersecting or overlapping triangles (`RangeError('intersecting or overlapping mesh triangles')`), a consistent orientation (`RangeError('non-orientable mesh')`), and no shell of negligible volume (`RangeError('mesh shell has negligible volume')`). Input winding may mix between triangles; each shell's orientation is derived. Cavities (nested shells) and disconnected solids are preserved through even-odd parity: a region inside an odd number of shells is solid, and a region inside an even number of shells is empty.
 - In `mode: 'exact'`, the cuts follow the mesh's own face planes. A convex mesh comes back as one part, without the redundant vertices that lie inside a flat face or on a straight edge. Cells that are axis-aligned rectangular blocks come back as `shape.type = 'box'` with `halfExtents`, and every other part comes back as `shape.type = 'convexPolyhedron'` with explicit `vertices` stored about that part's own centroid, so `offset` carries the translation back into the input frame. The summed part volume must match the enclosed volume within a relative `1e-7`, or the call throws `RangeError('convex parts do not preserve source measure')`. The number of parts is not guaranteed to be minimal.
 - Work happens in a frame translated to the bounding-box minimum corner and scaled by the longest extent. Distances up to `1e-11` of that extent count as coincident, so extremely thin features can be merged or rejected. Every `convexPolyhedron` part is checked with `validateShape`. An exact partition that visits more than 65536 cells throws `RangeError('mesh partition is too complex, supply a voxel resolution')`.
@@ -294,6 +294,6 @@ Consume the parts through [`principalCompound`](../world/principalCompound.md) o
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L269`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L269)
+- Source [`functions/src/collision/decomposition.ts#L269`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L269)
 
 <!-- END GENERATED -->

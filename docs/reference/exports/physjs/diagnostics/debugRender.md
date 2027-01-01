@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:554`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/diagnostics.ts#L554)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:554`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/diagnostics.ts#L554)
 
 **Usage**
 
@@ -149,6 +149,6 @@ See [`debugDraw`](debugDraw.md) for callback-based rendering, [`DebugRenderBuffe
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L554`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/diagnostics.ts#L554)
+- Source [`functions/src/diagnostics.ts#L554`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/diagnostics.ts#L554)
 
 <!-- END GENERATED -->

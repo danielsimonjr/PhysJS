@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:256`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/shell-tire.ts#L256)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:256`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L256)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function createShellTire(world: World, rim: BodyHandle, input: ShellTireOptions)
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L256`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/shell-tire.ts#L256)
+- Source [`functions/src/shell-tire.ts#L256`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L256)
 
 <!-- END GENERATED -->

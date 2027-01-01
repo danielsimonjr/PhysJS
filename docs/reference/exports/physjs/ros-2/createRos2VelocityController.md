@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/velocity.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/velocity.ts#L14)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/velocity.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/velocity.ts#L14)
 
 **Usage**
 
@@ -166,6 +166,6 @@ See [`ros2Twist`](ros2Twist.md), [`readRos2Twist`](readRos2Twist.md), and [`crea
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/velocity.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/ros2/velocity.ts#L14)
+- Source [`functions/src/ros2/velocity.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/velocity.ts#L14)
 
 <!-- END GENERATED -->

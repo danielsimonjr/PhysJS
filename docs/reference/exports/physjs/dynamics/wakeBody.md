@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/sleep.ts:171`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/sleep.ts#L171)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/sleep.ts:171`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/sleep.ts#L171)
 
 **Usage**
 
@@ -145,7 +145,7 @@ console.log(states);
 
 ## See Also
 
-See [`sleepBody`](sleepBody.md), [`isSleeping`](isSleeping.md), and [`setBodySolverOptions`](setBodySolverOptions.md) for `canSleep`.
+See [`sleepBody`](../world/sleepBody.md), [`isSleeping`](isSleeping.md), and [`setBodySolverOptions`](../world/setBodySolverOptions.md) for `canSleep`.
 
 [`sleepBody`](../world/sleepBody.md) · [`isSleeping`](isSleeping.md) · [`setBodySolverOptions`](../world/setBodySolverOptions.md)
 
@@ -154,6 +154,6 @@ See [`sleepBody`](sleepBody.md), [`isSleeping`](isSleeping.md), and [`setBodySol
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/sleep.ts#L171`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/sleep.ts#L171)
+- Source [`functions/src/dynamics/sleep.ts#L171`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/sleep.ts#L171)
 
 <!-- END GENERATED -->

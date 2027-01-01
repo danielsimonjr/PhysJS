@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/fmi/coupling.ts#L36)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/coupling.ts#L36)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface Fmi3Coupling
 ## Public Members
 
 <a id="member-session"></a>
-- `readonly session: { canRestore: boolean; read: (name: string) => Fmi3Value; real: (name: string) => number; ... 14 more ...; ended: boolean; }` — *Unverified: no doc comment*
+- `readonly session: { canRestore: boolean; read: (name: string) => Fmi3Value; real: (name: string) => number; advance: (dt: number, inputs?: Readonly<Record<string, Fmi3Value | Fmi3Array>>) => { time: number; steps: number; terminateSimulation: boolean; }; snapshot: () => Fmi3Checkpoint; restore: (key: Fmi3Checkpoint) => void; terminate(): void; outputDerivatives(requests: readonly (readonly [name: string, order: number])[]): Float64Array<ArrayBuffer>; directionalDerivative(unknowns: readonly string[], knowns: readonly string[], seed: readonly number[] | Float64Array<ArrayBufferLike>): Float64Array<ArrayBufferLike>; adjointDerivative(unknowns: readonly string[], knowns: readonly string[], seed: readonly number[] | Float64Array<ArrayBufferLike>): Float64Array<ArrayBufferLike>; jacobian(unknowns: readonly string[], knowns: readonly string[]): { rows: number; columns: number; data: Float64Array<ArrayBuffer>; }; description: Fmi3Description; checkScalar: (name: string, kind: "input" | "output") => void; dimensions(name: string): readonly number[]; readArray(name: string): Fmi3Value[]; time: number; steps: number; ended: boolean; }` — *Unverified: no doc comment*
 <a id="member-bodies"></a>
 - `readonly bodies: readonly Fmi3BodyPort[]` — *Unverified: no doc comment*
 <a id="member-inputs"></a>
@@ -48,6 +48,6 @@ interface Fmi3Coupling
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/coupling.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/fmi/coupling.ts#L36)
+- Source [`functions/src/fmi/coupling.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/coupling.ts#L36)
 
 <!-- END GENERATED -->

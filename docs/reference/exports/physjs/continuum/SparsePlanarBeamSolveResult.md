@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:117`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/planar-beam.ts#L117)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:117`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/planar-beam.ts#L117)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type SparsePlanarBeamSolveResult = SparseSpatialSolveResult;
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/planar-beam.ts#L117`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/planar-beam.ts#L117)
+- Source [`functions/src/continuum/planar-beam.ts#L117`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/planar-beam.ts#L117)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/voxels.ts#L225)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L225)
 
 **Usage**
 
@@ -144,7 +144,7 @@ true
 
 ## See Also
 
-See [`getVoxelColliders`](getVoxelColliders.md) for the reverse operation, [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for the grids of a body, [`getVoxelGrid`](getVoxelGrid.md), and [`raycast`](raycast.md).
+See [`getVoxelColliders`](getVoxelColliders.md) for the reverse operation, [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for the grids of a body, [`getVoxelGrid`](getVoxelGrid.md), and [`raycast`](../collision/raycast.md).
 
 [`getVoxelColliders`](getVoxelColliders.md) · [`getBodyVoxelGrids`](getBodyVoxelGrids.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`raycast`](../collision/raycast.md)
 
@@ -153,6 +153,6 @@ See [`getVoxelColliders`](getVoxelColliders.md) for the reverse operation, [`get
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/voxels.ts#L225)
+- Source [`functions/src/world/voxels.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L225)
 
 <!-- END GENERATED -->

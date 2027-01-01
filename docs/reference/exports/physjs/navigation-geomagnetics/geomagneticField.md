@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/geomagnetic.ts:76`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/geomagnetic.ts#L76)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/geomagnetic.ts:76`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/geomagnetic.ts#L76)
 
 **Usage**
 
@@ -145,6 +145,6 @@ See [`readGeomagneticField`](readGeomagneticField.md) to sample Earth's field in
 - [Public API index](../../../API.md)
 - [Navigation & Geomagnetics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/geomagnetic.ts#L76`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/geomagnetic.ts#L76)
+- Source [`functions/src/geomagnetic.ts#L76`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/geomagnetic.ts#L76)
 
 <!-- END GENERATED -->

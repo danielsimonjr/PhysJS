@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:661`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/articulated-track.ts#L661)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:661`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L661)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function createArticulatedTrack(world: World, chassis: BodyHandle, config: Artic
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L661`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/articulated-track.ts#L661)
+- Source [`functions/src/articulated-track.ts#L661`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L661)
 
 <!-- END GENERATED -->

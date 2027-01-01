@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/terrain.ts#L161)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/terrain.ts#L161)
 
 **Usage**
 
@@ -311,7 +311,7 @@ RangeError: triangle is a 3-D shape; this world is 2-D
 
 ## See Also
 
-See [`addTriangleMesh`](addTriangleMesh.md) to attach the faces and keep a binding, [`setTriangleMeshVertices`](setTriangleMeshVertices.md) to move the vertices of a bound mesh, [`heightfield`](heightfield.md) and [`chain2d`](chain2d.md) for the other terrain builders, [`setTerrainGeometry`](setTerrainGeometry.md) to replace the geometry of live terrain faces, and [`addColliders`](addColliders.md) for the atomic attach call.
+See [`addTriangleMesh`](addTriangleMesh.md) to attach the faces and keep a binding, [`setTriangleMeshVertices`](setTriangleMeshVertices.md) to move the vertices of a bound mesh, [`heightfield`](heightfield.md) and [`chain2d`](chain2d.md) for the other terrain builders, [`setTerrainGeometry`](setTerrainGeometry.md) to replace the geometry of live terrain faces, and [`addColliders`](../world/addColliders.md) for the atomic attach call.
 
 [`addTriangleMesh`](addTriangleMesh.md) · [`heightfield`](heightfield.md) · [`chain2d`](chain2d.md) · [`setTerrainGeometry`](setTerrainGeometry.md) · [`setTriangleMeshVertices`](setTriangleMeshVertices.md) · [`addColliders`](../world/addColliders.md)
 
@@ -320,6 +320,6 @@ See [`addTriangleMesh`](addTriangleMesh.md) to attach the faces and keep a bindi
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/terrain.ts#L161)
+- Source [`functions/src/collision/terrain.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/terrain.ts#L161)
 
 <!-- END GENERATED -->

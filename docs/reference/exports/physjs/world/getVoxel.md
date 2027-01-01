@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:241`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/voxels.ts#L241)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:241`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L241)
 
 **Usage**
 
@@ -145,7 +145,7 @@ console.log(result);
 
 ## See Also
 
-See [`setVoxel`](setVoxel.md) to change one cell, [`setVoxels`](setVoxels.md) for many cells, [`getVoxelGrid`](getVoxelGrid.md) for the complete list of cells, and [`localPoint`](localPoint.md).
+See [`setVoxel`](setVoxel.md) to change one cell, [`setVoxels`](setVoxels.md) for many cells, [`getVoxelGrid`](getVoxelGrid.md) for the complete list of cells, and [`localPoint`](../dynamics/localPoint.md).
 
 [`setVoxel`](setVoxel.md) · [`setVoxels`](setVoxels.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`localPoint`](../dynamics/localPoint.md)
 
@@ -154,6 +154,6 @@ See [`setVoxel`](setVoxel.md) to change one cell, [`setVoxels`](setVoxels.md) fo
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L241`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/voxels.ts#L241)
+- Source [`functions/src/world/voxels.ts#L241`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L241)
 
 <!-- END GENERATED -->

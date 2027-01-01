@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-links.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-links.ts#L20)
 
 **Usage**
 
@@ -53,13 +53,13 @@ interface HydraulicLink<Drive extends number | string = number>
 
 ## See Also
 
-[`HydraulicLinkReport`](HydraulicLinkReport.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`getHydraulicMotion`](getHydraulicMotion.md) · [`HydraulicAttachment`](HydraulicAttachment.md) · [`HydraulicCircuit`](HydraulicCircuit.md) · [`HydraulicDrive`](HydraulicDrive.md)
+[`HydraulicLinkReport`](HydraulicLinkReport.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`darcyFrictionFactor`](darcyFrictionFactor.md) · [`effectiveBulkModulus`](effectiveBulkModulus.md) · [`effectiveViscosity`](effectiveViscosity.md) · [`getHydraulicMotion`](getHydraulicMotion.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-links.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-links.ts#L18)
+- Source [`functions/src/hydraulic-links.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-links.ts#L20)
 
 <!-- END GENERATED -->

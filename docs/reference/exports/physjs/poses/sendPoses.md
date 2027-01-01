@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/poses.ts#L83)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/poses.ts#L83)
 
 **Usage**
 
@@ -150,6 +150,6 @@ See [`receivePoses`](receivePoses.md) to decode and validate incoming frames, [`
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/poses.ts#L83)
+- Source [`functions/src/poses.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/poses.ts#L83)
 
 <!-- END GENERATED -->

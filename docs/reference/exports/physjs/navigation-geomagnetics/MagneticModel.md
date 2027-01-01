@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/geomagnetic.ts:16`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/geomagnetic.ts#L16)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/geomagnetic.ts:16`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/geomagnetic.ts#L16)
 
 **Usage**
 
@@ -40,6 +40,6 @@ type MagneticModel =
 - [Public API index](../../../API.md)
 - [Navigation & Geomagnetics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/geomagnetic.ts#L16`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/geomagnetic.ts#L16)
+- Source [`functions/src/geomagnetic.ts#L16`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/geomagnetic.ts#L16)
 
 <!-- END GENERATED -->

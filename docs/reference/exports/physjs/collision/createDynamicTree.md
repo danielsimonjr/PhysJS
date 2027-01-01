@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:195`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/dynamic-tree.ts#L195)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:195`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L195)
 
 **Usage**
 
@@ -352,7 +352,7 @@ console.log(counts);
 
 ## See Also
 
-See [`DynamicTree`](DynamicTree.md) for the interface of the returned index, [`aabbOverlap`](aabbOverlap.md) for the inclusive overlap test behind `query`, [`TreeHit`](TreeHit.md) for the result shape of `cast`, and [`createWorld`](createWorld.md) for the broadphase option that selects this structure.
+See [`DynamicTree`](DynamicTree.md) for the interface of the returned index, [`aabbOverlap`](aabbOverlap.md) for the inclusive overlap test behind `query`, [`TreeHit`](TreeHit.md) for the result shape of `cast`, and [`createWorld`](../world/createWorld.md) for the broadphase option that selects this structure.
 
 [`DynamicTree`](DynamicTree.md) · [`aabbOverlap`](aabbOverlap.md) · [`TreeHit`](TreeHit.md) · [`createWorld`](../world/createWorld.md)
 
@@ -361,6 +361,6 @@ See [`DynamicTree`](DynamicTree.md) for the interface of the returned index, [`a
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/dynamic-tree.ts#L195`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/dynamic-tree.ts#L195)
+- Source [`functions/src/collision/dynamic-tree.ts#L195`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L195)
 
 <!-- END GENERATED -->

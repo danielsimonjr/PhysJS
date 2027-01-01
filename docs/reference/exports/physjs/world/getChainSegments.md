@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:99`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/chains.ts#L99)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:99`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L99)
 
 **Usage**
 
@@ -153,6 +153,6 @@ See [`getParentChain`](getParentChain.md), [`getChain`](getChain.md) for the ver
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L99`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/chains.ts#L99)
+- Source [`functions/src/world/chains.ts#L99`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L99)
 
 <!-- END GENERATED -->

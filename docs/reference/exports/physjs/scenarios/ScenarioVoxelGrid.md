@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:116`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/scenario.ts#L116)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:116`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L116)
 
 **Usage**
 
@@ -26,7 +26,7 @@ import type { ScenarioVoxelGrid } from '@danielsimonjr/physjs';
 
 - `id` names the grid in its asset. `cells` holds cell indices, and `voxelSize` is the size of one cell in metres for each axis.
 - `neighbors` lists the IDs of adjacent grids on the same instance. The list cannot have duplicates.
-- The other fields are those of [`VoxelOptions`](VoxelOptions.md). `createScenario` passes them to `addVoxelGrid`.
+- The other fields are those of [`VoxelOptions`](../world/VoxelOptions.md). `createScenario` passes them to `addVoxelGrid`.
 - The type accepts `userMaterialId`, but `createScenario` and `loadScenario` throw a `TypeError` when a grid has it, because `addVoxelGrid` does not support it.
 
 ### TypeScript signatures
@@ -70,7 +70,7 @@ interface ScenarioVoxelGrid
 <a id="member-surfacevelocity"></a>
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-usermaterialid"></a>
 - `readonly userMaterialId?: number` — Not supported here at run time. The type gets this field from `ColliderDescriptor`, but `createScenario` and `loadScenario` throw a `TypeError` when it is present.
 <a id="member-contactskin"></a>
@@ -218,7 +218,7 @@ createScenario throws a TypeError
 
 ## See Also
 
-See [`createScenario`](createScenario.md) and [`loadScenario`](loadScenario.md), [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) for the handle, and [`VoxelOptions`](VoxelOptions.md) for the settings.
+See [`createScenario`](createScenario.md) and [`loadScenario`](loadScenario.md), [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) for the handle, and [`VoxelOptions`](../world/VoxelOptions.md) for the settings.
 
 [`createScenario`](createScenario.md) · [`loadScenario`](loadScenario.md) · [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) · [`VoxelOptions`](../world/VoxelOptions.md)
 
@@ -227,6 +227,6 @@ See [`createScenario`](createScenario.md) and [`loadScenario`](loadScenario.md),
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L116`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/scenario.ts#L116)
+- Source [`functions/src/scenario.ts#L116`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/scenario.ts#L116)
 
 <!-- END GENERATED -->

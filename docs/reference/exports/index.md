@@ -1,9 +1,9 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: 9482e6462a2e5c962f5d82d0914258fcdd13efaa -->
+<!-- source-ref: 72095b66a3dab1e6a152000e201644c4bb0faec0 -->
 
-Public API reference for **@danielsimonjr/physjs** (2110 exports across 32 categories; 1786 documented, 324 unverified).
+Public API reference for **@danielsimonjr/physjs** (2118 exports across 32 categories; 1794 documented, 324 unverified).
 
 ## Install
 
@@ -31,7 +31,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Diagnostics](physjs/diagnostics/index.md) | 14 |
 | [Dynamics](physjs/dynamics/index.md) | 78 |
 | [FMI](physjs/fmi/index.md) | 75 |
-| [Hydraulics](physjs/hydraulics/index.md) | 33 |
+| [Hydraulics](physjs/hydraulics/index.md) | 41 |
 | [Instruments & Sensors](physjs/instruments-sensors/index.md) | 17 |
 | [Joints](physjs/joints/index.md) | 88 |
 | [Multibody](physjs/multibody/index.md) | 75 |

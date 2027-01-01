@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-joint-image.ts#L15)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-joint-image.ts#L15)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface BoxJointState
 <a id="member-settings"></a>
 - `readonly settings?: BoxJointSettings` — *Unverified: no doc comment*
 <a id="member-nativereaction"></a>
-- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?...` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
+- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?: number; readonly springForce?: number; }` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
 <a id="member-bearingframes"></a>
 - `readonly bearingFrames?: readonly number[]` — Ordered Box3D diagnostic state. Prepared world joint frames for the two bearings.
 <a id="member-weldimpulses"></a>
@@ -72,6 +72,6 @@ interface BoxJointState
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/box-joint-image.ts#L15)
+- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-joint-image.ts#L15)
 
 <!-- END GENERATED -->

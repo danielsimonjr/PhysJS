@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:149`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L149)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:149`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L149)
 
 **Usage**
 
@@ -142,7 +142,7 @@ TypeError: gravity must be an array of 2 numbers; got [0,-10,0]
 
 ## See Also
 
-See [`setGravityScale`](setGravityScale.md) for one body, [`createWorld`](createWorld.md) for the first value, and [`setPersistentLoad`](setPersistentLoad.md) for a constant force on one body.
+See [`setGravityScale`](setGravityScale.md) for one body, [`createWorld`](createWorld.md) for the first value, and [`setPersistentLoad`](../dynamics/setPersistentLoad.md) for a constant force on one body.
 
 [`setGravityScale`](setGravityScale.md) · [`createWorld`](createWorld.md) · [`setPersistentLoad`](../dynamics/setPersistentLoad.md)
 
@@ -151,6 +151,6 @@ See [`setGravityScale`](setGravityScale.md) for one body, [`createWorld`](create
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L149`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L149)
+- Source [`functions/src/world/mobility.ts#L149`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L149)
 
 <!-- END GENERATED -->

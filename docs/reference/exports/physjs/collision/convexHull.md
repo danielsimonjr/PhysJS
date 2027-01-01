@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shapes.ts#L163)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L163)
 
 **Usage**
 
@@ -307,7 +307,7 @@ RangeError: convexHull requires at least four noncoplanar points
 
 ## See Also
 
-See [`convexPolygon`](convexPolygon.md) for the 2-D counterpart, [`roundedConvexHull`](roundedConvexHull.md) for a sphere-swept hull, [`frustumHull`](frustumHull.md) for a hull from a view frustum, [`principalCompound`](principalCompound.md) for hulls with other principal axes, [`validateShape`](validateShape.md) for standalone shape checks, and [`addCollider`](addCollider.md) for insertion.
+See [`convexPolygon`](convexPolygon.md) for the 2-D counterpart, [`roundedConvexHull`](roundedConvexHull.md) for a sphere-swept hull, [`frustumHull`](frustumHull.md) for a hull from a view frustum, [`principalCompound`](../world/principalCompound.md) for hulls with other principal axes, [`validateShape`](validateShape.md) for standalone shape checks, and [`addCollider`](../world/addCollider.md) for insertion.
 
 [`convexPolygon`](convexPolygon.md) · [`roundedConvexHull`](roundedConvexHull.md) · [`frustumHull`](frustumHull.md) · [`principalCompound`](../world/principalCompound.md) · [`validateShape`](validateShape.md) · [`addCollider`](../world/addCollider.md)
 
@@ -316,6 +316,6 @@ See [`convexPolygon`](convexPolygon.md) for the 2-D counterpart, [`roundedConvex
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shapes.ts#L163)
+- Source [`functions/src/collision/shapes.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L163)
 
 <!-- END GENERATED -->

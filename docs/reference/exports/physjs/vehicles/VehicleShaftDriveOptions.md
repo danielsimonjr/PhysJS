@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-shafts.ts#L47)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:47`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L47)
 
 **Usage**
 
@@ -47,7 +47,7 @@ interface VehicleShaftDriveOptions
 <a id="member-losscurve"></a>
 - `readonly lossCurve?: readonly NumericInput[]` — Engine braking map [rad/s, nonpositive N m].
 <a id="member-governor"></a>
-- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTim...` — *Unverified: no doc comment*
+- `readonly governor?: { readonly starterTorque: number; readonly starterSpeed: number; readonly fireSpeed: number; readonly stallSpeed: number; readonly idleSpeed: number; readonly idleGain: number; readonly responseTime: number; readonly cutoffSpeed?: number; }` — *Unverified: no doc comment*
 <a id="member-converter"></a>
 - `readonly converter: TorqueConverterMap` — *Unverified: no doc comment*
 <a id="member-oilcirculation"></a>
@@ -68,6 +68,6 @@ interface VehicleShaftDriveOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-shafts.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-shafts.ts#L47)
+- Source [`functions/src/vehicle-shafts.ts#L47`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L47)
 
 <!-- END GENERATED -->

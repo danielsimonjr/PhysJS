@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L285)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L285)
 
 **Usage**
 
@@ -119,7 +119,7 @@ console.log(fromA, live);
 
 ## See Also
 
-See [`bodyHandles`](bodyHandles.md) for all live handles, [`bodyCount`](bodyCount.md), [`addBody`](addBody.md) and [`removeBody`](removeBody.md).
+See [`bodyHandles`](../dynamics/bodyHandles.md) for all live handles, [`bodyCount`](bodyCount.md), [`addBody`](addBody.md) and [`removeBody`](removeBody.md).
 
 [`bodyHandles`](../dynamics/bodyHandles.md) · [`bodyCount`](bodyCount.md) · [`addBody`](addBody.md) · [`removeBody`](removeBody.md)
 
@@ -128,6 +128,6 @@ See [`bodyHandles`](bodyHandles.md) for all live handles, [`bodyCount`](bodyCoun
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L285)
+- Source [`functions/src/world/bodies.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L285)
 
 <!-- END GENERATED -->

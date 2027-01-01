@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:113`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/ray-vehicle.ts#L113)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:113`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L113)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface RayVehicleWheel
 ## Public Members
 
 <a id="member-options"></a>
-- `options: { maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; frictionSlip: number; sideStiffness: number; steering: number; engineForce: number; brake: number;...` — *Unverified: no doc comment*
+- `options: { maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; frictionSlip: number; sideStiffness: number; steering: number; engineForce: number; brake: number; anchor: number[]; direction: number[]; axle: number[]; restLength: number; radius: number; }` — *Unverified: no doc comment*
 <a id="member-rotation"></a>
 - `rotation: number` — Accumulated rolling angle, radians.
 <a id="member-deltarotation"></a>
@@ -48,6 +48,6 @@ interface RayVehicleWheel
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/ray-vehicle.ts#L113`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/ray-vehicle.ts#L113)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L113`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L113)
 
 <!-- END GENERATED -->

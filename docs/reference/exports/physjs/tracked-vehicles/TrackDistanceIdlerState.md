@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/track-distance-idler.ts#L50)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-distance-idler.ts#L50)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface TrackDistanceIdlerState
 <a id="member-bearing"></a>
 - `readonly bearing: { readonly force: number[]; readonly torque: number[]; }` — *Unverified: no doc comment*
 <a id="member-tensioner"></a>
-- `readonly tensioner: { readonly length: number; readonly speed: number; readonly prescribed: number; readonly distance: number; readonly remaining: number; readonly reaction: readonly number[]; readonly force: number; ...` — *Unverified: no doc comment*
+- `readonly tensioner: { readonly length: number; readonly speed: number; readonly prescribed: number; readonly distance: number; readonly remaining: number; readonly reaction: readonly number[]; readonly force: number; readonly carrierTorque: number; readonly armTorque: number; }` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -54,6 +54,6 @@ interface TrackDistanceIdlerState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-distance-idler.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/track-distance-idler.ts#L50)
+- Source [`functions/src/track-distance-idler.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-distance-idler.ts#L50)
 
 <!-- END GENERATED -->

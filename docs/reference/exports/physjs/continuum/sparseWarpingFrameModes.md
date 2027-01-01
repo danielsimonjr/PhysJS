@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:610`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/warping-frame.ts#L610)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:610`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L610)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function sparseWarpingFrameModes(frame: SparseWarpingFrame, count: number, optio
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L610`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/warping-frame.ts#L610)
+- Source [`functions/src/continuum/warping-frame.ts#L610`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L610)
 
 <!-- END GENERATED -->

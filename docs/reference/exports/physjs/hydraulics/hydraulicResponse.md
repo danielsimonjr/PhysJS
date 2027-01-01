@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulics.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:336`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L336)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { hydraulicResponse } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function hydraulicResponse(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion): { force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
+function hydraulicResponse(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion): { cavitating: boolean[]; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function hydraulicResponse(options: HydraulicOptions, state: HydraulicState, mot
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulics.ts#L293)
+- Source [`functions/src/hydraulics.ts#L336`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L336)
 
 <!-- END GENERATED -->

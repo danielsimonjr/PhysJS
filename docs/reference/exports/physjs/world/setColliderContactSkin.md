@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:967`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L967)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:967`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L967)
 
 **Usage**
 
@@ -150,7 +150,7 @@ console.log(skins);
 
 ## See Also
 
-See [`getColliderContactSkin`](getColliderContactSkin.md) to read the value, [`findContacts`](findContacts.md) for the contacts, and [`setSensor`](setSensor.md).
+See [`getColliderContactSkin`](getColliderContactSkin.md) to read the value, [`findContacts`](../collision/findContacts.md) for the contacts, and [`setSensor`](setSensor.md).
 
 [`getColliderContactSkin`](getColliderContactSkin.md) · [`findContacts`](../collision/findContacts.md) · [`setSensor`](setSensor.md)
 
@@ -159,6 +159,6 @@ See [`getColliderContactSkin`](getColliderContactSkin.md) to read the value, [`f
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L967`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L967)
+- Source [`functions/src/world/colliders.ts#L967`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L967)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/loads.ts#L54)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/loads.ts#L54)
 
 **Usage**
 
@@ -205,7 +205,7 @@ console.log(w.toFixed(6));
 
 ## See Also
 
-See [`applyForceAtPoint`](applyForceAtPoint.md) for a force with a moment arm, [`applyTorque`](applyTorque.md) for a pure moment, [`applyImpulse`](applyImpulse.md) for an immediate change of velocity, [`setPersistentLoad`](setPersistentLoad.md) for a force that stays, and [`step`](step.md).
+See [`applyForceAtPoint`](applyForceAtPoint.md) for a force with a moment arm, [`applyTorque`](applyTorque.md) for a pure moment, [`applyImpulse`](applyImpulse.md) for an immediate change of velocity, [`setPersistentLoad`](setPersistentLoad.md) for a force that stays, and [`step`](../world/step.md).
 
 [`applyForceAtPoint`](applyForceAtPoint.md) · [`applyTorque`](applyTorque.md) · [`applyImpulse`](applyImpulse.md) · [`setPersistentLoad`](setPersistentLoad.md) · [`step`](../world/step.md)
 
@@ -214,6 +214,6 @@ See [`applyForceAtPoint`](applyForceAtPoint.md) for a force with a moment arm, [
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/loads.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/loads.ts#L54)
+- Source [`functions/src/dynamics/loads.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/loads.ts#L54)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/warping-frame.ts#L70)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L70)
 
 **Usage**
 
@@ -40,10 +40,10 @@ interface WarpingBeamElement
 - `readonly warpingMass?: number` — Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia.
 <a id="member-density"></a>
 - `readonly density: number` — *Unverified: no doc comment*
-<a id="member-nodes"></a>
-- `readonly nodes: readonly number[]` — Node indices from the start to the end of the member.
 <a id="member-shear"></a>
 - `readonly shear: number` — *Unverified: no doc comment*
+<a id="member-nodes"></a>
+- `readonly nodes: readonly number[]` — Node indices from the start to the end of the member.
 <a id="member-young"></a>
 - `readonly young: number` — Young's modulus and shear modulus, in Pa.
 <a id="member-area"></a>
@@ -98,6 +98,6 @@ interface WarpingBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/warping-frame.ts#L70)
+- Source [`functions/src/continuum/warping-frame.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L70)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:216`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L216)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:216`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L216)
 
 **Usage**
 
@@ -118,7 +118,7 @@ console.log(states);
 
 ## See Also
 
-See [`setBodyEnabled`](setBodyEnabled.md) to change the state, [`isSleeping`](isSleeping.md) for sleep, and [`setColliderEnabled`](setColliderEnabled.md).
+See [`setBodyEnabled`](setBodyEnabled.md) to change the state, [`isSleeping`](../dynamics/isSleeping.md) for sleep, and [`setColliderEnabled`](setColliderEnabled.md).
 
 [`setBodyEnabled`](setBodyEnabled.md) · [`isSleeping`](../dynamics/isSleeping.md) · [`setColliderEnabled`](setColliderEnabled.md)
 
@@ -127,6 +127,6 @@ See [`setBodyEnabled`](setBodyEnabled.md) to change the state, [`isSleeping`](is
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L216`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L216)
+- Source [`functions/src/world/bodies.ts#L216`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L216)
 
 <!-- END GENERATED -->

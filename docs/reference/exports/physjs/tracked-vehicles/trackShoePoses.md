@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:263`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/tracks.ts#L263)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:263`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L263)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function trackShoePoses(vehicle: TrackedVehicle, side: TrackSide): TrackShoePose
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tracks.ts#L263`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/tracks.ts#L263)
+- Source [`functions/src/tracks.ts#L263`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tracks.ts#L263)
 
 <!-- END GENERATED -->

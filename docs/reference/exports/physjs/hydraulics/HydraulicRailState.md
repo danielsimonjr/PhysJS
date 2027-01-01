@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-rail.ts#L44)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L67)
 
 **Usage**
 
@@ -38,6 +38,8 @@ interface HydraulicRailState
 - `readonly pressure: number` — Instantaneous supply-line pressure in Pa.
 <a id="member-hose"></a>
 - `readonly hose?: HydraulicHoseState` — Initial default is uniform rail pressure and zero hose flow.
+<a id="member-thermal"></a>
+- `readonly thermal?: HydraulicThermalState` — Restartable lumped fluid thermal state (present when thermal options are configured).
 
 ## See Also
 
@@ -48,6 +50,6 @@ interface HydraulicRailState
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-rail.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-rail.ts#L44)
+- Source [`functions/src/hydraulic-rail.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L67)
 
 <!-- END GENERATED -->

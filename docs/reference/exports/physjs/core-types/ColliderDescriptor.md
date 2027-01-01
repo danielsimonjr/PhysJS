@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/types/collider.ts#L112)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
 
 **Usage**
 
@@ -59,7 +59,7 @@ interface ColliderDescriptor
 <a id="member-userdata"></a>
 - `readonly userData?: unknown` — Optional application metadata associated with this collider.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-onesided"></a>
 - `readonly oneSided?: boolean` — For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)).
 <a id="member-cornerpolicy"></a>
@@ -110,6 +110,6 @@ interface ColliderDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/types/collider.ts#L112)
+- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:202`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L202)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:202`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L202)
 
 **Usage**
 
@@ -162,7 +162,7 @@ console.log(v);
 
 ## See Also
 
-See [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyDrag`](applyDrag.md) for the resistance of the fluid, and [`setGravity`](setGravity.md) for the gravity of the world.
+See [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyDrag`](applyDrag.md) for the resistance of the fluid, and [`setGravity`](../world/setGravity.md) for the gravity of the world.
 
 [`applyForceAtPoint`](applyForceAtPoint.md) · [`applyDrag`](applyDrag.md) · [`setGravity`](../world/setGravity.md)
 
@@ -171,6 +171,6 @@ See [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyDrag`](appl
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L202`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L202)
+- Source [`functions/src/dynamics/actions.ts#L202`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L202)
 
 <!-- END GENERATED -->

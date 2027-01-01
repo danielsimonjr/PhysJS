@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1147`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L1147)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1147`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L1147)
 
 **Usage**
 
@@ -137,7 +137,7 @@ console.log(added);
 
 ## See Also
 
-See [`setAdditionalMass`](setAdditionalMass.md) to change the value, [`getMass`](getMass.md) for the total, and [`getBodyMassProperties`](getBodyMassProperties.md).
+See [`setAdditionalMass`](setAdditionalMass.md) to change the value, [`getMass`](getMass.md) for the total, and [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md).
 
 [`setAdditionalMass`](setAdditionalMass.md) · [`getMass`](getMass.md) · [`getBodyMassProperties`](../dynamics/getBodyMassProperties.md)
 
@@ -146,6 +146,6 @@ See [`setAdditionalMass`](setAdditionalMass.md) to change the value, [`getMass`]
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1147`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L1147)
+- Source [`functions/src/world/colliders.ts#L1147`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L1147)
 
 <!-- END GENERATED -->

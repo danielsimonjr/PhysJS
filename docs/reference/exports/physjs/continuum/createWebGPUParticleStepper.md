@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/webgpu.ts:173`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/webgpu.ts#L173)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/webgpu.ts:173`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/webgpu.ts#L173)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function createWebGPUParticleStepper(device: ParticleDevice): Promise<(state: St
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/webgpu.ts#L173`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/webgpu.ts#L173)
+- Source [`functions/src/continuum/webgpu.ts#L173`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/webgpu.ts#L173)
 
 <!-- END GENERATED -->

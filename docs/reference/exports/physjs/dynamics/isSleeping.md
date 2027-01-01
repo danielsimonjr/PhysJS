@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/sleep.ts:166`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/sleep.ts#L166)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/sleep.ts:166`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/sleep.ts#L166)
 
 **Usage**
 
@@ -141,7 +141,7 @@ console.log(states);
 
 ## See Also
 
-See [`sleepBody`](sleepBody.md) and [`wakeBody`](wakeBody.md) to change the state, [`setBodySolverOptions`](setBodySolverOptions.md) for the limits, and [`drainEvents`](drainEvents.md) for the events.
+See [`sleepBody`](../world/sleepBody.md) and [`wakeBody`](wakeBody.md) to change the state, [`setBodySolverOptions`](../world/setBodySolverOptions.md) for the limits, and [`drainEvents`](../world/drainEvents.md) for the events.
 
 [`sleepBody`](../world/sleepBody.md) · [`wakeBody`](wakeBody.md) · [`setBodySolverOptions`](../world/setBodySolverOptions.md) · [`drainEvents`](../world/drainEvents.md)
 
@@ -150,6 +150,6 @@ See [`sleepBody`](sleepBody.md) and [`wakeBody`](wakeBody.md) to change the stat
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/sleep.ts#L166`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/sleep.ts#L166)
+- Source [`functions/src/dynamics/sleep.ts#L166`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/sleep.ts#L166)
 
 <!-- END GENERATED -->

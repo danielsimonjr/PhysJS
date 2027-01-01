@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/catalog/body-types.ts#L27)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/body-types.ts#L27)
 
 **Usage**
 
@@ -34,7 +34,7 @@ import { BODY_TYPES } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-const BODY_TYPES: readonly [{ readonly name: "static"; readonly integrates: false; readonly dynamic: false; }, { readonly name: "dynamic"; readonly integrates: true; readonly dynamic: true; }, { readonly name: "kinematic-position"; readonly integrates: false; readonly dynamic: false; }, { ...; }]
+const BODY_TYPES: readonly [{ readonly name: "static"; readonly integrates: false; readonly dynamic: false; }, { readonly name: "dynamic"; readonly integrates: true; readonly dynamic: true; }, { readonly name: "kinematic-position"; readonly integrates: false; readonly dynamic: false; }, { readonly name: "kinematic-velocity"; readonly integrates: true; readonly dynamic: false; }]
 ```
 
 ## Examples
@@ -118,7 +118,7 @@ TypeError false
 
 ## See Also
 
-See [`addBody`](addBody.md) to make a body of a type, [`getBodyType`](getBodyType.md) and [`setBodyType`](setBodyType.md).
+See [`addBody`](../world/addBody.md) to make a body of a type, [`getBodyType`](../world/getBodyType.md) and [`setBodyType`](../world/setBodyType.md).
 
 [`addBody`](../world/addBody.md) · [`getBodyType`](../world/getBodyType.md) · [`setBodyType`](../world/setBodyType.md)
 
@@ -127,6 +127,6 @@ See [`addBody`](addBody.md) to make a body of a type, [`getBodyType`](getBodyTyp
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/catalog/body-types.ts#L27)
+- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/body-types.ts#L27)
 
 <!-- END GENERATED -->

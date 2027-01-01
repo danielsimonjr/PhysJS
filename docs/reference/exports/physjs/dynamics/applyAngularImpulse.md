@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:133`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L133)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:133`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L133)
 
 **Usage**
 
@@ -267,7 +267,7 @@ console.log(JSON.stringify(result));
 
 ## See Also
 
-See [`applyImpulse`](applyImpulse.md) for an impulse that also changes linear velocity and can act at an offset point, [`applyTorque`](applyTorque.md) for a moment that `step` applies once, [`applyForce`](applyForce.md) for a centre-of-mass force, and [`setAxisLocks`](setAxisLocks.md) for the rotation locks the change respects.
+See [`applyImpulse`](applyImpulse.md) for an impulse that also changes linear velocity and can act at an offset point, [`applyTorque`](applyTorque.md) for a moment that `step` applies once, [`applyForce`](applyForce.md) for a centre-of-mass force, and [`setAxisLocks`](../world/setAxisLocks.md) for the rotation locks the change respects.
 
 [`applyImpulse`](applyImpulse.md) · [`applyTorque`](applyTorque.md) · [`applyForce`](applyForce.md) · [`setAxisLocks`](../world/setAxisLocks.md) · [`step`](../world/step.md)
 
@@ -276,6 +276,6 @@ See [`applyImpulse`](applyImpulse.md) for an impulse that also changes linear ve
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L133`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L133)
+- Source [`functions/src/dynamics/actions.ts#L133`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L133)
 
 <!-- END GENERATED -->

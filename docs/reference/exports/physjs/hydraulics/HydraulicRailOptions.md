@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-rail.ts#L26)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L45)
 
 **Usage**
 
@@ -46,6 +46,10 @@ interface HydraulicRailOptions
 - `readonly hose?: HydraulicHoseOptions` — Distributed hose between the inlet spool and cylinder rail.
 <a id="member-relief"></a>
 - `readonly relief?: HydraulicReliefValve` — Optional one-way pressure relief from rail to tank.
+<a id="member-cavitation"></a>
+- `readonly cavitation?: HydraulicCavitationOptions` — Optional cavitation and entrained-air bulk-modulus model.
+<a id="member-thermal"></a>
+- `readonly thermal?: HydraulicThermalOptions` — Optional lumped fluid thermal balance and viscosity-temperature feedback.
 <a id="member-frequency"></a>
 - `readonly frequency?: number` — Valve bandwidth in Hz, dimensionless spool dead zone, and linear transition pressure in Pa.
 <a id="member-deadzone"></a>
@@ -66,6 +70,6 @@ interface HydraulicRailOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-rail.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/hydraulic-rail.ts#L26)
+- Source [`functions/src/hydraulic-rail.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L45)
 
 <!-- END GENERATED -->

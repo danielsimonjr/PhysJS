@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-shafts.ts#L89)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L89)
 
 **Usage**
 
@@ -33,11 +33,11 @@ interface VehicleShaftTelemetry
 ## Public Members
 
 <a id="member-engine"></a>
-- `readonly engine: { enabled: boolean; command: { throttle: number; ignition: boolean; starter: boolean; }; running: boolean; opening: number; positions: number[]; speeds: number[]; relativeSpeed: number; combustionT...` — *Unverified: no doc comment*
+- `readonly engine: { enabled: boolean; command: { throttle: number; ignition: boolean; starter: boolean; }; running: boolean; opening: number; positions: number[]; speeds: number[]; relativeSpeed: number; combustionTorque: number; starterTorque: number; lossTorque: number; impulses: number[]; torques: number[]; }` — *Unverified: no doc comment*
 <a id="member-converter"></a>
 - `readonly converter: TorqueConverterState` — *Unverified: no doc comment*
 <a id="member-gearbox"></a>
-- `readonly gearbox: { shiftCount: number; slipWork: number; slipSpeed: number; positions: number[]; speeds: number[]; impulses: number[]; torques: number[]; nominalCapacity: number; packs: { availableSynchronizerTorqu...` — *Unverified: no doc comment*
+- `readonly gearbox: { shiftCount: number; slipWork: number; slipSpeed: number; positions: number[]; speeds: number[]; impulses: number[]; torques: number[]; nominalCapacity: number; packs: { availableSynchronizerTorque: number; temperature: number; wear: number; capacityFactor: number; availableLimits: [number, number]; generatedHeat: number; rejectedHeat: number; storedEnergy: number; gear: number; }[]; enabled: boolean; selector: number | "auto"; gear: number; ratio: number; target: number; phase: "neutral" | "engaged" | "releasing" | "selecting" | "synchronizing" | "engaging"; phaseTime: number; capacity: number; }` — *Unverified: no doc comment*
 <a id="member-lockup"></a>
 - `readonly lockup?: ClutchState` — *Unverified: no doc comment*
 <a id="member-roadtorques"></a>
@@ -82,6 +82,6 @@ interface VehicleShaftTelemetry
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-shafts.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/vehicle-shafts.ts#L89)
+- Source [`functions/src/vehicle-shafts.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L89)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1644`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L1644)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1644`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L1644)
 
 **Usage**
 
@@ -144,7 +144,7 @@ console.log(position);
 
 ## See Also
 
-See [`setColliderPoses`](setColliderPoses.md) to move colliders, [`getColliderPlacement`](getColliderPlacement.md) for the pose in the authored body frame, [`shapeDistance`](shapeDistance.md), and [`getCollider`](getCollider.md).
+See [`setColliderPoses`](setColliderPoses.md) to move colliders, [`getColliderPlacement`](getColliderPlacement.md) for the pose in the authored body frame, [`shapeDistance`](../collision/shapeDistance.md), and [`getCollider`](getCollider.md).
 
 [`setColliderPoses`](setColliderPoses.md) · [`getColliderPlacement`](getColliderPlacement.md) · [`shapeDistance`](../collision/shapeDistance.md) · [`getCollider`](getCollider.md)
 
@@ -153,6 +153,6 @@ See [`setColliderPoses`](setColliderPoses.md) to move colliders, [`getColliderPl
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1644`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/colliders.ts#L1644)
+- Source [`functions/src/world/colliders.ts#L1644`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/colliders.ts#L1644)
 
 <!-- END GENERATED -->

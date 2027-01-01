@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:251`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shape-pair.ts#L251)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:251`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shape-pair.ts#L251)
 
 **Usage**
 
@@ -24,7 +24,7 @@ import { shapeContact } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `a` and `b` are `ShapePose` descriptors: a `shape`, a world `position` in metres (default origin) and a `rotation` (`[angle]` in radians about +z in 2-D, or a nonzero `[w, x, y, z]` quaternion in 3-D, which is normalized; default identity). Both shapes may come directly from [`getColliderPose`](getColliderPose.md).
+- `a` and `b` are `ShapePose` descriptors: a `shape`, a world `position` in metres (default origin) and a `rotation` (`[angle]` in radians about +z in 2-D, or a nonzero `[w, x, y, z]` quaternion in 3-D, which is normalized; default identity). Both shapes may come directly from [`getColliderPose`](../world/getColliderPose.md).
 - `prediction` is an inclusive limit in metres. The call computes the pair separation and returns a `ShapeContact` only when `separation <= prediction`; the default `0` admits only touching or penetrating pairs. A larger value also returns pairs with a gap up to that distance.
 - The result carries `distance` in metres (`max(0, separation)`), the signed `separation` in metres (negative for penetration, so the penetration depth is `-separation`), the world `normal` pointing from A toward B, the world witnesses `pointA` and `pointB`, and the same data in each shape's frame: `localPointA`, `localPointB`, `localNormalA` and `localNormalB`. `localNormalA` is `normal` expressed in A's frame, and `localNormalB` is the negation of `normal` expressed in B's frame, so each one points out of its own shape.
 - `options.useRadii` defaults to true. Setting it to false measures the underlying cores with zero radius, e.g. a capsule's centre segment or the centres of two balls. `prediction` then limits the core separation.
@@ -298,7 +298,7 @@ RangeError: two half-spaces have no finite pair of witnesses
 
 ## See Also
 
-See [`shapeDistance`](shapeDistance.md) for the unfiltered distance query, [`castShapePair`](castShapePair.md) and [`timeOfImpact`](timeOfImpact.md) for swept pair queries, [`createSimplexCache`](createSimplexCache.md) for the reusable separating-simplex cache, and [`getColliderPose`](getColliderPose.md) for poses read back from a world.
+See [`shapeDistance`](shapeDistance.md) for the unfiltered distance query, [`castShapePair`](castShapePair.md) and [`timeOfImpact`](timeOfImpact.md) for swept pair queries, [`createSimplexCache`](createSimplexCache.md) for the reusable separating-simplex cache, and [`getColliderPose`](../world/getColliderPose.md) for poses read back from a world.
 
 [`shapeDistance`](shapeDistance.md) · [`castShapePair`](castShapePair.md) · [`timeOfImpact`](timeOfImpact.md) · [`createSimplexCache`](createSimplexCache.md) · [`getColliderPose`](../world/getColliderPose.md)
 
@@ -307,6 +307,6 @@ See [`shapeDistance`](shapeDistance.md) for the unfiltered distance query, [`cas
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L251`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shape-pair.ts#L251)
+- Source [`functions/src/collision/shape-pair.ts#L251`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shape-pair.ts#L251)
 
 <!-- END GENERATED -->

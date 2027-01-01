@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:125`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L125)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:125`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L125)
 
 **Usage**
 
@@ -198,7 +198,7 @@ console.log([fromA, fromB], type);
 
 ## See Also
 
-See [`addCollider`](addCollider.md) to give the body a shape and a mass, [`removeBody`](removeBody.md), [`BODY_TYPES`](BODY_TYPES.md) for the types, and [`createWorld`](createWorld.md).
+See [`addCollider`](addCollider.md) to give the body a shape and a mass, [`removeBody`](removeBody.md), [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) for the types, and [`createWorld`](createWorld.md).
 
 [`addCollider`](addCollider.md) · [`removeBody`](removeBody.md) · [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) · [`createWorld`](createWorld.md)
 
@@ -207,6 +207,6 @@ See [`addCollider`](addCollider.md) to give the body a shape and a mass, [`remov
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L125`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/bodies.ts#L125)
+- Source [`functions/src/world/bodies.ts#L125`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L125)
 
 <!-- END GENERATED -->

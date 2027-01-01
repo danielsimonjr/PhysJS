@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/track-idler.ts#L52)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-idler.ts#L52)
 
 **Usage**
 
@@ -47,7 +47,7 @@ interface TrackIdlerState
 <a id="member-bearing"></a>
 - `readonly bearing: { readonly force: readonly number[]; readonly torque: readonly number[]; }` — Last bearing reaction on the wheel, including any axle motor.
 <a id="member-tensioner"></a>
-- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly da...` — *Unverified: no doc comment*
+- `readonly tensioner: { readonly length: number; readonly speed: number; readonly ratio: number; readonly preload: number; readonly force: number; readonly alongGuide: number; readonly elasticEnergy: number; readonly dampingPower: number; readonly reaction: readonly number[]; }` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -58,6 +58,6 @@ interface TrackIdlerState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-idler.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/track-idler.ts#L52)
+- Source [`functions/src/track-idler.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-idler.ts#L52)
 
 <!-- END GENERATED -->

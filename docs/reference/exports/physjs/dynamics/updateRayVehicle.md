@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:235`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/ray-vehicle.ts#L235)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:235`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L235)
 
 **Usage**
 
@@ -194,7 +194,7 @@ console.log(speeds.map((x) => x.toFixed(6)));
 
 ## See Also
 
-See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehicleWheel.md) for the driver input, [`step`](step.md), and [`applyRayWheel`](applyRayWheel.md) for a wheel that uses forces.
+See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehicleWheel.md) for the driver input, [`step`](../world/step.md), and [`applyRayWheel`](applyRayWheel.md) for a wheel that uses forces.
 
 [`createRayVehicle`](createRayVehicle.md) · [`setRayVehicleWheel`](setRayVehicleWheel.md) · [`step`](../world/step.md) · [`applyRayWheel`](applyRayWheel.md)
 
@@ -203,6 +203,6 @@ See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehi
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/ray-vehicle.ts#L235`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/ray-vehicle.ts#L235)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L235`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L235)
 
 <!-- END GENERATED -->

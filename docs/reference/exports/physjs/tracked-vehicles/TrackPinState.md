@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/articulated-track.ts#L252)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L252)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface TrackPinState
 <a id="member-tension"></a>
 - `readonly tension?: number` — Signed pull on the preceding link along its local −Z, in N (double-pin and band).
 <a id="member-bushing"></a>
-- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly numbe...` — Current deformation and loss of a connected compliant bearing.
+- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly number[]; readonly tilt: number; readonly tiltSpeed: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Current deformation and loss of a connected compliant bearing.
 <a id="member-bending"></a>
 - `readonly bending?: { readonly integration: "implicit" | "sampled"; readonly deflection: number; readonly speed: number; readonly torque: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Live bending state for a connected torsion pin.
 <a id="member-force"></a>
@@ -56,6 +56,6 @@ interface TrackPinState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/articulated-track.ts#L252)
+- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/articulated-track.ts#L252)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:72`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/triangle-shell.ts#L72)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:72`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L72)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type TriangleShellFormulation = 'variational' | 'chrono-10';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L72`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/triangle-shell.ts#L72)
+- Source [`functions/src/continuum/triangle-shell.ts#L72`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L72)
 
 <!-- END GENERATED -->

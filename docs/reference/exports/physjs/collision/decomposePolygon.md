@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L242)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:242`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L242)
 
 **Usage**
 
@@ -292,7 +292,7 @@ RangeError: compound centre of mass must be the body origin; use addColliders or
 
 ## See Also
 
-See [`convexDecomposition`](convexDecomposition.md) for the indexed-segment variant that also accepts nested loops, [`principalCompound`](principalCompound.md) and [`addColliders`](addColliders.md) for the use of the returned parts, and [`decomposeMesh`](decomposeMesh.md) for the 3-D triangle-mesh entry point.
+See [`convexDecomposition`](convexDecomposition.md) for the indexed-segment variant that also accepts nested loops, [`principalCompound`](../world/principalCompound.md) and [`addColliders`](../world/addColliders.md) for the use of the returned parts, and [`decomposeMesh`](decomposeMesh.md) for the 3-D triangle-mesh entry point.
 
 [`convexDecomposition`](convexDecomposition.md) · [`principalCompound`](../world/principalCompound.md) · [`addColliders`](../world/addColliders.md) · [`decomposeMesh`](decomposeMesh.md)
 
@@ -301,6 +301,6 @@ See [`convexDecomposition`](convexDecomposition.md) for the indexed-segment vari
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/decomposition.ts#L242)
+- Source [`functions/src/collision/decomposition.ts#L242`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L242)
 
 <!-- END GENERATED -->

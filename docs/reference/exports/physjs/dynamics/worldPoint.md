@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L25)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L25)
 
 **Usage**
 
@@ -135,7 +135,7 @@ console.log(p);
 
 ## See Also
 
-See [`localPoint`](localPoint.md) for the inverse, [`velocityAtPoint`](velocityAtPoint.md) for the velocity at a world point, [`getPosition`](getPosition.md) for the origin, and [`getBodyOriginPose`](getBodyOriginPose.md) for the authored frame.
+See [`localPoint`](localPoint.md) for the inverse, [`velocityAtPoint`](velocityAtPoint.md) for the velocity at a world point, [`getPosition`](../world/getPosition.md) for the origin, and [`getBodyOriginPose`](../world/getBodyOriginPose.md) for the authored frame.
 
 [`localPoint`](localPoint.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`getPosition`](../world/getPosition.md) · [`getBodyOriginPose`](../world/getBodyOriginPose.md)
 
@@ -144,6 +144,6 @@ See [`localPoint`](localPoint.md) for the inverse, [`velocityAtPoint`](velocityA
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/dynamics/actions.ts#L25)
+- Source [`functions/src/dynamics/actions.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/actions.ts#L25)
 
 <!-- END GENERATED -->

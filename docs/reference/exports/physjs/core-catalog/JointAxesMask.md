@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/catalog/joints.ts#L13)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/joints.ts#L13)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const JointAxesMask: { readonly LinX: 1; readonly LinY: 2; readonly LinZ: 4; rea
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/core/src/catalog/joints.ts#L13)
+- Source [`core/src/catalog/joints.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/joints.ts#L13)
 
 <!-- END GENERATED -->

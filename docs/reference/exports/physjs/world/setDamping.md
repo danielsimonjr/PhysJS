@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:305`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L305)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:305`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L305)
 
 **Usage**
 
@@ -147,7 +147,7 @@ console.log(v);
 
 ## See Also
 
-See [`applyDrag`](applyDrag.md) for a quadratic drag, [`addBody`](addBody.md) for the first values, and [`step`](step.md).
+See [`applyDrag`](../dynamics/applyDrag.md) for a quadratic drag, [`addBody`](addBody.md) for the first values, and [`step`](step.md).
 
 [`applyDrag`](../dynamics/applyDrag.md) · [`addBody`](addBody.md) · [`step`](step.md)
 
@@ -156,6 +156,6 @@ See [`applyDrag`](applyDrag.md) for a quadratic drag, [`addBody`](addBody.md) fo
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L305`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/mobility.ts#L305)
+- Source [`functions/src/world/mobility.ts#L305`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L305)
 
 <!-- END GENERATED -->

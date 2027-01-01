@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/contact-simplex.ts#L74)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/contact-simplex.ts#L74)
 
 **Usage**
 
@@ -226,7 +226,7 @@ true 0 0 0
 
 ## See Also
 
-See [`setContactSimplexCaching`](setContactSimplexCaching.md) for the setter that turns the flag on and deletes the recorded state when turned off, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters of the last contact pass, which are 0 while the flag is off, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](createWorld.md) for setting the option at construction.
+See [`setContactSimplexCaching`](setContactSimplexCaching.md) for the setter that turns the flag on and deletes the recorded state when turned off, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters of the last contact pass, which are 0 while the flag is off, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](../world/createWorld.md) for setting the option at construction.
 
 [`setContactSimplexCaching`](setContactSimplexCaching.md) · [`getContactSimplexStats`](getContactSimplexStats.md) · [`createContactSimplexCache`](createContactSimplexCache.md) · [`createWorld`](../world/createWorld.md)
 
@@ -235,6 +235,6 @@ See [`setContactSimplexCaching`](setContactSimplexCaching.md) for the setter tha
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/contact-simplex.ts#L74)
+- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/contact-simplex.ts#L74)
 
 <!-- END GENERATED -->

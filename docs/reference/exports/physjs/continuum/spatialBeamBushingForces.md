@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:332`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/beam-bushing.ts#L332)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-bushing.ts:332`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L332)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function spatialBeamBushingForces(s: Model, u?: Float64Array<ArrayBufferLike>, q
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-bushing.ts#L332`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/beam-bushing.ts#L332)
+- Source [`functions/src/continuum/beam-bushing.ts#L332`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-bushing.ts#L332)
 
 <!-- END GENERATED -->

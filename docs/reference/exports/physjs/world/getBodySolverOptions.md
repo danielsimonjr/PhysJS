@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/body-solver.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/body-solver.ts#L35)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/body-solver.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/body-solver.ts#L35)
 
 **Usage**
 
@@ -135,7 +135,7 @@ console.log(dominanceGroup);
 
 ## See Also
 
-See [`setBodySolverOptions`](setBodySolverOptions.md) to change the options, [`createWorld`](createWorld.md) for the world options, and [`isSleeping`](isSleeping.md).
+See [`setBodySolverOptions`](setBodySolverOptions.md) to change the options, [`createWorld`](createWorld.md) for the world options, and [`isSleeping`](../dynamics/isSleeping.md).
 
 [`setBodySolverOptions`](setBodySolverOptions.md) · [`createWorld`](createWorld.md) · [`isSleeping`](../dynamics/isSleeping.md)
 
@@ -144,6 +144,6 @@ See [`setBodySolverOptions`](setBodySolverOptions.md) to change the options, [`c
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/body-solver.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/world/body-solver.ts#L35)
+- Source [`functions/src/world/body-solver.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/body-solver.ts#L35)
 
 <!-- END GENERATED -->

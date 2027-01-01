@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shapes.ts#L84)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L84)
 
 **Usage**
 
@@ -259,7 +259,7 @@ RangeError: invalid rounded hull mass properties
 
 ## See Also
 
-See [`roundedTriangle`](roundedTriangle.md) for the dedicated solid triangle on three vertices, [`roundedPolygon`](roundedPolygon.md) for the disc-swept 2-D polygon, [`validateShape`](validateShape.md) for standalone shape checks, [`addCollider`](addCollider.md) for insertion, and [`raycast`](raycast.md) for queries against the swept surface.
+See [`roundedTriangle`](roundedTriangle.md) for the dedicated solid triangle on three vertices, [`roundedPolygon`](roundedPolygon.md) for the disc-swept 2-D polygon, [`validateShape`](validateShape.md) for standalone shape checks, [`addCollider`](../world/addCollider.md) for insertion, and [`raycast`](raycast.md) for queries against the swept surface.
 
 [`roundedTriangle`](roundedTriangle.md) · [`roundedPolygon`](roundedPolygon.md) · [`validateShape`](validateShape.md) · [`addCollider`](../world/addCollider.md) · [`raycast`](raycast.md)
 
@@ -268,6 +268,6 @@ See [`roundedTriangle`](roundedTriangle.md) for the dedicated solid triangle on 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/collision/shapes.ts#L84)
+- Source [`functions/src/collision/shapes.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L84)
 
 <!-- END GENERATED -->

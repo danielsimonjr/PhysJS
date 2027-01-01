@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/sparse-modes.ts#L7)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-modes.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/sparse-modes.ts#L7)
 
 **Usage**
 
@@ -41,7 +41,7 @@ interface SparseModeOptions
 <a id="member-absolutetolerance"></a>
 - `readonly absoluteTolerance?: number` — Residual scaled by the inverse square root of the mass diagonal, in 1/s². Defaults to 128 times machine epsilon times the matrix infinity norm.
 <a id="member-preconditioner"></a>
-- `readonly preconditioner?: "ic0" | "jacobi" | "none"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
+- `readonly preconditioner?: "none" | "ic0" | "jacobi"` — Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning.
 
 ## See Also
 
@@ -52,6 +52,6 @@ interface SparseModeOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-modes.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/9482e6462a2e5c962f5d82d0914258fcdd13efaa/functions/src/continuum/sparse-modes.ts#L7)
+- Source [`functions/src/continuum/sparse-modes.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/sparse-modes.ts#L7)
 
 <!-- END GENERATED -->

@@ -301,6 +301,37 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
     }
   });
 
+  it('keeps the slope limits on two planes in either order', () => {
+    const touching = (...normals: number[][]) =>
+      normals.map((normal) => ({ normal, position: normal.map((x) => -0.51 * x) }));
+    const both = <T>(planes: T[]) => [planes, planes.slice().reverse()];
+
+    // An 84 degree face and an overhang must not lift a horizontal push.
+    const steep = touching(
+      unitVec([-0.5, -Math.SQRT1_2, 0.5]),
+      unitVec([-Math.sqrt(0.99), 0.1, 0])
+    );
+    for (const order of both(steep)) {
+      const move = moveCharacter(halfSpaces(3, ...order), ball, [0, 0, 0], [1, 0, 0.4], {
+        skin: 0.01,
+      });
+      expect(move.translation[1]!).toBeLessThan(1e-6);
+      expect(move.translation[0]!).toBeLessThan(1e-6);
+    }
+
+    // A push along a 30 degree slope under an overhang must not slide down.
+    const gentle = touching([0.5, Math.sqrt(0.75), 0], [0, -0.6, -0.8]);
+    for (const order of both(gentle)) {
+      const world = halfSpaces(3, ...order);
+      const options = { skin: 0.01, minSlideSlope: Math.PI / 4 };
+      const held = moveCharacter(world, ball, [0, 0, 0], [0, -0.2, 1], options);
+      expect(held.translation[1]!).toBeGreaterThan(-1e-6);
+      // A requested downhill step still moves.
+      const down = moveCharacter(world, ball, [0, 0, 0], [0.5, -0.5, 0], options);
+      expect(down.translation[1]!).toBeLessThan(-0.1);
+    }
+  });
+
   it('projects on two simultaneous planes in either order', () => {
     const planes = [
       [1, 0],

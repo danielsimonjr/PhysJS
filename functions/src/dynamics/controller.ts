@@ -92,6 +92,10 @@ interface SlidePlane {
   readonly normal: number[];
   readonly anchor: number[];
   readonly collider: ShapeHit['collider'];
+  /** Horizontal normal of a face above `maxSlope`. It blocks the push when the motion would climb. */
+  readonly wall?: number[] | undefined;
+  /** Uphill direction of a gentle slope that holds the character by `minSlideSlope`. */
+  readonly uphill?: number[] | undefined;
 }
 
 interface GrazingLift {
@@ -99,6 +103,35 @@ interface GrazingLift {
   readonly point: readonly number[];
   readonly projected: readonly number[];
   readonly lift: number;
+}
+
+/** Project onto the active planes, then apply the slope rules of every plane to the result. */
+function slideOnPlanes(
+  rest: number[],
+  planes: readonly SlidePlane[],
+  up: readonly number[],
+  dims: number
+): { motion: number[]; ruled: boolean } {
+  let active = planes;
+  let motion = projectOntoPlanes(rest, active, dims);
+  let blocked = false,
+    held = false;
+  // Each rule only adds constraints, so each needs to start at most once.
+  for (let pass = 0; pass < 2; pass++) {
+    const rise = dot(motion, up);
+    if (!blocked && rise > COLLISION_DEFAULTS.tolerance && planes.some((pl) => pl.wall)) {
+      blocked = true;
+      active = active.map((pl) => (pl.wall ? { ...pl, normal: pl.wall } : pl));
+    } else if (!held && rise < -1e-7 && planes.some((pl) => pl.uphill)) {
+      held = true;
+      active = [
+        ...active,
+        ...planes.flatMap((pl) => (pl.uphill ? [{ ...pl, normal: pl.uphill }] : [])),
+      ];
+    } else break;
+    motion = projectOntoPlanes(rest, active, dims);
+  }
+  return { motion, ruled: blocked || held };
 }
 
 /** Exact Euclidean projection of `rest` onto the convex cone { v : v . n_k >= 0 }. */
@@ -176,7 +209,8 @@ function orderObliqueContacts(
     const d = directionToLocal(pose, sub(world.dims === 2 ? [...point, 0] : point, pose.position));
     if (world.dims === 2) return dot(d, t1);
     const a = Math.atan2(dot(d, t2), dot(d, t1));
-    return a < 0 ? a + 2 * Math.PI : a;
+    // Rounding must not move a contact on the first tangent to the end of the turn.
+    return a < -1e-9 ? a + 2 * Math.PI : a;
   };
   // Equal keys, not pairwise tolerances, keep the order transitive.
   return contacts
@@ -429,21 +463,14 @@ function proposeCharacter(
       }
     }
     const single = sub(rest, scale(hit.normal, Math.min(0, dot(rest, hit.normal))));
-    let planeNormal: number[] = hit.normal.slice();
-    let steepHorizontal: number[] | undefined;
+    const planeNormal = hit.normal.slice();
+    const horizontal = sub(hit.normal, scale(up, alignment));
     // Steep faces must not turn a horizontal push into uphill motion.
-    if (
-      alignment > 0 &&
-      alignment < walkableLimit &&
-      !jumping &&
-      dot(single, up) > COLLISION_DEFAULTS.tolerance
-    ) {
-      const horizontal = unit(sub(hit.normal, scale(up, alignment)), FLAT_NORMAL_EPS);
-      if (horizontal) {
-        steepHorizontal = horizontal;
-        planeNormal = horizontal;
-      }
-    }
+    const wall =
+      alignment > 0 && alignment < walkableLimit && !jumping
+        ? unit(horizontal, FLAT_NORMAL_EPS)
+        : undefined;
+    const steepHorizontal = dot(single, up) > COLLISION_DEFAULTS.tolerance ? wall : undefined;
     const appliedLen = length(applied);
     const planeCount = activePlanes.length;
     if (appliedLen > planeKeepDist) {
@@ -462,45 +489,32 @@ function proposeCharacter(
         dot(pl.normal, planeNormal) > 1 - 1e-10
     );
     const repeatedZeroHit = existing >= 0 && appliedLen <= 1e-12;
-    if (existing >= 0) {
-      activePlanes[existing] = { normal: planeNormal, anchor: p, collider: hit.collider };
-    } else {
-      activePlanes.push({ normal: planeNormal, anchor: p, collider: hit.collider });
-    }
+    // Suppress only downhill drift caused by pushing into a gentle slope.
+    // A requested downhill step and the independent cross-slope component survive.
+    const push = activePlanes.length > (existing >= 0 ? 1 : 0) ? intent : rest;
+    const uphill =
+      slideSlope > 0 &&
+      alignment > Math.cos(slideSlope) &&
+      length(horizontal) > FLAT_NORMAL_EPS &&
+      dot(push, horizontal) <= 0
+        ? unit(sub(up, scale(hit.normal, alignment)), FLAT_NORMAL_EPS)
+        : undefined;
+    const plane = { normal: planeNormal, anchor: p, collider: hit.collider, wall, uphill };
+    if (existing >= 0) activePlanes[existing] = plane;
+    else activePlanes.push(plane);
     if (activePlanes.length === 1) {
       delta = steepHorizontal
         ? sub(rest, scale(steepHorizontal, Math.min(0, dot(rest, steepHorizontal))))
         : single;
-      // Suppress only downhill drift caused by pushing into a gentle slope.
-      // A requested downhill step and the independent cross-slope component survive.
-      if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
-        const horizontal = sub(hit.normal, scale(up, alignment));
-        if (length(horizontal) > FLAT_NORMAL_EPS) {
-          const downhill = unit(sub(scale(hit.normal, alignment), up), FLAT_NORMAL_EPS);
-          if (downhill && dot(rest, horizontal) <= 0)
-            delta = sub(delta, scale(downhill, dot(delta, downhill)));
-        }
-      }
+      if (uphill && dot(delta, up) < -1e-7) delta = sub(delta, scale(uphill, dot(delta, uphill)));
       // A slope rule can remove more than the plane does. Keep that removal.
       if (delta !== single) intent = delta;
     } else {
       // Project the motion before the earlier planes cut it. The result then does not
       // depend on which of two simultaneous planes the sweep reports first.
-      delta = projectOntoPlanes(intent, activePlanes, world.dims);
-      if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
-        const horizontal = sub(hit.normal, scale(up, alignment));
-        if (length(horizontal) > FLAT_NORMAL_EPS) {
-          const downhill = unit(sub(scale(hit.normal, alignment), up), FLAT_NORMAL_EPS);
-          if (downhill && dot(rest, horizontal) <= 0) {
-            delta = projectOntoPlanes(
-              sub(delta, scale(downhill, dot(delta, downhill))),
-              activePlanes,
-              world.dims
-            );
-            intent = delta;
-          }
-        }
-      }
+      const { motion, ruled } = slideOnPlanes(intent, activePlanes, up, world.dims);
+      delta = motion;
+      if (ruled) intent = delta;
       if (!platformDt && dot(delta, initialDelta) < -1e-9 * Math.max(1, length(initialDelta))) {
         delta = [0, 0, 0];
         intent = delta;

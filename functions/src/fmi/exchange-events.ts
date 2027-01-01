@@ -147,6 +147,10 @@ const SUPPORTED_JOINTS = new Set([
 const POS_CLEAR = 1e-11;
 const VEL_EPS = 1e-9;
 const TOUCH_EPS = 1e-9;
+/** Height above the lowest point of a patch at which a corner still takes an impulse, m. */
+const CORNER_EPS = 1e-6;
+/** Largest position correction of bodies with joints, in metres or radians. */
+const MAX_JOINED_NUDGE = 1e-4;
 const POLY_SHAPES = new Set([
   'box',
   'rectangle',
@@ -250,6 +254,49 @@ function heldDistance(j: JointRecord): number | undefined {
   return j.limits[0] === j.limits[1] ? j.limits[0] : undefined;
 }
 
+/** Whether a joint keeps its two anchors at one point, as the solver does for a zero length. */
+function pinsAnchors(j: JointRecord): boolean {
+  return j.type === 'rope' ? j.restLength === 0 && !(j.stiffness > 0) : heldDistance(j) === 0;
+}
+
+/**
+ * Impulse of two friction rows after one block step. `mobility` is their inverse mass matrix and
+ * `drive` the slip speed that the whole impulse must remove. Inside the Coulomb disk the slip ends.
+ * On its edge the impulse is (mobility + s I)^-1 drive with s >= 0, so it opposes the slip that stays.
+ */
+function diskImpulse(
+  mobility: readonly [number, number, number],
+  drive: readonly [number, number],
+  cap: number
+): [number, number] {
+  if (!(cap > 0)) return [0, 0];
+  const [a, b, d] = mobility;
+  const mean = 0.5 * (a + d),
+    spread = Math.hypot(0.5 * (a - d), b);
+  const turn = 0.5 * Math.atan2(2 * b, a - d);
+  const c = Math.cos(turn),
+    k = Math.sin(turn);
+  const gains = [mean + spread, Math.max(0, mean - spread)];
+  const parts = [c * drive[0] + k * drive[1], c * drive[1] - k * drive[0]];
+  // A direction that cannot move needs no impulse.
+  const free = gains.map((g) => g > 1e-12 * gains[0]!);
+  const at = (s: number) => parts.map((x, i) => (free[i] ? x / (gains[i]! + s) : 0));
+  let local = at(0);
+  if (Math.hypot(...local) > cap) {
+    const size = Math.hypot(...parts.filter((_, i) => free[i]));
+    let low = Math.max(0, size / cap - gains[0]!),
+      high = size / cap;
+    for (let n = 0; n < 100; n++) {
+      const middle = 0.5 * (low + high);
+      if (middle <= low || middle >= high) break;
+      if (Math.hypot(...at(middle)) > cap) low = middle;
+      else high = middle;
+    }
+    local = at(high);
+  }
+  return [c * local[0]! - k * local[1]!, k * local[0]! + c * local[1]!];
+}
+
 /** Whether the outward normal `n` of a contact turns with this solid: a half-space or a flat face. */
 function ownsNormal(solid: Proxy, n: Vec): boolean {
   if (solid.halfSpace) return true;
@@ -327,7 +374,8 @@ export function prepareRigidEvents(
     joints.push(j);
   }
 
-  // No position projection corrects a bilateral joint, so refuse one that starts apart.
+  // No position projection corrects a bilateral joint, so refuse one that starts apart. A large
+  // correction of a stop or rope would pull the joints of its bodies apart, so refuse that too.
   for (const j of joints) {
     if (!entryByBody.get(j.bodyA)?.dynamic && !entryByBody.get(j.bodyB)?.dynamic) continue;
     if (initialError(j) > 1e-6)
@@ -348,28 +396,28 @@ export function prepareRigidEvents(
     const tilt = flat ? 0 : Math.atan2(length(cross(axis, axisB)), dot(axis, axisB));
     const turn = 2 * length(rotationError(j, poseA, poseB).slice(1));
     const angle = jointAngle(j, poseA, poseB, axis);
-    const held = (limits: ArrayLike<number> | undefined, value: number) =>
-      limits && limits[0] === limits[1] ? Math.abs(value - limits[0]!) : 0;
+    const outside = (limits: ArrayLike<number> | undefined, value: number) =>
+      limits ? Math.max(0, limits[0]! - value, value - limits[1]!) : 0;
     switch (j.type) {
       case 'fixed':
         return Math.max(length(sep), turn);
       case 'revolute':
       case 'hinge':
-        return Math.max(length(sep), tilt, held(j.limits, angle));
+        return Math.max(length(sep), tilt, outside(j.limits, angle));
       case 'spherical':
         return length(sep);
       case 'universal':
         return Math.max(length(sep), flat ? 0 : Math.abs(dot(axis, axisB)));
-      case 'distance': {
-        const target = heldDistance(j);
-        return target === undefined ? 0 : Math.abs(length(sep) - target);
-      }
+      case 'distance':
+        return outside(j.limits ?? [j.restLength, j.restLength], length(sep));
+      case 'rope':
+        return j.stiffness > 0 ? 0 : outside([0, j.restLength], length(sep));
       case 'prismatic':
-        return Math.max(off, turn, held(j.limits, along));
+        return Math.max(off, turn, outside(j.limits, along));
       case 'cylindrical':
-        return Math.max(off, tilt, held(j.limits, along), held(j.rotary?.limits, angle));
+        return Math.max(off, tilt, outside(j.limits, along), outside(j.rotary?.limits, angle));
       case 'pointOnLine':
-        return Math.max(off, held(j.limits, along));
+        return Math.max(off, outside(j.limits, along));
       case 'screw':
         return Math.max(
           off,
@@ -405,6 +453,14 @@ export function prepareRigidEvents(
       if (!groupsMatch(cA.collisionGroups, cB.collisionGroups)) continue;
       if (!groupsMatch(cA.solverGroups, cB.solverGroups)) continue;
       if (!acceptsBodyTypes(base, cA, cB)) continue;
+      const dominance = (body: BodyHandle) =>
+        base.solver.bodyOptions?.get(body)?.dominanceGroup ?? 0;
+      if (
+        getBodyType(base, cA.body) === 'dynamic' &&
+        getBodyType(base, cB.body) === 'dynamic' &&
+        dominance(cA.body) !== dominance(cB.body)
+      )
+        throw new TypeError('model exchange does not support contacts of different dominanceGroup');
       checkColliderOptions(cA);
       checkColliderOptions(cB);
       const pair = { colliderA: hA, colliderB: hB };
@@ -443,6 +499,7 @@ export function prepareRigidEvents(
     const entryA = entryByBody.get(j.bodyA);
     const entryB = entryByBody.get(j.bodyB);
     if (j.type === 'rope') {
+      if (pinsAnchors(j)) continue;
       const ind = addIndicator(`event.joint${jIdx}.rope`);
       ropes.push({
         joint: j,
@@ -816,7 +873,8 @@ export function prepareRigidEvents(
     const rows: ConstraintRow[] = [];
     for (const j of joints) {
       // A filter joint carries no force. It only removes its pair from the contacts.
-      if (j.type === 'filter' || j.type === 'spring' || j.type === 'rope') continue;
+      if (j.type === 'filter' || j.type === 'spring') continue;
+      if (j.type === 'rope' && !pinsAnchors(j)) continue;
       const eA = entryByBody.get(j.bodyA);
       const eB = entryByBody.get(j.bodyB);
       const poseA = bodyPose(world, j.bodyA);
@@ -882,7 +940,7 @@ export function prepareRigidEvents(
         }
       } else if (j.type === 'spherical') {
         for (let k = 0; k < dims; k++) pushAnchor(AXES[k]!);
-      } else if (j.type === 'distance' && heldDistance(j) === 0) {
+      } else if ((j.type === 'distance' || j.type === 'rope') && pinsAnchors(j)) {
         for (let k = 0; k < dims; k++) pushAnchor(AXES[k]!);
       } else if (j.type === 'distance' && heldDistance(j) !== undefined) {
         const sep = sub(pB, pA);
@@ -1579,8 +1637,37 @@ export function prepareRigidEvents(
     }
   }
 
+  function turnBody(x: Float64Array, o: number, angle: ArrayLike<number>) {
+    const q = Array.from(x.subarray(o + 3, o + 7));
+    const dq = scale(quaternionMultiply([0, ...Array.from(angle)], q), 0.5);
+    const next = q.map((v, k) => v + dq[k]!);
+    const size = Math.hypot(...next);
+    if (size > 0) for (let k = 0; k < 4; k++) x[o + 3 + k] = next[k]! / size;
+  }
+
+  /** Open a gap by `deltaGap`. Joints of the model move along, so their anchors stay together. */
   function applyPositionNudge(world: World, x: Float64Array, row: ConstraintRow, deltaGap: number) {
     if (Math.abs(deltaGap) <= 0) return;
+    const joined = buildBilateralRows(world, x);
+    const touches = (r: ConstraintRow) =>
+      [r.a, r.b].some((e) => e?.dynamic && (e === row.a || e === row.b));
+    if (joined.some(touches)) {
+      // The linear projection leaves a joint error of the order of deltaGap squared.
+      if (Math.abs(deltaGap) > MAX_JOINED_NUDGE) return;
+      const target: ConstraintRow = { ...row, bias: -deltaGap };
+      const rows = [...joined.map((r) => ({ ...r, bias: 0 })), target];
+      const { deltaAccel: shift } = solveAccelSystem(world, rows, new Float64Array(x.length));
+      // The joints can hold the gap. Then there is nothing to move.
+      if (Math.abs(rowAcc(target, shift) - deltaGap) > 1e-6 * Math.abs(deltaGap)) return;
+      for (const { dynamic, offset: o } of entries) {
+        if (!dynamic) continue;
+        const d = shift.subarray(o + poseWidth, o + stateStride);
+        for (let k = 0; k < dims; k++) x[o + k]! += d[k]!;
+        if (flat) x[o + 2]! += d[2]!;
+        else turnBody(x, o, d.subarray(3, 6));
+      }
+      return;
+    }
     const imA = linInvMass(row.a);
     const imB = linInvMass(row.b);
     const wLinA =
@@ -1602,12 +1689,7 @@ export function prepareRigidEvents(
       x[o + 1]! -= imp * imA[1] * row.lin[1];
       if (!flat) {
         x[o + 2]! -= imp * imA[2] * row.lin[2];
-        const dth = invInertiaMul(world, row.a, scale(row.angA, -imp));
-        const q = Array.from(x.subarray(o + 3, o + 7));
-        const dq = scale(quaternionMultiply([0, ...dth], q), 0.5);
-        const next = q.map((v, k) => v + dq[k]!);
-        const nrm = Math.hypot(...next);
-        if (nrm > 0) for (let k = 0; k < 4; k++) x[o + 3 + k] = next[k]! / nrm;
+        turnBody(x, o, invInertiaMul(world, row.a, scale(row.angA, -imp)));
       } else {
         const dth = invInertiaMul(world, row.a, scale(row.angA, -imp));
         x[o + 2]! += dth[2];
@@ -1619,12 +1701,7 @@ export function prepareRigidEvents(
       x[o + 1]! += imp * imB[1] * row.lin[1];
       if (!flat) {
         x[o + 2]! += imp * imB[2] * row.lin[2];
-        const dth = invInertiaMul(world, row.b, scale(row.angB, imp));
-        const q = Array.from(x.subarray(o + 3, o + 7));
-        const dq = scale(quaternionMultiply([0, ...dth], q), 0.5);
-        const next = q.map((v, k) => v + dq[k]!);
-        const nrm = Math.hypot(...next);
-        if (nrm > 0) for (let k = 0; k < 4; k++) x[o + 3 + k] = next[k]! / nrm;
+        turnBody(x, o, invInertiaMul(world, row.b, scale(row.angB, imp)));
       } else {
         const dth = invInertiaMul(world, row.b, scale(row.angB, imp));
         x[o + 2]! += dth[2];
@@ -1659,11 +1736,6 @@ export function prepareRigidEvents(
     }
 
     const bilateral = buildBilateralRows(world, x);
-    // A position nudge moves only the bodies of its contact. It would pull a joint of these
-    // bodies apart, but joints elsewhere in the model do not matter.
-    const jointed = new Set(bilateral.flatMap(({ a, b }) => [a, b]).filter((e) => e?.dynamic));
-    const canNudge = (pair: ContactPairSpec) =>
-      !jointed.has(pair.entryA) && !jointed.has(pair.entryB);
     const pairEvals = contactPairs.map((p) => evaluateContactPair(world, p, x));
     const stopEvals = stops.map((s) => evaluateStop(world, s, x));
     const ropeEvals = ropes.map((r) => evaluateRope(world, r, x));
@@ -1682,6 +1754,19 @@ export function prepareRigidEvents(
         dot(row.angB, invInertiaMul(world, row.b, row.angB));
       return d > 1e-18 ? 1 / d : 0;
     };
+
+    /** Velocity of row `i` per unit impulse on row `j`. Both act on the same two bodies. */
+    const mobility = (i: ConstraintRow, j: ConstraintRow) =>
+      dot(
+        i.lin,
+        linInvMass(i.a).map((m, k) => m * j.lin[k]!)
+      ) +
+      dot(
+        i.lin,
+        linInvMass(i.b).map((m, k) => m * j.lin[k]!)
+      ) +
+      dot(i.angA, invInertiaMul(world, i.a, j.angA)) +
+      dot(i.angB, invInertiaMul(world, i.b, j.angB));
 
     const impRows: ImpulseRow[] = [];
     for (const row of bilateral) {
@@ -1703,7 +1788,9 @@ export function prepareRigidEvents(
       if (ev.near.separation <= TOUCH_EPS) touchingPairs.add(i);
       const [t1, t2] = flat ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])] : perpBasis(ev.n);
       for (const pt of ev.points) {
-        if (pt.gap > TOUCH_EPS && !modes.contacts[i]!.active) continue;
+        // A raised corner has not landed, also when another corner of its patch touches.
+        const floor = modes.contacts[i]!.active ? Math.max(0, ev.near.separation) + CORNER_EPS : 0;
+        if (pt.gap > TOUCH_EPS + floor) continue;
         const vn = pt.vn;
         const bounce = pair.restitution > 0 && -vn > restThreshold ? -pair.restitution * vn : 0;
         const nRow: ConstraintRow = {
@@ -1794,16 +1881,29 @@ export function prepareRigidEvents(
           const block = [item];
           if (item.frictionOf !== undefined && impRows[r + 1]?.frictionOf === item.frictionOf)
             block.push(impRows[++r]!);
-          const next = block.map(
-            (b) => b.impulse + (b.effMass && b.effMass * (b.target - rowVel(b.row, x)))
-          );
-          if (item.frictionOf === undefined)
-            next[0] = Math.max(item.min, Math.min(item.max, next[0]!));
-          else {
-            // Project both tangent impulses together onto the disk of the Coulomb cone.
-            const cap = (item.mu ?? 0) * impRows[item.frictionOf]!.impulse;
-            const size = Math.hypot(...next);
-            if (size > cap) for (const k of next.keys()) next[k]! *= cap / size;
+          const second = block[1];
+          const cap =
+            item.frictionOf === undefined
+              ? undefined
+              : (item.mu ?? 0) * impRows[item.frictionOf]!.impulse;
+          let next: number[];
+          if (second) {
+            const k11 = mobility(item.row, item.row),
+              k12 = mobility(item.row, second.row),
+              k22 = mobility(second.row, second.row);
+            next = diskImpulse(
+              [k11, k12, k22],
+              [
+                k11 * item.impulse + k12 * second.impulse - rowVel(item.row, x),
+                k12 * item.impulse + k22 * second.impulse - rowVel(second.row, x),
+              ],
+              cap!
+            );
+          } else {
+            const step = item.effMass && item.effMass * (item.target - rowVel(item.row, x));
+            const low = cap === undefined ? item.min : -cap,
+              high = cap ?? item.max;
+            next = [Math.max(low, Math.min(high, item.impulse + step))];
           }
           for (const [k, { row, impulse }] of block.entries()) {
             const applied = next[k]! - impulse;
@@ -1835,7 +1935,7 @@ export function prepareRigidEvents(
         // Bouncing / separating: stay inactive and nudge strictly clear so next continuous step starts > 0
         mode.active = false;
         mode.sticking = false;
-        if (minGap <= POS_CLEAR && canNudge(pair)) {
+        if (minGap <= POS_CLEAR) {
           applyPositionNudge(
             world,
             x,
@@ -1855,7 +1955,7 @@ export function prepareRigidEvents(
         }
       } else {
         // Arrested at contact
-        if (minGap < 0 && canNudge(pair)) {
+        if (minGap < 0) {
           applyPositionNudge(
             world,
             x,
@@ -1977,7 +2077,7 @@ export function prepareRigidEvents(
             mode.active = false;
             mode.sticking = false;
             modeChanged = true;
-            if (ev.near.separation <= POS_CLEAR && canNudge(pair)) {
+            if (ev.near.separation <= POS_CLEAR) {
               applyPositionNudge(
                 world,
                 x,

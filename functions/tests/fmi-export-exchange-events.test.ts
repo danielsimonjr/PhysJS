@@ -1457,4 +1457,124 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     host.advance(1);
     expect(host.real('b.pos.y')).toBeCloseTo(-3, 8);
   });
+
+  it('keeps a hinge together when its stop or a rope corrects a gap', () => {
+    const hinge = {
+      id: 'pin',
+      type: 'hinge',
+      bodyA: 'base',
+      bodyB: 'b',
+      anchorA: [0, 0, 0],
+      anchorB: [0, 0, 0],
+      axis: [0, 0, 1],
+    };
+    const base = { id: 'base', asset: 'frame' };
+    const over = 5e-7;
+    const arm = {
+      id: 'b',
+      asset: 'solid',
+      position: [Math.cos(over), Math.sin(over), 0],
+      rotation: [Math.cos(over / 2), 0, 0, Math.sin(over / 2)],
+    };
+    const anchor = (x: Float64Array) => {
+      const angle = 2 * Math.atan2(x[6]!, x[3]!);
+      return { angle, error: Math.hypot(x[0]! - Math.cos(angle), x[1]! - Math.sin(angle), x[2]!) };
+    };
+    // Joints measure the angle from the start, so these limits put the arm 5e-7 rad outside.
+    const limits = [-1, -over];
+    const stopped = launch([frame, free], [base, arm], [{ ...hinge, limits }], [0, 0, 0]);
+    const turned = anchor(stopped.states());
+    expect(Math.abs(turned.angle)).toBeLessThan(1e-10);
+    expect(turned.error).toBeLessThan(1e-12);
+
+    const rope = {
+      id: 'rope',
+      type: 'rope',
+      bodyA: 'base',
+      bodyB: 'b',
+      anchorA: [1, -1, 0],
+      anchorB: arm.position,
+      maxLength: 1,
+    };
+    const roped = launch([frame, free], [base, arm], [hinge, rope], [0, 0, 0]);
+    const pulled = anchor(roped.states());
+    expect(Math.abs(pulled.angle)).toBeLessThan(1e-10);
+    expect(pulled.error).toBeLessThan(1e-12);
+
+    expect(() =>
+      launch([frame, free], [base, arm], [{ ...hinge, limits: [-1, -0.1] }], [0, 0, 0])
+    ).toThrow('inconsistent initial hinge');
+    expect(() =>
+      launch([frame, free], [base, arm], [{ ...rope, maxLength: 0.9 }], [0, 0, 0])
+    ).toThrow('inconsistent initial rope');
+  });
+
+  it('refuses a contact between bodies of different dominance groups', () => {
+    const ball = solid({ type: 'sphere', radius: 0.5 });
+    const pair = (dominanceGroup: number) =>
+      launch(
+        [ball],
+        [
+          { id: 'a', asset: 'solid', solver: { dominanceGroup } },
+          { id: 'b', asset: 'solid', position: [0, 2, 0] },
+        ],
+        []
+      );
+    expect(() => pair(1)).toThrow('dominanceGroup');
+    pair(0);
+  });
+
+  it('holds the anchors of a zero-length rope together in every direction', () => {
+    const { model, host } = launch(
+      [frame, free],
+      [
+        { id: 'base', asset: 'frame' },
+        { id: 'b', asset: 'solid', linearVelocity: [3, 1, 2] },
+      ],
+      [
+        {
+          id: 'rope',
+          type: 'rope',
+          bodyA: 'base',
+          bodyB: 'b',
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+          maxLength: 0,
+        },
+      ]
+    );
+    expect(model.description.eventIndicators).toBe(0);
+    host.advance(0.2, { 'b.force.x': 4, 'b.force.z': -3 });
+    for (const k of ['x', 'y', 'z']) expect(host.real('b.pos.' + k)).toBeCloseTo(0, 10);
+  });
+
+  it('opposes the slip that an impact leaves when the tangent directions differ in inertia', () => {
+    const mu = 0.1;
+    const ball = solid({ type: 'sphere', radius: 0.5 });
+    const { host } = launch(
+      [
+        ground({}, { friction: mu }),
+        {
+          ...ball,
+          body: { type: 'dynamic', mass: 1, inertia: [0.25, 1, 0.625] },
+          colliders: [{ ...ball.colliders[0], friction: mu }],
+        },
+      ],
+      [
+        { id: 'ground', asset: 'floor' },
+        { id: 'b', asset: 'solid', position: [0, 0.6, 0], linearVelocity: [4, -1, 4] },
+      ],
+      [],
+      [0, 0, 0]
+    );
+    host.advance(0.2);
+    const real = (name: string) => host.real('b.' + name);
+    const impulse = [real('pos_dt.x') - 4, real('pos_dt.z') - 4];
+    // Friction changes the spin, and both move the contact point.
+    const mobility = [1 + 0.25 / 0.625, 1 + 0.25 / 0.25];
+    const slip = impulse.map((j, i) => 4 + mobility[i]! * j);
+    expect(Math.hypot(...impulse)).toBeCloseTo(mu, 8);
+    expect(impulse[0]! * slip[1]! - impulse[1]! * slip[0]!).toBeCloseTo(0, 8);
+    expect(impulse[0]! * slip[0]! + impulse[1]! * slip[1]!).toBeLessThan(0);
+  });
 });

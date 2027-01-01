@@ -12,6 +12,7 @@ import {
 import { MAX_BODIES } from './handles';
 import { createBodyStore } from './storage';
 import { PLANAR_VIEWS } from './planar';
+import { registerWorld } from './user-data';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 
 const OPTION_KEYS: ReadonlySet<string> = new Set([
@@ -155,7 +156,7 @@ export function createWorld(options: WorldOptions): World {
     );
   }
   const settings = resolveSolverOptions(options.solver);
-  return {
+  const world: World = {
     dims,
     gravity: Float64Array.from(gravity),
     integrator,
@@ -168,4 +169,6 @@ export function createWorld(options: WorldOptions): World {
     solver: { options: settings, cache: new Map(), touching: new Map() },
     events: [],
   };
+  registerWorld(world);
+  return world;
 }

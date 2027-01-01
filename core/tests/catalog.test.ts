@@ -26,7 +26,7 @@ type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 // Type indices, disabled handles and mass frames are stored outside the numeric columns.
 const descriptorKeysMatch: Equals<
-  Exclude<keyof BodyDescriptor, 'type' | 'enabled' | 'massFrame' | 'inertiaTensor'>,
+  Exclude<keyof BodyDescriptor, 'type' | 'enabled' | 'massFrame' | 'inertiaTensor' | 'userData'>,
   DescriptorFieldName
 > = true;
 const shapeTypesMatch: Equals<ShapeDescriptor['type'], ShapeType> = true;

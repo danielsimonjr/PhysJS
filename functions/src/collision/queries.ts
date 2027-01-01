@@ -194,8 +194,7 @@ export function raycast(
   if (useLinearQuery(world)) {
     for (const [handle, collider] of world.colliders.byHandle) {
       if (!passesFilter(world, handle, collider, flt, flags)) continue;
-      const pad = collider.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
-      if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
+      if (!rayColliderBounds(world, collider, o, d, limit)) continue;
       const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
       if (
         !result ||
@@ -223,12 +222,13 @@ export function raycast(
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
     testCollider(handle, collider);
   }
+  for (const handle of bvh.raySegments) testCollider(handle, byHandle.get(handle)!);
   bvh.tree.visitRay(
     o,
     d,
     limit,
     (handle) => {
-      testCollider(handle, byHandle.get(handle)!);
+      if (!bvh.raySegments.has(handle)) testCollider(handle, byHandle.get(handle)!);
       return limit;
     },
     queryTreeMask(filter)
@@ -290,6 +290,21 @@ function checkSkipInitial(skip?: boolean) {
     throw new TypeError('skipInitial must be boolean');
 }
 
+function rayColliderBounds(
+  world: World,
+  collider: ColliderRecord,
+  origin: number[],
+  direction: number[],
+  limit: number
+) {
+  // The 3-D segment kernel uses a ray-dependent tolerance. A fixed box can
+  // reject valid hits. Use the kernel directly for these ray candidates.
+  return (
+    collider.shape.type === 'segment' ||
+    rayAabb(origin, direction, colliderAabb(world, collider), limit) !== undefined
+  );
+}
+
 /**
  * Visit finite ray hits in collider order. Return -1 to ignore, 0 to stop, 1
  * to continue, or a positive fraction to shorten the remaining search.
@@ -333,8 +348,7 @@ function scanRay(
   const flags = prepareFilter(flt);
   if (useLinearQuery(world)) {
     for (const [handle, collider] of candidates(world, flt)) {
-      const pad = collider.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
-      if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
+      if (!rayColliderBounds(world, collider, o, d, limit)) continue;
       const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
       if (
         !result ||
@@ -355,15 +369,17 @@ function scanRay(
   }
   const bvh = syncQueryBvh(world);
   const { byHandle } = world.colliders;
-  const handles = mergeSortedHandles(
-    bvh.tree.queryRay(o, d, span, queryTreeMask(filter)),
-    bvh.planes
-  );
+  const treeHits = bvh.tree.queryRay(o, d, span, queryTreeMask(filter));
+  const handles = bvh.raySegments.size
+    ? mergeSortedHandles(
+        mergeSortedHandles(treeHits.filter((handle) => !bvh.raySegments.has(handle)), bvh.planes),
+        [...bvh.raySegments].sort((a, b) => a - b)
+      )
+    : mergeSortedHandles(treeHits, bvh.planes);
   for (const handle of handles) {
     const collider = byHandle.get(handle)!;
     if (!passesFilter(world, handle, collider, flt, flags)) continue;
-    const pad = collider.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
-    if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
+    if (!rayColliderBounds(world, collider, o, d, limit)) continue;
     const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
     if (
       !result ||

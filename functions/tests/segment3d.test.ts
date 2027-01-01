@@ -36,6 +36,7 @@ import {
   step,
   stepContinuous,
   timeOfImpact,
+  visitRayHits,
   type SegmentShape,
 } from '../src/index';
 
@@ -515,14 +516,22 @@ describe('3D segment shape', () => {
       ]) {
         const expected = castRayOnShape({ shape, position: [0, 0, 0] }, origin, direction);
         expect(expected?.distance).toBe(origin[1]);
-        expect(
-          [
-            raycast(world, origin, direction),
-            raycastAll(world, origin, direction)[0],
-            index.raycast(origin, direction),
-            index.raycastAll(origin, direction)[0],
-          ].map((hit) => hit?.collider)
-        ).toEqual([handle, handle, handle, handle]);
+        expect(raycast(world, origin, direction)?.collider).toBe(handle);
+        expect(index.raycast(origin, direction)?.collider).toBe(handle);
+        expect(raycastAll(world, origin, direction).map((hit) => hit.collider)).toEqual([handle]);
+        expect(index.raycastAll(origin, direction).map((hit) => hit.collider)).toEqual([handle]);
+
+        const translation = [0, -2 * origin[1]!, 0];
+        const live = visitRayHits(world, origin, translation, (hit) => {
+          expect(hit.collider).toBe(handle);
+          return hit.fraction;
+        });
+        const captured = index.visitRayHits(origin, translation, (hit) => {
+          expect(hit.collider).toBe(handle);
+          return hit.fraction;
+        });
+        expect(live).toMatchObject({ visited: 1, maxFraction: 0.5 });
+        expect(captured).toEqual(live);
       }
     });
   }

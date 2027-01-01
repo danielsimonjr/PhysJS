@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import {
   createWasmStepper,
   darcyFrictionFactor,
@@ -21,6 +21,7 @@ import {
   type HydraulicRailState,
   type HydraulicState,
 } from '../src/index';
+import { mixtureLaw } from '../src/hydraulic-mixture';
 
 /** Volume strain between two pressures by Simpson's rule on dp / K, independent of the solver. */
 function strain(
@@ -98,6 +99,31 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     );
   });
 
+  it('rejects a cavitation interval below pressure resolution', () => {
+    const vaporPressure = 2000;
+    const law = mixtureLaw(
+      {
+        vaporPressure,
+        atmosphericPressure: 101325,
+        airFraction: 0,
+        polytropic: 1.4,
+        minBulk: 1e-26,
+      },
+      1.5e9
+    );
+    const hypot = Math.hypot;
+    let panels = 0;
+    const panelLimit = spyOn(Math, 'hypot').mockImplementation((...args) => {
+      if (++panels > 64) throw new Error('Cavitation panel limit reached');
+      return hypot(...args);
+    });
+    try {
+      expect(() => law.strain(vaporPressure + 1)).toThrow('minBulk');
+    } finally {
+      panelLimit.mockRestore();
+    }
+  });
+
   it('exposes the viscosity and heat balance laws with default options', () => {
     const oil = { heatCapacity: 2000, ambientTemperature: 300 };
     expect(effectiveViscosity(0.04, 350, oil)).toBe(0.04);
@@ -111,6 +137,12 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(2000 * (next.temperature - 320)).toBeCloseTo(2000 - next.rejectedHeat, 8);
     expect(next.rejectedHeat).toBeCloseTo(0.5 * 50 * (next.temperature - 300), 8);
     expect(() => stepHydraulicThermal(state, { ...oil, heatCapacity: 0 }, 1, 0.5)).toThrow();
+  });
+
+  it('rejects negative hydraulic heat power', () => {
+    const state = { temperature: 320, generatedHeat: 0, rejectedHeat: 0 };
+    const oil = { heatCapacity: 2000, ambientTemperature: 300 };
+    expect(() => stepHydraulicThermal(state, oil, -1, 0.5)).toThrow('heatPower');
   });
 
   it('prevents sub-vapor tension spikes during rapid cylinder extension and recovers pressure', () => {

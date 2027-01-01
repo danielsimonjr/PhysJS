@@ -17,7 +17,7 @@ import {
   setColliderShapes,
   type ColliderShapeEdit,
 } from '../world/colliders';
-import { checkCornerPolicy } from './chain';
+import { chainSettings, checkCornerPolicy } from './chain';
 import { validateShape } from './shapes';
 
 /** Shared settings for collision surfaces. */
@@ -101,8 +101,6 @@ function face(
   options: SurfaceOptions | TriangleMeshOptions
 ): ColliderDescriptor {
   const { oneSided, ...rest } = options as TriangleMeshOptions;
-  if (oneSided !== undefined && typeof oneSided !== 'boolean')
-    throw new TypeError('oneSided must be boolean');
   const offset = vertices[0]!.map((_, k) =>
     vertices.reduce((sum, v) => sum + v[k]! / vertices.length, 0)
   );
@@ -117,9 +115,10 @@ function face(
           vertices: [centered[0]!, centered[1]!, centered[2]!] as const,
         };
   validateShape(shape);
+  const sidedness = oneSided === undefined ? {} : chainSettings({ shape, oneSided, density: 1 });
   return {
     ...rest,
-    ...(shape.type === 'triangle' && oneSided !== undefined && { oneSided }),
+    ...sidedness,
     shape,
     offset,
     density: 1,

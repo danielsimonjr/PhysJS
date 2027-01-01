@@ -23,7 +23,7 @@ const handles = addColliders(world, panel, frame);
 
 In this planar scene a disk of radius 0.25 m at [3, 2] can move 0.75 m to the right before reaching the edge of the opening.
 
-For a dynamic body, use [principalCompound](COLLIDERS.md#compound-rigid-bodies) to put the centre of mass at the body origin and align the principal axes. MathTS computes the mass properties. Interiors of the pieces are disjoint, so the body counts each occupied region once.
+For a dynamic body, use [principalCompound](COLLIDERS.md#compound-rigid-bodies) to put the centre of mass at the body origin and align the principal axes. MathTS computes the mass properties. The exact and sampled partitions give pieces with disjoint interiors, so the body counts each occupied region once. [V-HACD](#fitted-hulls-v-hacd) hulls can overlap, and the body counts an overlap once for each piece that covers it.
 
 ```ts
 const parts = decomposeMesh(vertices, indices, { density: 7800 });
@@ -59,6 +59,7 @@ Use `decomposeMesh(vertices, indices, { mode: 'vhacd' })` to fit convex hulls to
 - The default resolution is 16. A grid above 262,144 cells throws a `RangeError`. A grid with equal sides reaches this limit at resolution 64. The run time increases with the resolution and the number of pieces.
 - `maxConvexHulls` is a budget in this mode. Splitting stops at the budget, so a piece can cover a gap. A voxel grid with more separate components than the budget throws.
 - `fillMode: 'flood'` is the default and fills every enclosed cavity. `'raycast'` keeps the cavities of a closed mesh. `'surface'` keeps only the voxels that the triangles touch. Use it for open meshes.
+- Hulls can overlap, because a hull can cover a gap that contains another piece. The mass and inertia of a compound count that overlap more than once. Hulls also fill gaps, which adds mass.
 - `maxVerticesPerHull` removes corners without an error limit. The smaller hull loses volume and mass. A box with a limit of 4 keeps at most one third of its volume.
 - A mesh that is flat along a coordinate axis throws in every mode.
 

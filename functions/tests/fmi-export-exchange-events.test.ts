@@ -1076,9 +1076,10 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     assets: object[],
     instances: object[],
     joints: object[] = [],
-    gravity = [0, -10, 0]
+    gravity = [0, -10, 0],
+    solver = {}
   ) => {
-    const scenario = { version: 1, world: { dims: 3, gravity }, assets, instances, joints };
+    const scenario = { version: 1, world: { dims: 3, gravity, solver }, assets, instances, joints };
     const model = exportFmi3ModelExchange(scenario as unknown as Scenario, {
       modelIdentifier: 'Rigid',
       ports: [{ name: 'b', body: 'b', loads: true }],
@@ -1274,10 +1275,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
   it('follows the turning normal of a moving half-space or box face', () => {
     const turn = 0.5;
     const radius = 0.5;
-    for (const [shape, depth] of [
+    // Not `as const`: TypeScript 7 then reports `halfExtents` as read-only in other test files.
+    const surfaces: [shape: object, depth: number][] = [
       [{ type: 'halfSpace', normal: [0, 1, 0] }, 0],
       [{ type: 'box', halfExtents: [5, 0.5, 5] }, 0.5],
-    ] as const) {
+    ];
+    for (const [shape, depth] of surfaces) {
       const { rates } = launch(
         [ground({ type: 'kinematic-velocity' }, { shape }), solid({ type: 'sphere', radius })],
         [
@@ -1522,6 +1525,24 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
       );
     expect(() => pair(1)).toThrow('dominanceGroup');
     pair(0);
+  });
+
+  it('refuses friction models other than the Coulomb disk for contacts with friction', () => {
+    const drop = (frictionModel: string, friction: number) =>
+      launch(
+        [solid({ type: 'sphere', radius: 0.5 }, friction)],
+        [
+          { id: 'a', asset: 'solid' },
+          { id: 'b', asset: 'solid', position: [0, 2, 0] },
+        ],
+        [],
+        [0, -10, 0],
+        { frictionModel }
+      );
+    expect(() => drop('cone', 0.5)).toThrow("frictionModel 'cone'");
+    expect(() => drop('compression', 0.5)).toThrow("frictionModel 'compression'");
+    drop('coulomb', 0.5);
+    drop('cone', 0);
   });
 
   it('holds the anchors of a zero-length rope together in every direction', () => {

@@ -32,6 +32,32 @@ const ball = {
 };
 
 describe('multibody-to-rigid-body world joints', () => {
+  it.each([
+    ['forceThreshold', { forceThreshold: 0 }],
+    ['torqueThreshold', { torqueThreshold: 0 }],
+    ['constraintHertz', { constraintHertz: 0 }],
+    ['constraintDampingRatio', { constraintHertz: 12, constraintDampingRatio: 0 }],
+  ] as const)('refuses %s on a joint attached to a mapped link', (option, options) => {
+    const world = createWorld({ dims: 3, gravity: zero });
+    const mechanism = createMultibody({
+      gravity: zero,
+      links: [{ id: 'base', type: 'fixed', mass: 1, inertia: [1, 1, 1] }],
+    });
+    const scene = createMultibodyScene(world, mechanism, new Map([['base', [ball]]]));
+    const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });
+    addJoint(world, {
+      type: 'fixed',
+      bodyA: scene.bodies.get('base')!,
+      bodyB: body,
+      anchorA: zero,
+      ...options,
+    });
+
+    expect(() => stepMultibodyScene(scene, 0.01)).toThrow(
+      new RangeError(`world joint option '${option}' is unsupported on a mapped link`)
+    );
+  });
+
   it('conserves exact linear momentum and reports joint reaction for a slider linked to a dynamic body', () => {
     const world = createWorld({ dims: 3, gravity: zero });
     const slider = createMultibody({

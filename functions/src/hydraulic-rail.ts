@@ -178,6 +178,29 @@ export function reliefValve(tank: number, settings?: HydraulicReliefValve) {
   };
 }
 
+/** Refuse a cylinder in gauge pressures beside a part with cavitation, which uses absolute ones.
+ * The rod of that cylinder would have no atmospheric pressure outside. */
+function checkCavitationParts(
+  cylinders: readonly { options: HydraulicOptions }[],
+  ...lines: readonly ({ readonly cavitation?: HydraulicCavitationOptions } | undefined)[]
+) {
+  const parts = [...lines, ...cylinders.map((c) => c.options)];
+  if (
+    parts.some((o) => o?.cavitation !== undefined) &&
+    cylinders.some((c) => c.options.cavitation === undefined)
+  )
+    throw new RangeError('a circuit with cavitation needs cavitation on every cylinder');
+}
+
+/** Apply the same rule to both cylinders of each link. */
+export function checkLinkedCavitation(
+  cylinders: readonly { options: HydraulicOptions }[],
+  links: readonly Edge[]
+) {
+  for (const { a, b } of links)
+    checkCavitationParts([cylinders[Math.floor(a / 2)]!, cylinders[Math.floor(b / 2)]!]);
+}
+
 export function checkRail(
   cylinders: readonly { options: HydraulicOptions }[],
   rail: HydraulicRail,
@@ -211,6 +234,7 @@ export function checkRail(
     throw new RangeError('expected rail supply above tank');
   if (cylinders.some((c) => c.options.supply !== supply || c.options.tank !== tank))
     throw new RangeError('all hydraulic rail cylinders must share supply and tank pressures');
+  checkCavitationParts(cylinders, options, options.hose);
   fields('hydraulic rail state', state, ['pressure', 'spool', 'hose', 'thermal']);
   if (Math.abs(scalar('rail spool', state.spool, 'finite')) > 1)
     throw new RangeError('rail spool out of range');

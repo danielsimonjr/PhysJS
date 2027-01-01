@@ -514,6 +514,35 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(force()).toBeCloseTo((101325 * Math.PI * 0.035 ** 2) / 4, 9);
   });
 
+  it('refuses a cylinder without cavitation in a circuit that has it', () => {
+    const cavitation = { vaporPressure: 2000 };
+    const motion = { stroke: 0, speed: 0, command: 0 };
+    const cylinder = (own: boolean): HydraulicCircuit => ({
+      options: { supply: 1e7, tank: 1e5, ...(own && { cavitation }) },
+      state: { spool: 0, pressures: [101325, 101325] },
+      motion,
+    });
+    const line = { length: 1, diameter: 0.02, sections: 2 };
+    const rail = (extra: Partial<HydraulicRailOptions>) => ({
+      options: { supply: 1e7, tank: 1e5, volume: 0.001, ...extra },
+      state: { spool: 0, pressure: 101325 },
+      command: 0,
+    });
+    const message = 'cavitation on every cylinder';
+    for (const extra of [{ cavitation }, { hose: { ...line, cavitation } }]) {
+      const source = rail(extra);
+      expect(() => stepHydraulicNetwork([cylinder(false)], [], 0.001, source)).toThrow(message);
+      const { results } = stepHydraulicNetwork([cylinder(true)], [], 0.001, source);
+      expect(results[0]!.force).toBeCloseTo(0, 6);
+    }
+    const pair = [cylinder(true), cylinder(false)];
+    const link = { driveA: 0, chamberA: 'piston', driveB: 1, chamberB: 'piston' } as const;
+    expect(() => stepHydraulicNetwork(pair, [], 0.001, rail({}))).toThrow(message);
+    expect(() => stepHydraulicNetwork(pair, [link], 0.001)).toThrow(message);
+    // Two separate circuits can use different pressure references.
+    expect(stepHydraulicNetwork(pair, [], 0.001).results).toHaveLength(2);
+  });
+
   it('matches Hagen-Poiseuille in laminar regime and Haaland Darcy-Weisbach in turbulent hose flow', () => {
     // Direct friction factor checks.
     expect(darcyFrictionFactor(1000)).toBeCloseTo(64 / 1000, 12);

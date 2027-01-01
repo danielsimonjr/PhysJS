@@ -35,7 +35,7 @@ import {
   type HydraulicRailState,
 } from './hydraulics';
 import { resolveMachines, bindMachine, type ScenarioHydraulicMachine } from './hydraulic-machine';
-import { checkRail } from './hydraulic-rail';
+import { checkLinkedCavitation, checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { bindScenarioProxy } from './continuum/soft-cluster-proxy';
 import { registerSkin } from './soft-skin-scenario';
@@ -662,9 +662,12 @@ function build(scenario: Scenario): LoadedScenario {
     hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
   if (scenario.hydraulicLinks !== undefined)
-    linkEdges(
-      resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
-      hydraulics.size
+    checkLinkedCavitation(
+      [...hydraulics.values()],
+      linkEdges(
+        resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
+        hydraulics.size
+      )
     );
   const rail = scenario.hydraulicRail;
   let hydraulicRail: LoadedScenario['hydraulicRail'];

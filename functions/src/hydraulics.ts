@@ -16,6 +16,7 @@ import {
   type Orifice,
 } from './hydraulic-links';
 import {
+  checkLinkedCavitation,
   connectRail,
   reliefValve,
   stepSpool,
@@ -485,6 +486,7 @@ export function stepHydraulicNetwork(
     fields('hydraulic cylinder', c, ['options', 'state', 'motion']);
     return pressureStep(c.options, c.state, c.motion, dt);
   });
+  checkLinkedCavitation(cylinders, edges);
   const nodes = ports.flatMap((p) => p.nodes);
   const rails =
     rail &&

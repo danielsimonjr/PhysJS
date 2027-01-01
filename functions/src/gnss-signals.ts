@@ -113,7 +113,7 @@ export interface GnssOcclusionOptions {
 export interface GnssSignalOptions {
   /** Satellite constellation. Defaults to a 24-SV GPS-like Walker-Delta constellation. */
   readonly constellation?: readonly SatelliteEphemeris[];
-  /** Reception time, seconds. Satellites are evaluated when they sent the signal. Defaults to world.time. */
+  /** Ephemeris evaluation time, seconds. Defaults to world.time. */
   readonly timeSec?: number;
   /** Minimum satellite elevation angle, degrees in [0, 90). Default 5. */
   readonly elevationMaskDeg?: number;
@@ -442,13 +442,6 @@ const MIN_PIVOT_RATIO = 1e-10;
 /** Largest accepted GDOP. At 1e5, 1 m of pseudorange error can move the fix by about 100 km. */
 const MAX_GDOP = 1e5;
 
-/**
- * Step length in metres that ends the iteration. Rounding of a range is near 1e-8 m and the GDOP
- * multiplies it, so near MAX_GDOP no step gets below about 1e-3 m. The error after the last step
- * is far below this length: each iteration reduces the error by a factor of 1e5 or more.
- */
-const FINAL_STEP = 1e-2;
-
 const minPivot = (a: readonly number[]) =>
   MIN_PIVOT_RATIO * Math.max(Math.abs(a[0]!), Math.abs(a[5]!), Math.abs(a[10]!), Math.abs(a[15]!));
 
@@ -545,29 +538,6 @@ function seededNormal(seed: number, sequence: number, prn: number, channel: numb
 }
 
 /**
- * State of a satellite when it sent the signal that arrives at `timeSec`. The Sagnac term takes
- * the rotation of the Earth during the travel, because both positions are in the rotating frame.
- */
-function transmittingSatellite(
-  sv: SatelliteEphemeris,
-  timeSec: number,
-  receiver: readonly number[],
-  useSagnac: boolean
-) {
-  let travelM = 0;
-  // Each pass reduces the error by the satellite speed over the speed of light, about 1e-5.
-  for (let pass = 0; ; pass++) {
-    const state = propagateSatelliteEcef(sv, timeSec - travelM / c);
-    const [x, y] = state.positionEcef;
-    const diffEcef = sub(state.positionEcef, receiver);
-    const geometricRangeM = length(diffEcef);
-    const sagnacM = useSagnac ? (EARTH_OMEGA / c) * (x! * receiver[1]! - y! * receiver[0]!) : 0;
-    if (pass === 4) return { state, diffEcef, geometricRangeM, sagnacM };
-    travelM = geometricRangeM + sagnacM;
-  }
-}
-
-/**
  * Simulate GNSS satellite visibility, raycast occlusion, atmospheric/multipath pseudorange errors,
  * and solve a 4-state (ECEF position + receiver clock bias) weighted least-squares navigation fix.
  */
@@ -617,12 +587,9 @@ export function readGnssSignal(
   let satellitesInView = 0;
 
   for (const sv of constellation) {
-    const { state, diffEcef, geometricRangeM, sagnacM } = transmittingSatellite(
-      sv,
-      timeSec,
-      trueEcef,
-      useSagnac
-    );
+    const state = propagateSatelliteEcef(sv, timeSec);
+    const diffEcef = sub(state.positionEcef, trueEcef);
+    const geometricRangeM = length(diffEcef);
     const losEnu = rxFrame.toEnu(diffEcef);
     const sinEl = Math.max(-1, Math.min(1, losEnu[2]! / geometricRangeM));
     const elevationRad = Math.asin(sinEl);
@@ -672,6 +639,11 @@ export function readGnssSignal(
     }
 
     const used = !occluded || nlosBiasM !== undefined;
+
+    const sagnacM = useSagnac
+      ? (EARTH_OMEGA / c) *
+        (state.positionEcef[0]! * trueEcef[1]! - state.positionEcef[1]! * trueEcef[0]!)
+      : 0;
 
     let ionoDelayM = 0;
     if (options.ionosphere !== undefined) {
@@ -802,7 +774,7 @@ export function readGnssSignal(
     est[1] = est[1]! + step[1]!;
     est[2] = est[2]! + step[2]!;
     est[3] = est[3]! + step[3]!;
-    if (Math.hypot(step[0]!, step[1]!, step[2]!, step[3]!) < FINAL_STEP) {
+    if (Math.hypot(step[0]!, step[1]!, step[2]!, step[3]!) < 1e-7) {
       converged = true;
       break;
     }

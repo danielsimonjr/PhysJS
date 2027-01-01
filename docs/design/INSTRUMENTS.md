@@ -59,8 +59,8 @@ const fix = readGnssSignal(world, mount, reference, {
 });
 ```
 
-- `createWalkerConstellation` generates symmetric Walker-Delta Keplerian constellations (default 24-SV GPS-like 6×4 at 55° inclination and 26,560 km semi-major axis). `propagateSatelliteEcef` solves Kepler's equation and rotates into ECEF with Earth rotation $\omega_E$.
-- Each satellite above `elevationMaskDeg` is evaluated at the time it sent the signal, for optional 3D world raycast occlusion (ignoring the host body and trigger sensors), Sagnac correction, thin-shell ionospheric delay, altitude-scaled tropospheric delay, elevation-weighted multipath (plus optional NLOS bias when occluded), thermal pseudorange noise, and modeled $C/N_0$.
+- `createWalkerConstellation` generates symmetric Walker-Delta Keplerian constellations (default 24-SV GPS-like 6×4 at 55° inclination and 26,560 km semi-major axis). `propagateSatelliteEcef` solves Kepler's equation and rotates into ECEF with Earth rotation $\omega_E$. The model uses the satellite position at the reception time and omits its motion during the signal travel, which changes a pseudorange by tens of metres but not the fix.
+- Each satellite above `elevationMaskDeg` is evaluated for optional 3D world raycast occlusion (ignoring the host body and trigger sensors), Sagnac correction, thin-shell ionospheric delay, altitude-scaled tropospheric delay, elevation-weighted multipath (plus optional NLOS bias when occluded), thermal pseudorange noise, and modeled $C/N_0$.
 - When at least four usable satellites yield a well-conditioned geometry, Gauss-Newton WLS solves the 4-state ECEF position and receiver clock bias and reports `gdop`, `pdop`, `hdop`, `vdop`, `tdop`, `clockBiasM` and per-satellite `observations`. Fewer than four usable satellites, singular geometry, or a GDOP above 1e5 produce `fixValid: false`.
 
 ### Local magnetic interference

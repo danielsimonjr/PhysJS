@@ -391,46 +391,6 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
       }
   });
 
-  it('observes each satellite where it was when it sent the signal', () => {
-    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-    const body = addBody(world, { type: 'static' });
-    const timeSec = 1000;
-    const { observations, fixValid } = readGnssSignal(world, { body }, MADISON, { timeSec });
-    expect(fixValid).toBe(true);
-    // Receiver in WGS84 coordinates.
-    const [lat, lon] = [MADISON.latitude, MADISON.longitude].map((x) => (x * Math.PI) / 180);
-    const e2 = 6.69437999014e-3;
-    const curvature = 6378137 / Math.sqrt(1 - e2 * Math.sin(lat!) ** 2);
-    const across = (curvature + MADISON.altitude) * Math.cos(lat!);
-    const receiver = [
-      across * Math.cos(lon!),
-      across * Math.sin(lon!),
-      (curvature * (1 - e2) + MADISON.altitude) * Math.sin(lat!),
-    ];
-    const constellation = createWalkerConstellation();
-    let largest = 0;
-    for (const o of observations.filter((x) => x.used)) {
-      const sv = constellation.find((x) => x.prn === o.prn)!;
-      // Turn the satellite into the frame of the reception time and solve distance = c x delay.
-      const distance = (delay: number) => {
-        const [x, y, z] = propagateSatelliteEcef(sv, timeSec - delay).positionEcef;
-        const turn = 7.2921151467e-5 * delay;
-        return Math.hypot(
-          x! * Math.cos(turn) + y! * Math.sin(turn) - receiver[0]!,
-          y! * Math.cos(turn) - x! * Math.sin(turn) - receiver[1]!,
-          z! - receiver[2]!
-        );
-      };
-      let d = distance(0);
-      for (let k = 0; k < 6; k++) d = distance(d / 299792458);
-      expect(Math.abs(o.geometricRangeM + o.sagnacM - d)).toBeLessThan(0.005);
-      const atReception = propagateSatelliteEcef(sv, timeSec).positionEcef;
-      const instant = Math.hypot(...atReception.map((x, k) => x - receiver[k]!));
-      largest = Math.max(largest, Math.abs(instant - o.geometricRangeM));
-    }
-    expect(largest).toBeGreaterThan(5);
-  });
-
   it('does not count a collider behind a low satellite as an obstacle', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const body = addBody(world, { type: 'static' });

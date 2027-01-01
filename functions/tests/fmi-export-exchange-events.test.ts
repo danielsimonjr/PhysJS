@@ -1362,8 +1362,14 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     const push = start(0);
     push.host.advance(0.02, { 'b.force.x': mu * 10 - 0.1 });
     expect(push.states()[7]).toBeCloseTo(0, 9);
-    push.host.advance(0.02, { 'b.force.x': mu * 10 + 0.1 });
-    expect(push.rates()[7]).toBeCloseTo(0.1, 6);
+    const force = push.model.description.variables.find((v) => v.name === 'b.force.x')!;
+    push.unit.enterEventMode();
+    push.unit.setFloat64(Uint32Array.of(force.reference), Float64Array.of(mu * 10 + 0.1));
+    push.unit.updateDiscreteStates();
+    expect(push.rates()[7]).toBeCloseTo(0.1, 9);
+    const fast = start(0);
+    fast.host.advance(0.1, { 'b.force.x': 15 });
+    expect(fast.states()[7]).toBeCloseTo(1, 6);
   });
 
   it('refuses a restored slip direction that does not have unit length', () => {

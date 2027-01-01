@@ -54,7 +54,8 @@ interface CompiledNetwork {
   readonly n: number;
   readonly m: number;
   readonly r: number[][];
-  readonly gInv: number[][];
+  /** Orthonormal basis of the column space of R (M x N). */
+  readonly q: number[][];
   readonly pinv: number[][];
   readonly offsets: number[];
 }
@@ -64,43 +65,65 @@ function checkedFinite(name: string, x: number): number {
   return x;
 }
 
-function invertSquare(a: readonly (readonly number[])[]): number[][] {
-  const n = a.length;
-  const aug = Array.from({ length: n }, (_, i) => [
-    ...a[i]!,
-    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
-  ]);
-  let maxEntry = 0;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) maxEntry = Math.max(maxEntry, Math.abs(a[i]![j]!));
+/** Smallest accepted residual of a unit column after removing the preceding columns. */
+const RANK_TOLERANCE = 1e-10;
+
+/**
+ * Pseudoinverse from a column-pivoted QR factorization. Each column is scaled to unit length
+ * first, so neither the rank test nor the accuracy depends on the units of a joint.
+ * Two orthogonalization passes keep the basis orthogonal for ill-conditioned matrices.
+ */
+function factor(r: readonly (readonly number[])[], m: number, n: number) {
+  const fail = () => new RangeError('rank-deficient transmission network');
+  const project = (v: number[], u: readonly number[]) => {
+    let sum = 0;
+    for (let i = 0; i < m; i++) sum += u[i]! * v[i]!;
+    for (let i = 0; i < m; i++) v[i]! -= sum * u[i]!;
+  };
+  const scales: number[] = [];
+  const columns = Array.from({ length: n }, (_, j) => {
+    const column = r.map((row) => row[j]!);
+    const norm = Math.hypot(...column);
+    if (!Number.isFinite(norm) || norm === 0) throw fail();
+    scales.push(norm);
+    return column.map((x) => x / norm);
+  });
+  const residual = columns.map((column) => [...column]);
+  const order = Array.from({ length: n }, (_, j) => j);
+  const basis: number[][] = [];
+  for (let k = 0; k < n; k++) {
+    let pick = k;
+    for (let j = k + 1; j < n; j++)
+      if (Math.hypot(...residual[order[j]!]!) > Math.hypot(...residual[order[pick]!]!)) pick = j;
+    [order[k], order[pick]] = [order[pick]!, order[k]!];
+    const v = residual[order[k]!]!;
+    for (const u of basis) project(v, u);
+    const norm = Math.hypot(...v);
+    if (!(norm > RANK_TOLERANCE)) throw fail();
+    const unit = v.map((x) => x / norm);
+    basis.push(unit);
+    for (let j = k + 1; j < n; j++) project(residual[order[j]!]!, unit);
   }
-  const tol = 1e-12 * Math.max(1, maxEntry);
-  for (let col = 0; col < n; col++) {
-    let pivotRow = col;
-    let pivotAbs = Math.abs(aug[col]![col]!);
-    for (let r = col + 1; r < n; r++) {
-      const v = Math.abs(aug[r]![col]!);
-      if (v > pivotAbs) {
-        pivotAbs = v;
-        pivotRow = r;
-      }
+  // Back substitution of the upper triangular factor against the transposed basis.
+  const pinv = new Array<number[]>(n);
+  for (let k = n - 1; k >= 0; k--) {
+    const entry = (j: number) =>
+      basis[k]!.reduce((sum, x, i) => sum + x * columns[order[j]!]![i]!, 0);
+    const row = [...basis[k]!];
+    for (let j = k + 1; j < n; j++) {
+      const t = entry(j);
+      const lower = pinv[order[j]!]!;
+      for (let i = 0; i < m; i++) row[i]! -= t * lower[i]!;
     }
-    if (!Number.isFinite(pivotAbs) || pivotAbs <= tol)
-      throw new RangeError('rank-deficient transmission network');
-    if (pivotRow !== col) {
-      const tmp = aug[col]!;
-      aug[col] = aug[pivotRow]!;
-      aug[pivotRow] = tmp;
-    }
-    const diag = aug[col]![col]!;
-    for (let k = 0; k < 2 * n; k++) aug[col]![k] = aug[col]![k]! / diag;
-    for (let r = 0; r < n; r++) {
-      if (r === col) continue;
-      const factor = aug[r]![col]!;
-      for (let k = 0; k < 2 * n; k++) aug[r]![k] = aug[r]![k]! - factor * aug[col]![k]!;
-    }
+    const pivot = entry(k);
+    pinv[order[k]!] = row.map((x) => x / pivot);
   }
-  return aug.map((row) => row.slice(n).map((x) => checkedFinite('transmission inverse', x)));
+  return {
+    q: r.map((_, i) => basis.map((u) => u[i]!)),
+    pinv: pinv.map((row, j) =>
+      row.map((x) => checkedFinite('transmission pseudoinverse', x / scales[j]!))
+    ),
+  };
 }
 
 function compileNetwork(network: TransmissionNetwork): CompiledNetwork {
@@ -146,23 +169,7 @@ function compileNetwork(network: TransmissionNetwork): CompiledNetwork {
           return network.offsets.map((x) => checkedFinite('joint offset', x));
         })();
 
-  // Gram matrix G = R^T * R (N x N) and left pseudoinverse R^+ = G^-1 * R^T (N x M).
-  const gram = Array.from({ length: n }, (_, i) =>
-    Array.from({ length: n }, (_, j) => {
-      let sum = 0;
-      for (let k = 0; k < m; k++) sum += r[k]![i]! * r[k]![j]!;
-      return sum;
-    })
-  );
-  const gInv = invertSquare(gram);
-  const pinv = Array.from({ length: n }, (_, i) =>
-    Array.from({ length: m }, (_, j) => {
-      let sum = 0;
-      for (let k = 0; k < n; k++) sum += gInv[i]![k]! * r[j]![k]!;
-      return checkedFinite('transmission pseudoinverse', sum);
-    })
-  );
-  return { n, m, r, gInv, pinv, offsets };
+  return { n, m, r, ...factor(r, m, n), offsets };
 }
 
 function mulMatVec(mat: readonly (readonly number[])[], vec: readonly number[]): number[] {
@@ -281,9 +288,10 @@ export function composeTransmissionNetworks(
     const alignedOffsetsInPrevOrder = new Array<number>(cPrev.m).fill(0);
     for (let k = 0; k < perm.length; k++) alignedOffsetsInPrevOrder[perm[k]!] = cNext.offsets[k]!;
     const deltaQ = mulMatVec(cPrev.pinv, alignedOffsetsInPrevOrder);
-    // Verify intermediate offset lies in the column space of R_prev (always true for square stages).
-    const reconstructed = mulMatVec(cPrev.r, deltaQ);
-    for (let k = 0; k < cPrev.m; k++) {
+    // An over-actuated stage can only absorb an offset in the column space of R_prev.
+    // A square stage of full rank absorbs every offset.
+    const reconstructed = cPrev.m > cPrev.n ? mulMatVec(cPrev.r, deltaQ) : [];
+    for (let k = 0; k < reconstructed.length; k++) {
       const diff = Math.abs(reconstructed[k]! - alignedOffsetsInPrevOrder[k]!);
       if (diff > 1e-9 * Math.max(1, Math.abs(alignedOffsetsInPrevOrder[k]!)))
         throw new RangeError('inconsistent intermediate stage offset');
@@ -326,7 +334,7 @@ export function transmissionNetworkToJoints(
   }));
 }
 
-/** Transform joint states (length N) to actuator states (length M) via a = R(q - offsets), tau_a = R G^-1 tau_j + nullspace. */
+/** Transform joint states (length N) to actuator states (length M) via a = R(q - offsets), tau_a = (R^+)^T tau_j + nullspace. */
 export function transmissionNetworkToActuators(
   network: TransmissionNetwork,
   jointStates: readonly TransmissionState[],
@@ -344,7 +352,7 @@ export function transmissionNetworkToActuators(
     c.r,
     states.map((s) => s.speed)
   );
-  // Minimum-norm actuator effort: tau_a = R * (R^T R)^-1 * tau_j = (R^+)^T * tau_j.
+  // Minimum-norm actuator effort: tau_a = (R^+)^T * tau_j.
   const eff = mulMatTVec(
     c.pinv,
     states.map((s) => s.effort)
@@ -353,8 +361,8 @@ export function transmissionNetworkToActuators(
     if (!Array.isArray(options.nullspaceEffort) || options.nullspaceEffort.length !== c.m)
       throw new RangeError(`expected ${c.m} nullspaceEffort entries`);
     const pre = options.nullspaceEffort.map((x) => checkedFinite('nullspaceEffort', x));
-    // Project onto ker(R^T): tau_null = (I - R * R^+) * pre, preserving R^T * tau_a = tau_j.
-    const proj = mulMatVec(c.r, mulMatVec(c.pinv, pre));
+    // Project onto ker(R^T): tau_null = (I - Q * Q^T) * pre, preserving R^T * tau_a = tau_j.
+    const proj = mulMatVec(c.q, mulMatTVec(c.q, pre));
     for (let i = 0; i < c.m; i++) {
       eff[i] = checkedFinite('actuator effort', eff[i]! + (pre[i]! - proj[i]!));
     }
@@ -366,7 +374,22 @@ export function transmissionNetworkToActuators(
   }));
 }
 
-/** Read live joint and actuator states across a general URDF transmission network. */
+/** Resolve scalar joints that use the authored URDF axis. A Chrono motor can reverse that axis. */
+function networkJoint(robot: UrdfRobot, name: string) {
+  if (robot.chronoMotors.has(name))
+    throw new RangeError(`transmission joint '${name}' requires the authored URDF motor axis`);
+  const handle = robot.joints.get(name);
+  const joint = handle === undefined ? undefined : getJoint(robot.world, handle);
+  if (!joint || handle === undefined || (joint.type !== 'hinge' && joint.type !== 'prismatic'))
+    throw new RangeError(`missing transmission joint '${name}'`);
+  return { handle, joint };
+}
+
+/**
+ * Read live joint and actuator states across a general URDF transmission network.
+ * Without `jointEfforts`, the effort is the reaction of the joint motor in the last step. Effort
+ * mode uses no joint motor, so supply `jointEfforts` to report an applied effort.
+ */
 export function getUrdfTransmissionNetworkState(
   robot: UrdfRobot,
   network: TransmissionNetwork,
@@ -384,10 +407,7 @@ export function getUrdfTransmissionNetworkState(
     for (const x of jointEfforts) checkedFinite('joint effort', x);
   }
   const joints: TransmissionState[] = network.joints.map((name, i) => {
-    const handle = robot.joints.get(name);
-    const joint = handle === undefined ? undefined : getJoint(world, handle);
-    if (!joint || handle === undefined || (joint.type !== 'hinge' && joint.type !== 'prismatic'))
-      throw new RangeError(`missing transmission joint '${name}'`);
+    const { handle, joint } = networkJoint(robot, name);
     const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
     const motor = getJointReaction(world, handle, 'motor');
     const effort =
@@ -405,7 +425,12 @@ export function getUrdfTransmissionNetworkState(
 /**
  * Submit an atomic multi-actuator command across a general URDF transmission network.
  * Effort commands scale all channels proportionally when any actuator or joint cap saturates,
- * preserving the coupled torque direction. Omit `command` to release all joints in the network.
+ * preserving the coupled torque direction. Speed and position commands limit each joint separately,
+ * so a limited joint can change the coupled direction. With more actuators than joints, speed and
+ * position targets that do not agree use the least-squares joint motion.
+ *
+ * Returns the actuator efforts in effort mode, and the actuator speeds in speed and position mode.
+ * Omit `command` to release all joints in the network. A rejected command changes nothing.
  */
 export function commandUrdfTransmissionNetwork(
   robot: UrdfRobot,
@@ -413,6 +438,7 @@ export function commandUrdfTransmissionNetwork(
   command?: UrdfTransmissionNetworkCommand
 ): number[] | undefined {
   const c = compileNetwork(network);
+  const joints = network.joints.map((name) => networkJoint(robot, name).joint);
   const loads = new PendingLoads(robot.world);
   const plan = (i: number, cmd?: UrdfMotorCommand) =>
     prepareUrdfMotor(robot, network.joints[i]!, cmd, 1, loads);
@@ -451,16 +477,9 @@ export function commandUrdfTransmissionNetwork(
           });
         })();
 
-  for (const name of network.joints) {
-    const handle = robot.joints.get(name);
-    const joint = handle === undefined ? undefined : getJoint(robot.world, handle);
-    if (
-      !joint ||
-      !isBodyEnabled(robot.world, joint.bodyA) ||
-      !isBodyEnabled(robot.world, joint.bodyB)
-    )
-      throw new RangeError(`missing or disabled transmission joint '${name}'`);
-  }
+  for (const [i, { bodyA, bodyB }] of joints.entries())
+    if (!isBodyEnabled(robot.world, bodyA) || !isBodyEnabled(robot.world, bodyB))
+      throw new RangeError(`disabled transmission joint '${network.joints[i]}'`);
 
   const field = mode === 'effort' ? 'effort' : mode === 'position' ? 'position' : 'speed';
   const mapped = transmissionNetworkToJoints(
@@ -488,7 +507,10 @@ export function commandUrdfTransmissionNetwork(
         jointCaps?.[i] ?? Infinity,
         robot.ratings.get(network.joints[i]!)?.effort ?? Infinity
       );
-      if (eff !== 0) effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
+      // Opposing actuators can leave rounding noise in place of zero. It must not saturate a cap.
+      const gross = requested.reduce((sum, x, k) => sum + Math.abs(c.r[k]![i]! * x), 0);
+      if (Math.abs(eff) > 1e-12 * gross)
+        effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
     }
     if (actuatorCaps) {
       for (let i = 0; i < c.m; i++) {
@@ -505,15 +527,15 @@ export function commandUrdfTransmissionNetwork(
       ? plan(i, { mode, target, dt: command.dt, ...cap })
       : plan(i, { mode, target, ...cap });
   });
+  // Derive the result first. An overflow must reject the command before it changes the world.
+  const accepted =
+    mode === 'effort'
+      ? requested.map((x) => x * effortScale)
+      : transmissionNetworkToActuators(
+          network,
+          staged.map((p, i) => ({ position: c.offsets[i]!, speed: p.output!, effort: 0 }))
+        ).map((s) => s.speed);
   for (const p of staged) p.install();
   loads.commit();
-
-  const outField = mode === 'effort' ? 'effort' : 'speed';
-  const jointOut = staged.map((p) => ({
-    position: 0,
-    speed: 0,
-    effort: 0,
-    [outField]: p.output!,
-  }));
-  return transmissionNetworkToActuators(network, jointOut).map((s) => s[outField]);
+  return accepted;
 }

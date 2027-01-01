@@ -57,11 +57,13 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
   it('compresses entrained air with the absolute pressure above the vapor pressure', () => {
     const bulk = 1.5e9;
     const air = { vaporPressure: 2000, airFraction: 1e-4, polytropic: 1.4, minBulk: 1e6 };
-    for (const p of [5000, 20000, 101325]) {
+    for (const p of [12000, 20000, 101325]) {
       const gas = (1e-4 * (101325 / p) ** (1 / 1.4)) / (1.4 * p);
       expect(effectiveBulkModulus(p, bulk, air) * (1 / bulk + gas)).toBeCloseTo(1, 12);
     }
     expect(effectiveBulkModulus(2000, bulk, air)).toBe(1e6);
+    for (const airFraction of [0, 1e-8, 1e-4, 0.005])
+      expect(effectiveBulkModulus(2000.01, bulk, { ...air, airFraction })).toBeCloseTo(1e6, -1);
     expect(() => effectiveBulkModulus(5000, bulk, { ...air, vaporPressure: -1000 })).toThrow(
       'vaporPressure'
     );

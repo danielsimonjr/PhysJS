@@ -291,7 +291,10 @@ export function reduceHose(
   /** The interior vapor branches at these end pressures, or undefined when they already hold. */
   function cavities(inlet: number, outlet: number) {
     const delta = increments(inlet, outlet);
-    const next = p.map((x, i) => i > 0 && sectionRates[i]! > 0 && x + delta[i]! < vapor);
+    // After the first pass the set only shrinks, so the choice always ends.
+    const next = p.map(
+      (x, i) => i > 0 && (active?.[i] ?? true) && sectionRates[i]! > 0 && x + delta[i]! < vapor
+    );
     return next.some((x, i) => x !== (active?.[i] ?? false)) ? next : undefined;
   }
   function finish(

@@ -75,7 +75,8 @@ export interface HydraulicThermalReport {
   readonly effectiveViscosity?: number;
 }
 
-const PURE_VAPOR_BAND = 1e4;
+/** Width of the transition above the vapor pressure, Pa. */
+const VAPOR_BAND = 1e4;
 const LN10 = Math.LN10;
 
 /** Validate cavitation options against tank pressure and liquid bulk modulus. */
@@ -117,7 +118,7 @@ export function checkCavitation(
 
 /**
  * Effective bulk modulus of hydraulic oil with entrained air and vapor cavitation
- * (Cho-Merritt mixture law for airFraction > 0, smooth C1 vapor transition for airFraction = 0).
+ * (Cho-Merritt mixture law with a smooth C1 transition from the vapor modulus above vaporPressure).
  */
 export function effectiveBulkModulus(
   pressure: number,
@@ -127,17 +128,15 @@ export function effectiveBulkModulus(
   scalar('pressure', pressure, 'finite');
   const c = checkCavitation(cavitation, liquidBulk);
   if (pressure <= c.vaporPressure) return c.minBulk;
-  if (c.airFraction === 0) {
-    const s = Math.min(1, (pressure - c.vaporPressure) / PURE_VAPOR_BAND);
-    const w = s * s * (3 - 2 * s);
-    return c.minBulk + (liquidBulk - c.minBulk) * w;
-  }
   // The gas follows the absolute pressure. The vapor pressure only sets the cavitation cutoff.
   const gasCompliance =
     (c.airFraction * (c.atmosphericPressure / pressure) ** (1 / c.polytropic)) /
     (c.polytropic * pressure);
   const raw = 1 / (1 / liquidBulk + gasCompliance);
-  return Math.max(c.minBulk, Math.min(liquidBulk, raw));
+  // Without this ramp, oil with little air would jump from minBulk to a stiff modulus.
+  const s = Math.min(1, (pressure - c.vaporPressure) / VAPOR_BAND);
+  const w = s * s * (3 - 2 * s);
+  return c.minBulk + (Math.max(c.minBulk, Math.min(liquidBulk, raw)) - c.minBulk) * w;
 }
 
 function haaland(reynolds: number, relativeRoughness: number): { f: number; reDf: number } {

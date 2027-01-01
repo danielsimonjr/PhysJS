@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/clutch.ts#L29)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/joints/clutch.ts#L29)
 
 **Usage**
 
@@ -64,6 +64,6 @@ interface ClutchState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/clutch.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/clutch.ts#L29)
+- Source [`functions/src/joints/clutch.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/joints/clutch.ts#L29)
 
 <!-- END GENERATED -->

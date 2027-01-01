@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:97`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-powertrain.ts#L97)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:97`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/vehicle-powertrain.ts#L97)
 
 **Usage**
 
@@ -66,6 +66,6 @@ interface PowertrainTelemetry
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L97`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-powertrain.ts#L97)
+- Source [`functions/src/vehicle-powertrain.ts#L97`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/vehicle-powertrain.ts#L97)
 
 <!-- END GENERATED -->

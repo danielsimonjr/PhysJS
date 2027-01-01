@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L68)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/body-queries.ts#L68)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type BodyQueryFrame = 'solver' | 'origin';
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L68)
+- Source [`functions/src/collision/body-queries.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/body-queries.ts#L68)
 
 <!-- END GENERATED -->

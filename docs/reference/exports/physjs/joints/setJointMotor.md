@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:615`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/joints.ts#L615)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:615`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/joints/joints.ts#L615)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function setJointMotor(world: World, handle: JointHandle, speed?: number, maxEff
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L615`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/joints.ts#L615)
+- Source [`functions/src/joints/joints.ts#L615`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/joints/joints.ts#L615)
 
 <!-- END GENERATED -->

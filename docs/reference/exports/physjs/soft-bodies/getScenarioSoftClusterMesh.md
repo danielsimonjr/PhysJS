@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:428`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-cluster-scenario.ts#L428)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:428`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-cluster-scenario.ts#L428)
 
 **Usage**
 
@@ -202,6 +202,6 @@ See [`addSoftClusterMesh`](../continuum/addSoftClusterMesh.md), [`setSoftCluster
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L428`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-cluster-scenario.ts#L428)
+- Source [`functions/src/soft-cluster-scenario.ts#L428`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/soft-cluster-scenario.ts#L428)
 
 <!-- END GENERATED -->

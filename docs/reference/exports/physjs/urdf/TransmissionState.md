@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-transmission.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf-transmission.ts#L20)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-transmission.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/urdf-transmission.ts#L20)
 
 **Usage**
 
@@ -48,6 +48,6 @@ interface TransmissionState
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-transmission.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf-transmission.ts#L20)
+- Source [`functions/src/urdf-transmission.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/urdf-transmission.ts#L20)
 
 <!-- END GENERATED -->

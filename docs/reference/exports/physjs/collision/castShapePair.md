@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:304`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L304)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:304`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/shape-pair.ts#L304)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function castShapePair(a: TranslatingShape, b: TranslatingShape, options?: PairC
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L304`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L304)
+- Source [`functions/src/collision/shape-pair.ts#L304`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/shape-pair.ts#L304)
 
 <!-- END GENERATED -->

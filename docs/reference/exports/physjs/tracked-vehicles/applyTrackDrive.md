@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-drive.ts#L359)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-drive.ts:359`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/track-drive.ts#L359)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveInput): v
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-drive.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/track-drive.ts#L359)
+- Source [`functions/src/track-drive.ts#L359`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/track-drive.ts#L359)
 
 <!-- END GENERATED -->

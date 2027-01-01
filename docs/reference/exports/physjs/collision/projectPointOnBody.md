@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:469`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L469)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:469`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/body-queries.ts#L469)
 
 **Usage**
 
@@ -40,6 +40,6 @@ function projectPointOnBody(world: World, body: BodyHandle, point: NumericInput,
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L469`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L469)
+- Source [`functions/src/collision/body-queries.ts#L469`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/collision/body-queries.ts#L469)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:313`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L313)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:313`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L313)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type FieldSetter = (world: World, handle: BodyHandle, value: NumericInput) => vo
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L313`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L313)
+- Source [`functions/src/world/bodies.ts#L313`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/world/bodies.ts#L313)
 
 <!-- END GENERATED -->

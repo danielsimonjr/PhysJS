@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:363`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-beam.ts#L363)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:363`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-beam.ts#L363)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function sparseAncfBeamModes(s: SparseAncfBeam, count: number, options?: SparseM
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L363`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-beam.ts#L363)
+- Source [`functions/src/continuum/ancf-beam.ts#L363`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-beam.ts#L363)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L473)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/solid.ts#L473)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function chronoHexaEASForces(s: Solid | SparseSolid, index: number, dimensions: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L473)
+- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/solid.ts#L473)
 
 <!-- END GENERATED -->

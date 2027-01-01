@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L27)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/core/src/catalog/body-types.ts#L27)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 BODY_TYPES
 ```
 
-Deep-frozen catalog of all four PhysJS body types ('static', 'dynamic', 'kinematic-position', 'kinematic-velocity') and their integration and dynamics flags.
+`BODY_TYPES` is the frozen list of the four body types. Each record has a `name` and two flags, `integrates` and `dynamic`, that tell `step` how to treat the body.
 
 ## Import
 
@@ -24,9 +24,12 @@ import { BODY_TYPES } from '@danielsimonjr/physjs';
 
 ## Details
 
-- addBody and step read the integrates and dynamic flags directly from this catalog rather than switching on type strings.
-- Type names match fourJS BodyType values so the fourJS adapter passes them through unchanged.
-- Only 'dynamic' bodies respond to gravity, forces, torques, and damping; the other types have infinite mass properties.
+- `integrates`: the step moves the body by its own velocities.
+- `dynamic`: gravity, forces, torques and damping act on the body, and it uses mass and inertia. The mass of the other types is infinite.
+- `static` has neither flag. `dynamic` has both. `kinematic-position` has neither: it moves by targets and by the functions that set a pose, not by a velocity. `kinematic-velocity` has `integrates` only.
+- The order of the list is the order of the type index in the body store.
+- The list and its records are frozen. A write in strict mode throws a `TypeError`.
+- The names are the values that `addBody`, `setBodyType` and `getBodyType` use.
 
 ### TypeScript signatures
 
@@ -36,30 +39,94 @@ const BODY_TYPES: readonly [{ readonly name: "static"; readonly integrates: fals
 
 ## Examples
 
-### List Body Type Flags
+Additional imports for these examples
 
-Inspect which body types integrate velocities and which respond to forces.
+```ts
+import assert from 'node:assert/strict';
+import { addBody, BODY_TYPES, createWorld, getMass } from '@danielsimonjr/physjs';
+```
+
+### Basic Examples
+
+List the 4 names.
 
 **In[1]:=**
 ```ts
-import { BODY_TYPES } from '@danielsimonjr/physjs';
-
-BODY_TYPES.map((b) => ({ name: b.name, integrates: b.integrates, dynamic: b.dynamic }));
+const names = BODY_TYPES.map((t) => t.name);
+assert.deepEqual(names, ['static', 'dynamic', 'kinematic-position', 'kinematic-velocity']);
+assert.equal(names.length, 4);
+console.log(names);
 ```
 **Out[1]=**
 ```text
-[{"name":"static","integrates":false,"dynamic":false},{"name":"dynamic","integrates":true,"dynamic":true},{"name":"kinematic-position","integrates":false,"dynamic":false},{"name":"kinematic-velocity","integrates":true,"dynamic":false}]
+["static","dynamic","kinematic-position","kinematic-velocity"]
+```
+
+### Scope
+
+Find the types that move by their velocity.
+
+**In[2]:=**
+```ts
+const moving = BODY_TYPES.filter((t) => t.integrates).map((t) => t.name);
+assert.deepEqual(moving, ['dynamic', 'kinematic-velocity']);
+console.log(moving);
+```
+**Out[2]=**
+```text
+["dynamic","kinematic-velocity"]
+```
+
+### Properties and Relations
+
+Only a type with `dynamic` keeps the mass of the descriptor. The masses are Infinity, 2, Infinity and Infinity.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const masses = BODY_TYPES.map((t) => getMass(world, addBody(world, { type: t.name, mass: 2 })));
+assert.deepEqual(masses, [Infinity, 2, Infinity, Infinity]);
+console.log(masses.map(String));
+```
+**Out[3]=**
+```text
+["Infinity","2","Infinity","Infinity"]
+```
+
+### Possible Issues
+
+The records are frozen. A write throws.
+
+**In[4]:=**
+```ts
+'use strict';
+let name = '';
+try {
+  BODY_TYPES[0].dynamic = true;
+} catch (error) {
+  name = error.name;
+}
+const { dynamic } = BODY_TYPES[0];
+assert.equal(name, 'TypeError');
+assert.equal(dynamic, false);
+console.log(name, dynamic);
+```
+**Out[4]=**
+```text
+TypeError false
 ```
 
 ## See Also
 
-`BodyTypeRecord.integrates` · `BodyTypeRecord.dynamic` · [`BodyTypeName`](BodyTypeName.md) · [`addBody`](../world/addBody.md)
+See [`addBody`](../world/addBody.md) to make a body of a type, [`getBodyType`](../world/getBodyType.md) and [`setBodyType`](../world/setBodyType.md).
+
+[`addBody`](../world/addBody.md) · [`getBodyType`](../world/getBodyType.md) · [`setBodyType`](../world/setBodyType.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L27)
+- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/core/src/catalog/body-types.ts#L27)
 
 <!-- END GENERATED -->

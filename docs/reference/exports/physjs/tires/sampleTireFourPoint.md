@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:137`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tire-four-point.ts#L137)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:137`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/tire-four-point.ts#L137)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function sampleTireFourPoint(world: World, options: TireFourPointOptions, filter
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tire-four-point.ts#L137`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tire-four-point.ts#L137)
+- Source [`functions/src/tire-four-point.ts#L137`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/tire-four-point.ts#L137)
 
 <!-- END GENERATED -->

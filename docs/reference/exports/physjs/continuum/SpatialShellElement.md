@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L123)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/spatial-shell.ts#L123)
 
 **Usage**
 
@@ -49,6 +49,6 @@ type SpatialShellElement = (
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-shell.ts#L123)
+- Source [`functions/src/continuum/spatial-shell.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/spatial-shell.ts#L123)
 
 <!-- END GENERATED -->

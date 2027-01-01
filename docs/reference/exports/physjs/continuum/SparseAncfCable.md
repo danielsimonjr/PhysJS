@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable.ts#L179)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:200`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-cable.ts#L200)
 
 **Usage**
 
@@ -60,6 +60,8 @@ interface SparseAncfCable
 - `readonly displacement: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-reaction"></a>
 - `readonly reaction: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-dofspernode"></a>
+- `readonly dofsPerNode: 6 | 7` — Number of coordinates per node: 6 (centerline only) or 7 (with nodal twist).
 <a id="member-totalmass"></a>
 - `readonly totalMass: number` — *Unverified: no doc comment*
 <a id="member-previousload"></a>
@@ -81,13 +83,13 @@ interface SparseAncfCable
 
 ## See Also
 
-[`AncfCable`](AncfCable.md) · [`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`AncfCableReference`](AncfCableReference.md)
+[`AncfCable`](AncfCable.md) · [`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`ancfCablePointTorque`](ancfCablePointTorque.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable.ts#L179)
+- Source [`functions/src/continuum/ancf-cable.ts#L200`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-cable.ts#L200)
 
 <!-- END GENERATED -->

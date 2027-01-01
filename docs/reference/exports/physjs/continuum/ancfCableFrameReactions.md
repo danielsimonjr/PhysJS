@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable-frame.ts#L114)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-frame.ts:124`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-cable-frame.ts#L124)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable-frame.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable-frame.ts#L114)
+- Source [`functions/src/continuum/ancf-cable-frame.ts#L124`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/ancf-cable-frame.ts#L124)
 
 <!-- END GENERATED -->

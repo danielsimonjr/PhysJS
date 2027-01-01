@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-coupling.ts#L66)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/shell-coupling.ts#L66)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function createShellCoupling(world: World, shell: Model, bindings: readonly Shel
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-coupling.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-coupling.ts#L66)
+- Source [`functions/src/continuum/shell-coupling.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/shell-coupling.ts#L66)
 
 <!-- END GENERATED -->

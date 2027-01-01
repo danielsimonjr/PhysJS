@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-recording.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-recording.ts#L386)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-recording.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-recording.ts#L386)
 
 **Usage**
 
@@ -155,6 +155,6 @@ See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) to import the initial snapshot, 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-recording.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-recording.ts#L386)
+- Source [`functions/src/box-recording.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/box-recording.ts#L386)
 
 <!-- END GENERATED -->

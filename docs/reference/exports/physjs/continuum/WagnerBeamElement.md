@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/wagner-frame.ts#L30)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/wagner-frame.ts#L36)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface WagnerBeamElement
 ```
 
-Straight, centered, doubly symmetric member with a normalized sectorial mode.
+Straight member with restrained warping, optional eccentric, rotated or asymmetric section properties, and nonlinear Wagner stretching.
 
 ## Import
 
@@ -33,7 +33,17 @@ interface WagnerBeamElement
 ## Public Members
 
 <a id="member-polarfourthmoment"></a>
-- `readonly polarFourthMoment: number` — Integral of (y² + z²)² dA about the member line, in m⁶.
+- `readonly polarFourthMoment: number` — Integral of ((y - Sy)² + (z - Sz)²)² dA about the shear center S, in m⁶.
+<a id="member-polarthirdmoment"></a>
+- `readonly polarThirdMoment?: readonly number[]` — Optional centroidal third-order polar moments [∫ (y - Cy)((y - Cy)² + (z - Cz)²) dA, ∫ (z - Cz)((y - Cy)² + (z - Cz)²) dA] in member Y,Z axes, in m⁵. Defaults to [0, 0].
+<a id="member-wagnersectorialmoment"></a>
+- `readonly wagnerSectorialMoment?: number` — Optional sectorial-polar moment ∫ ω ((y - Sy)² + (z - Sz)²) dA in m⁶. Defaults to 0.
+<a id="member-warpingconstant"></a>
+- `readonly warpingConstant: number` — Sectorial second moment Cw (m⁶), normalized for uncoupled warping.
+<a id="member-endwarping"></a>
+- `readonly endWarping?: WarpingEndSection` — Optional variation of the sectorial mode, rigidity and inertia.
+<a id="member-warpingmass"></a>
+- `readonly warpingMass?: number` — Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia.
 <a id="member-density"></a>
 - `readonly density: number` — *Unverified: no doc comment*
 <a id="member-nodes"></a>
@@ -50,18 +60,30 @@ interface WagnerBeamElement
 - `readonly up: readonly number[]` — A vector toward local +Y, projected onto the cross section.
 <a id="member-shearrigidity"></a>
 - `readonly shearRigidity?: readonly number[]` — Effective transverse stiffnesses [κy GA, κz GA] in N along the local Y and Z directions. Omit to retain Euler–Bernoulli bending.
+<a id="member-elasticangle"></a>
+- `readonly elasticAngle?: number` — Right-handed orientation of the elastic Y,Z axes about local +X in radians. Offsets remain in the member reference axes.
+<a id="member-shearcoupling"></a>
+- `readonly shearCoupling?: number` — Symmetric off-diagonal of the transverse stiffness matrix in the elastic axes (N). Requires shearRigidity.
+<a id="member-iyz"></a>
+- `readonly iyz?: number` — Signed product of area ∫ y z dA about the elastic center (m⁴). The corresponding off-diagonal bending rigidity is −E iyz.
 <a id="member-iy"></a>
 - `readonly iy: number` — Area moments about the elastic Y and Z axes, and torsion constant, in m⁴.
 <a id="member-iz"></a>
 - `readonly iz: number` — *Unverified: no doc comment*
 <a id="member-torsion"></a>
 - `readonly torsion: number` — *Unverified: no doc comment*
-<a id="member-warpingconstant"></a>
-- `readonly warpingConstant: number` — Sectorial second moment Cw (m⁶), normalized for uncoupled warping.
-<a id="member-endwarping"></a>
-- `readonly endWarping?: WarpingEndSection` — Optional variation of the sectorial mode, rigidity and inertia.
-<a id="member-warpingmass"></a>
-- `readonly warpingMass?: number` — Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia.
+<a id="member-elasticcenter"></a>
+- `readonly elasticCenter?: readonly number[]` — Elastic and shear center offsets from the reference line, local [Y, Z] in m. Both require shearRigidity. Default [0, 0].
+<a id="member-shearcenter"></a>
+- `readonly shearCenter?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-masscenter"></a>
+- `readonly massCenter?: readonly number[]` — Mass center relative to the reference line, local [Y, Z] in m. The default location is [0, 0]. A prismatic member without shearRigidity uses shear-rigid bending with rotary inertia (Rayleigh beam).
+<a id="member-massinertia"></a>
+- `readonly massInertia?: readonly number[]` — Centroidal line inertias [Jyy,Jzz] about the mass axes (kg m). Defaults to density times [iy,iz].
+<a id="member-massangle"></a>
+- `readonly massAngle?: number` — Mass-axis angle about local +X in radians. Defaults to elasticAngle.
+<a id="member-massproduct"></a>
+- `readonly massProduct?: number` — Signed centroidal product ∫ ρ y z dA in the mass axes (kg m). Defaults to density times iyz, or zero with explicit massInertia.
 <a id="member-forcedensity"></a>
 - `readonly forceDensity?: readonly (readonly number[])[]` — Local line forces in N/m at A and B as two [fx,fy,fz] triples.
 <a id="member-loadcenter"></a>
@@ -82,6 +104,6 @@ interface WagnerBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/wagner-frame.ts#L30)
+- Source [`functions/src/continuum/wagner-frame.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/continuum/wagner-frame.ts#L36)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L65)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/poses.ts#L65)
 
 **Usage**
 
@@ -145,6 +145,6 @@ See [`packPoses`](packPoses.md) to build `PoseBuffer` instances, [`uploadWebGL`]
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/poses.ts#L65)
+- Source [`functions/src/poses.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/poses.ts#L65)
 
 <!-- END GENERATED -->

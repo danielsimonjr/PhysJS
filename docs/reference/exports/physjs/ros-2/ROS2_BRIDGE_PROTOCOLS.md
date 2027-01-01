@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/bridge.ts#L7)
+**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/bridge.ts#L7)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const ROS2_BRIDGE_PROTOCOLS: readonly string[]
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/bridge.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/bridge.ts#L7)
+- Source [`functions/src/ros2/bridge.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/ros2/bridge.ts#L7)
 
 <!-- END GENERATED -->

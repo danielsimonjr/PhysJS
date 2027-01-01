@@ -1,0 +1,58 @@
+{
+  "usage": "setLinearVelocity(world, handle, value)",
+  "definition": "`setLinearVelocity(world, handle, value)` sets the world velocity of the position of a body, in m/s, and wakes the body. For a dynamic body, this is the velocity of the centre of mass.",
+  "details": [
+    "`value` is `[vx, vy, vz]` in a 3-D world and `[vx, vy]` in a 2-D world. It replaces the old velocity.",
+    "The body can be dynamic or kinematic-velocity.",
+    "A static or kinematic-position body accepts only a zero velocity, linear and angular. Another velocity throws a `RangeError`, because the step does not move these bodies by their velocity.",
+    "A locked translation axis stays at zero velocity.",
+    "The spin does not change.",
+    "A value of the wrong length or type throws a `TypeError`. A component that is not finite throws a `RangeError`. The body does not change in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getLinearVelocity, getPosition, setAxisLocks, setLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body with 2 m/s moves 1 m in 0.5 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(world, body, [2, 0]);\nstep(world, 0.5);\nconst p = getPosition(world, body);\nassert.deepEqual(p, [1, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Drive a kinematic platform at 1 m/s in 3-D.",
+      "input": "const world = createWorld({ dims: 3 });\nconst lift = addBody(world, { type: 'kinematic-velocity' });\nsetLinearVelocity(world, lift, [0, 1, 0]);\nstep(world, 2);\nconst p = getPosition(world, lift);\nassert.deepEqual(p, [0, 2, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[0,2,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A lock on x keeps that component at 0. The result is `[0, 5]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { translation: [true, false] });\nsetLinearVelocity(world, body, [5, 5]);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [0, 5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A static body does not accept a velocity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nlet message = '';\ntry {\n  setLinearVelocity(world, wall, [1, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: linearVelocity must be zero on a static body, which does not integrate velocity');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: linearVelocity must be zero on a static body, which does not integrate velocity"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` sets the velocity of the unrelated first body of world `b` to 6 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(b, fromA, [6, 0]);\nconst v = [getLinearVelocity(a, fromA)[0], getLinearVelocity(b, other)[0]];\nassert.deepEqual(v, [0, 6]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,6]"
+    }
+  ],
+  "seeAlsoText": "See [`getLinearVelocity`](getLinearVelocity.md), [`setAngularVelocity`](setAngularVelocity.md), [`applyImpulse`](applyImpulse.md) to change the velocity by an impulse, and [`setKinematicTarget`](setKinematicTarget.md).",
+  "seeAlso": [
+    "getLinearVelocity",
+    "setAngularVelocity",
+    "applyImpulse",
+    "setKinematicTarget"
+  ]
+}

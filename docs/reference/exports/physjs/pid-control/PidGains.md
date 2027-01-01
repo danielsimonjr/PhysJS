@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pid.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pid.ts#L25)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pid.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/pid.ts#L25)
 
 **Usage**
 
@@ -52,6 +52,6 @@ interface PidGains
 - [Public API index](../../../API.md)
 - [PID Control category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pid.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pid.ts#L25)
+- Source [`functions/src/pid.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/functions/src/pid.ts#L25)
 
 <!-- END GENERATED -->

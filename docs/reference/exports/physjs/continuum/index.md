@@ -4,13 +4,13 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-781 public exports in category **Continuum**.
+782 public exports in category **Continuum**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
 | [`AdaptiveMethod`](AdaptiveMethod.md) | type | Integration method for an adaptive step. |
 | [`AdaptiveModel`](AdaptiveModel.md) | type | Model that supports adaptive time steps. |
-| [`AdaptiveStepError`](AdaptiveStepError.md) | class | Failure to satisfy the adaptive step controls. |
+| [`AdaptiveStepError`](AdaptiveStepError.md) | class | `new AdaptiveStepError(report, cause?)` is the error that `stepAdaptive` throws when it cannot cover the time interval within its limits. It |
 | [`AdaptiveStepOptions`](AdaptiveStepOptions.md) | interface | Error and step controls for adaptive integration. |
 | [`AdaptiveStepReport`](AdaptiveStepReport.md) | interface | Outcome of an adaptive integration step. |
 | [`addSoftBody`](addSoftBody.md) | function | Validate the complete lattice before inserting any particle into the world. |
@@ -46,7 +46,7 @@
 | [`AncfBrickOptions`](AncfBrickOptions.md) | interface | *Unverified: no doc comment* |
 | [`ancfBrickPoint`](ancfBrickPoint.md) | function | Query a 3843 volume point in normalized coordinates in [-1,1]³. referenceJacobian is the reference volume per unit normalized volume. |
 | [`ancfBrickPointLoad`](ancfBrickPointLoad.md) | function | Apply a world force and optional spatial couple by virtual translation and half the spatial curl at a material point in the current configur |
-| [`AncfCable`](AncfCable.md) | interface | Cubic cable with consistent inertia. State vectors have six entries per node, ordered position xyz then slope xyz. |
+| [`AncfCable`](AncfCable.md) | interface | Cubic cable with consistent inertia. State vectors have six entries per node (position xyz, slope xyz), or seven (plus twist angle) when tor |
 | [`AncfCableBinding`](AncfCableBinding.md) | interface | *Unverified: no doc comment* |
 | [`AncfCableCandidate`](AncfCableCandidate.md) | interface | *Unverified: no doc comment* |
 | [`AncfCableContact`](AncfCableContact.md) | interface | Penalty parameters for a cable with a circular collision envelope. |
@@ -59,7 +59,7 @@
 | [`AncfCableCouplingReport`](AncfCableCouplingReport.md) | interface | *Unverified: no doc comment* |
 | [`AncfCableDiscovery`](AncfCableDiscovery.md) | interface | *Unverified: no doc comment* |
 | [`AncfCableElement`](AncfCableElement.md) | interface | *Unverified: no doc comment* |
-| [`AncfCableFrame`](AncfCableFrame.md) | interface | Absolute attachment targets. Either triplet may be specified separately. Parallelism leaves the magnitude of the material slope unconstraine |
+| [`AncfCableFrame`](AncfCableFrame.md) | interface | Absolute attachment targets. Any subset of position, direction and twist (7-DOF) may be specified. Parallelism leaves the magnitude of the m |
 | [`AncfCableFrameBinding`](AncfCableFrameBinding.md) | interface | Bind components in the original authored body frame. Omitted coordinates are captured from the current pose of the node and the rigid body. |
 | [`AncfCableFrameReaction`](AncfCableFrameReaction.md) | interface | Loads exerted on the cable, in world coordinates. |
 | [`ancfCableFrameReactions`](ancfCableFrameReactions.md) | function | Read reactions after a successful equilibrium solve or step, in frame order. |
@@ -71,12 +71,13 @@
 | [`AncfCableLineOptions`](AncfCableLineOptions.md) | interface | Integrate twice with half weights. Each source interval has two Gauss stations. Topology is always based on the complete network. |
 | [`AncfCableLineReport`](AncfCableLineReport.md) | interface | *Unverified: no doc comment* |
 | [`AncfCableLinkReaction`](AncfCableLinkReaction.md) | interface | *Unverified: no doc comment* |
-| [`AncfCableNode`](AncfCableNode.md) | interface | One six-coordinate ANCF node. Adjacent elements share their material slope. |
+| [`AncfCableNode`](AncfCableNode.md) | interface | One six- or seven-coordinate ANCF node. Adjacent elements share their material slope (and twist in 7-DOF mode). |
 | [`AncfCableOptions`](AncfCableOptions.md) | interface | *Unverified: no doc comment* |
 | [`AncfCablePair`](AncfCablePair.md) | interface | One nearest crossing between two nonadjacent sets of element indices. |
 | [`AncfCablePairPoint`](AncfCablePairPoint.md) | interface | *Unverified: no doc comment* |
 | [`AncfCablePairReport`](AncfCablePairReport.md) | interface | *Unverified: no doc comment* |
 | [`ancfCablePointLoad`](ancfCablePointLoad.md) | function | Generalized nodal load doing the work of a world point force at fraction t. |
+| [`ancfCablePointTorque`](ancfCablePointTorque.md) | function | Generalized nodal load doing the work of an axial point torque (N m) at fraction t on a 7-DOF torsional cable. |
 | [`AncfCableReference`](AncfCableReference.md) | type | The straight reference supports prestrain. Initial strain is objective. The Chrono force offset is fixed in world axes and intended for comp |
 | [`ancfCableResponse`](ancfCableResponse.md) | function | Evaluate internal forces, energy and independent position and velocity tangents without updating the model. Excludes global mass damping. |
 | [`ancfCableSection`](ancfCableSection.md) | function | Section state at fraction t of the element's material length, from node A to B. |
@@ -104,7 +105,7 @@
 | [`AncfShellCouplingReport`](AncfShellCouplingReport.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellElement`](AncfShellElement.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellGeometry`](AncfShellGeometry.md) | type | *Unverified: no doc comment* |
-| [`AncfShellImpactError`](AncfShellImpactError.md) | class | RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their or |
+| [`AncfShellImpactError`](AncfShellImpactError.md) | class | `new AncfShellImpactError(reason, accepted, rejected, elapsed, cause?)` is the error that `stepAdaptiveCoupledAncfShell` throws when it cann |
 | [`AncfShellImpactEvent`](AncfShellImpactEvent.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellImpactOptions`](AncfShellImpactOptions.md) | interface | Fixed-step coupling settings plus bounds for adaptive impact localization. |
 | [`AncfShellImpactReport`](AncfShellImpactReport.md) | interface | *Unverified: no doc comment* |
@@ -226,7 +227,7 @@
 | [`createThermal`](createThermal.md) | function | Assemble dense capacity and conductance matrices. |
 | [`createThermoelastic`](createThermoelastic.md) | function | Construct a validated dense coupled thermoelastic model. |
 | [`createTriangleShell`](createTriangleShell.md) | function | Build a dense rotation-free triangular shell. |
-| [`createWagnerFrame`](createWagnerFrame.md) | function | *Unverified: no doc comment* |
+| [`createWagnerFrame`](createWagnerFrame.md) | function | `createWagnerFrame(options)` creates a beam frame that includes warping of the sections and the coupling between twist and axial stretch (th |
 | [`createWarpingFrame`](createWarpingFrame.md) | function | *Unverified: no doc comment* |
 | [`createWasmSoftStepper`](createWasmSoftStepper.md) | function | Compile the AssemblyScript integrator once and reuse it for coupled steps. |
 | [`createWebGPUCoupledFluidStepper`](createWebGPUCoupledFluidStepper.md) | function | Compile an asynchronous two-way SPH stepper. The device computes marker reactions and fluid motion, the supplied synchronous stepper advance |
@@ -766,7 +767,7 @@
 | [`TriangleShellSlope`](TriangleShellSlope.md) | interface | Fixed tangent plane on a supported edge with optional prescribed rotation. |
 | [`TrussElement`](TrussElement.md) | interface | Axial member between two nodes. |
 | [`updateSoftSkin`](updateSoftSkin.md) | function | Refresh reusable graphics buffers, with length/area-weighted vertex normals. |
-| [`WagnerBeamElement`](WagnerBeamElement.md) | interface | Straight, centered, doubly symmetric member with a normalized sectorial mode. |
+| [`WagnerBeamElement`](WagnerBeamElement.md) | interface | Straight member with restrained warping, optional eccentric, rotated or asymmetric section properties, and nonlinear Wagner stretching. |
 | [`WagnerFrame`](WagnerFrame.md) | interface | Dense Newton solve. The constant reference operators stay in CSR storage. |
 | [`wagnerFrameEnergy`](wagnerFrameEnergy.md) | function | *Unverified: no doc comment* |
 | [`wagnerFrameForces`](wagnerFrameForces.md) | function | Local end forces including Wagner terms and subtracting distributed loads. |

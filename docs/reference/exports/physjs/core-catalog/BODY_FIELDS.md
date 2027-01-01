@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-fields.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-fields.ts#L61)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-fields.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/core/src/catalog/body-fields.ts#L61)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const BODY_FIELDS: { readonly position: { readonly components: 3; readonly initi
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-fields.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-fields.ts#L61)
+- Source [`core/src/catalog/body-fields.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/c82360939ccc057d608c590cf6a34f8a83fc6545/core/src/catalog/body-fields.ts#L61)
 
 <!-- END GENERATED -->

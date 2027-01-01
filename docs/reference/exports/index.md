@@ -1,9 +1,9 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: bb85edeb38647e925f465c3caf85916799778a55 -->
+<!-- source-ref: c82360939ccc057d608c590cf6a34f8a83fc6545 -->
 
-Public API reference for **@danielsimonjr/physjs** (2097 exports across 32 categories; 1772 documented, 325 unverified).
+Public API reference for **@danielsimonjr/physjs** (2098 exports across 32 categories; 1774 documented, 324 unverified).
 
 ## Install
 
@@ -22,7 +22,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Box2D Compatibility](physjs/box2d-compatibility/index.md) | 69 |
 | [chrono](physjs/chrono/index.md) | 7 |
 | [Collision](physjs/collision/index.md) | 140 |
-| [Continuum](physjs/continuum/index.md) | 781 |
+| [Continuum](physjs/continuum/index.md) | 782 |
 | [Core](physjs/core/index.md) | 2 |
 | [Core Catalog](physjs/core-catalog/index.md) | 24 |
 | [Core Configuration](physjs/core-configuration/index.md) | 6 |

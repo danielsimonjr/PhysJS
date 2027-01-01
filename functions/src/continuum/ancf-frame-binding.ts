@@ -54,6 +54,7 @@ export function bindFrames(
     !input.length
   )
     throw new RangeError('Expected a 3D World, ANCF cable and frame bindings');
+  const stride = c.dofsPerNode;
   const frames = Array.from(input, (f: AncfCableFrameBinding): BoundCableFrame => {
     fields('cable frame binding', f, ['node', 'body', 'mode', 'offset', 'direction', 'guide']);
     const { node, body, mode = 'position' } = f;
@@ -62,7 +63,7 @@ export function bindFrames(
     if (
       !Number.isSafeInteger(node) ||
       node < 0 ||
-      6 * node >= c.rest.length ||
+      stride * node >= c.rest.length ||
       (!point && !axis) ||
       (!point && (f.offset !== undefined || f.guide !== undefined)) ||
       (!axis && f.direction !== undefined) ||
@@ -72,7 +73,7 @@ export function bindFrames(
       throw new RangeError('Invalid ANCF cable frame binding');
     const pose = originPose(world, body);
     const current = (k: number) =>
-      [0, 1, 2].map((i) => c.rest[6 * node + k + i]! + c.displacement[6 * node + k + i]!);
+      [0, 1, 2].map((i) => c.rest[stride * node + k + i]! + c.displacement[stride * node + k + i]!);
     const offset = point
       ? vector(
           'cable frame offset',

@@ -1,0 +1,48 @@
+{
+  "usage": "hasChain(world, handle)",
+  "definition": "`hasChain(world, handle)` returns `true` when `handle` names a live chain of `world`, and `false` if not.",
+  "details": [
+    "The function does not throw. It returns `false` for a world without chains.",
+    "The result becomes `false` after `removeChain`, and after the removal of the body that owns the chain.",
+    "A removed handle is not used again, because the counter only increases. `restore` sets the counter back to the saved value.",
+    "A chain handle and a collider handle are different counters. A collider handle can be equal to a live chain handle by chance.",
+    "A chain handle holds no world identity. The function returns `true` for a handle from another world when `world` has a live chain with the same number."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, hasChain, removeBody, removeChain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test a new chain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst live = hasChain(world, chain);\nassert.equal(live, true);\nconsole.log(live);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "The result is `false` after the removal of the chain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nremoveChain(world, chain);\nconst live = hasChain(world, chain);\nassert.equal(live, false);\nconsole.log(live);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The removal of the owner body also removes the chain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nremoveBody(world, ground);\nconst live = hasChain(world, chain);\nassert.equal(live, false);\nconsole.log(live);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle from world `a` gives `true` in world `b`, because `b` has a live chain with the same number 1.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nconst live = hasChain(b, ha);\nassert.equal(ha, 1);\nassert.equal(live, true);\nconsole.log(ha, live);",
+      "executed": true,
+      "output": "1 true"
+    }
+  ],
+  "seeAlsoText": "See [`getChain`](getChain.md) for the topology, [`addChain`](addChain.md) and [`removeChain`](removeChain.md).",
+  "seeAlso": [
+    "getChain",
+    "addChain",
+    "removeChain"
+  ]
+}

@@ -442,6 +442,13 @@ const MIN_PIVOT_RATIO = 1e-10;
 /** Largest accepted GDOP. At 1e5, 1 m of pseudorange error can move the fix by about 100 km. */
 const MAX_GDOP = 1e5;
 
+/**
+ * Step length in metres that ends the iteration. Rounding of a range is near 1e-8 m and the GDOP
+ * multiplies it, so near MAX_GDOP no step gets below about 1e-3 m. The error after the last step
+ * is far below this length: each iteration reduces the error by a factor of 1e5 or more.
+ */
+const FINAL_STEP = 1e-2;
+
 const minPivot = (a: readonly number[]) =>
   MIN_PIVOT_RATIO * Math.max(Math.abs(a[0]!), Math.abs(a[5]!), Math.abs(a[10]!), Math.abs(a[15]!));
 
@@ -795,7 +802,7 @@ export function readGnssSignal(
     est[1] = est[1]! + step[1]!;
     est[2] = est[2]! + step[2]!;
     est[3] = est[3]! + step[3]!;
-    if (Math.hypot(step[0]!, step[1]!, step[2]!, step[3]!) < 1e-7) {
+    if (Math.hypot(step[0]!, step[1]!, step[2]!, step[3]!) < FINAL_STEP) {
       converged = true;
       break;
     }

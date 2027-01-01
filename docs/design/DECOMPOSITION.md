@@ -50,6 +50,18 @@ Use `decomposeMesh(vertices, indices, { resolution: 48 })` when many boundary pl
 
 Mass, inertia and surfaces in this mode describe the sampled solid. A thin gap can close and a thin wall can disappear. Curved and sloping boundaries acquire steps. Check clearances using `shapeCast` and compare mass at successive resolutions. Increasing resolution can increase the number of boxes. An empty sample or a result over `maxConvexHulls` raises an error.
 
+## Fitted hulls (V-HACD)
+
+Use `decomposeMesh(vertices, indices, { mode: 'vhacd' })` to fit convex hulls to a voxel grid. The code splits the most concave piece at a grid plane until each piece is within `concavity` or the count reaches `maxConvexHulls`. It then merges neighbors whose joint hull stays within `concavity`.
+
+- A closed convex mesh returns one hull with the source corners. Sampling does not apply to it. A mesh counts as convex when its volume is within 10⁻⁶ of the volume of its hull, which allows for the rounding of single-precision vertices. Some curved single-precision meshes still give several pieces.
+- On other meshes, voxel steps on an oblique face count as concavity. Increase `resolution` or `concavity` if a mesh gives too many pieces.
+- The default resolution is 16. A grid above 262,144 cells throws a `RangeError`. A grid with equal sides reaches this limit at resolution 64. The run time increases with the resolution and the number of pieces.
+- `maxConvexHulls` is a budget in this mode. Splitting stops at the budget, so a piece can cover a gap. A voxel grid with more separate components than the budget throws.
+- `fillMode: 'flood'` is the default and fills every enclosed cavity. `'raycast'` keeps the cavities of a closed mesh. `'surface'` keeps only the voxels that the triangles touch. Use it for open meshes.
+- `maxVerticesPerHull` removes corners without an error limit. The smaller hull loses volume and mass. A box with a limit of 4 keeps at most one third of its volume.
+- A mesh that is flat along a coordinate axis throws in every mode.
+
 ## Internal face filtering
 
 Set `fixInternalEdges: true` in the decomposition options or on each participating rectangle, polygon, box or convex polyhedron. This removes spurious contact normals at a cut inside one compound. The default leaves individual parts independent. The option survives geometry edits between supported shapes, serialization and checkpoints.

@@ -381,7 +381,8 @@ export function beginStep(
   activation?: {
     slots: ReadonlySet<number>;
     links: readonly Pick<ContactManifold, 'bodyA' | 'bodyB'>[];
-  }
+  },
+  skipJoints?: ReadonlySet<JointHandle>
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -390,7 +391,7 @@ export function beginStep(
     collision.selected ?? selectContacts(world, detection, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
-  const jointRows = prepareJointRows(world, dt, hooks?.nscContact);
+  const jointRows = prepareJointRows(world, dt, hooks?.nscContact, skipJoints);
   if (!collision.selected) coolDetachedClutches(world, dt);
   // Capture threshold metadata before applySpringLoads() or solve.finish() can remove broken joints.
   const thresholdMeta = new Map<
@@ -412,7 +413,7 @@ export function beginStep(
       });
     }
   }
-  const springSamples = applySpringLoads(world);
+  const springSamples = applySpringLoads(world, skipJoints);
   const nsc = hooks?.nscContact ? prepareNsc(world, solving, hooks.nscContact) : undefined;
   velocity(world, dt);
   const integrator = INTEGRATORS[world.integrator];
@@ -575,7 +576,7 @@ export function beginStep(
         if (row.dynamic) dampVelocities(store, slot, dt);
     finishTargets(world);
     flattenBodies(world);
-    updateHingeAngles(world);
+    updateHingeAngles(world, skipJoints);
     if (!collision.selected)
       updateSleep(world, dt, activation?.slots, [
         ...links,

@@ -1,0 +1,65 @@
+{
+  "usage": "applyRayWheel(world, chassis, wheel)",
+  "definition": "`applyRayWheel(world, chassis, wheel)` computes the suspension and tyre force of one wheel with a ray, and adds it to the loads of the chassis for the next step. It returns the wheel contact, or `undefined` when the wheel does not touch.",
+  "details": [
+    "The ray starts at `anchor` and goes along `direction`, both in the body frame of the chassis. Its length is `radius + restLength`, in metres.",
+    "The compression is `min(restLength, radius + restLength - distance)`. The normal load is `max(0, stiffness * compression - damping * speed)`, in N, where `speed` is the speed of the chassis away from the road.",
+    "The traction is `drive - brake * rolling speed` along the wheel and `-cornering * side speed` across it. Its total is limited to `friction * normal load`.",
+    "The force acts at the contact point, so it also turns the chassis. When the road body is dynamic, it gets the opposite force.",
+    "The next step of the enabled chassis uses the load and then clears it. Call the function for each wheel before each `step`.",
+    "The result has the ray `hit`, the `compression` in m, the `normalLoad` in N, and the world `force` in N.",
+    "The chassis must be an enabled dynamic body of a 3-D world, or the call throws a `RangeError`. A scalar that is out of range or axes that are not valid also throw a `RangeError`. A vector of the wrong length or type throws a `TypeError`. No load is added in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyRayWheel, createWorld, getLinearVelocity, previewRayWheel, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The wheel is compressed by 0.1 m. With a stiffness of 1000 N/m the normal load is 100 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\nconst contact = applyRayWheel(world, chassis, wheel);\nassert.ok(Math.abs(contact.compression - 0.1) < 1e-9);\nassert.ok(Math.abs(contact.normalLoad - 100) < 1e-6);\nconsole.log(contact.compression.toFixed(6), contact.normalLoad.toFixed(4));",
+      "executed": true,
+      "output": "0.100000 100.0000"
+    },
+    {
+      "section": "Scope",
+      "description": "A drive force of 50 N is below the friction limit of 100 N, so it is applied in full. A drive of 500 N is limited to 100 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\nconst low = previewRayWheel(world, chassis, { ...wheel, drive: 50 }).force[0];\nconst high = applyRayWheel(world, chassis, { ...wheel, drive: 500 }).force[0];\nassert.ok(Math.abs(low - 50) < 1e-6 && Math.abs(high - 100) < 1e-6);\nconsole.log(low.toFixed(4), high.toFixed(4));",
+      "executed": true,
+      "output": "50.0000 100.0000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The step uses the load. A chassis of 1 kg gets (100 - 10) * 0.01 = 0.9 m/s upward in a step of 0.01 s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\napplyRayWheel(world, chassis, wheel);\nstep(world, 0.01);\nconst vy = getLinearVelocity(world, chassis)[1];\nassert.ok(Math.abs(vy - 0.9) < 1e-6);\nconsole.log(vy.toFixed(6));",
+      "executed": true,
+      "output": "0.900000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`previewRayWheel` gives the same contact and adds no load. Only gravity acts: -0.1 m/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\nconst { normalLoad } = previewRayWheel(world, chassis, wheel);\nstep(world, 0.01);\nconst vy = getLinearVelocity(world, chassis)[1];\nassert.ok(Math.abs(normalLoad - 100) < 1e-6 && Math.abs(vy + 0.1) < 1e-9);\nconsole.log(normalLoad.toFixed(4), vy.toFixed(6));",
+      "executed": true,
+      "output": "100.0000 -0.100000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A wheel in the air returns `undefined` and adds no load.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\nsetPosition(world, chassis, [0, 5, 0]);\nconst contact = applyRayWheel(world, chassis, wheel);\nassert.equal(contact, undefined);\nconsole.log(contact === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The chassis handle of this world loads the unrelated second body of another world with 100 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], forward: [1, 0, 0], radius: 0.3, restLength: 0.8, stiffness: 1000, damping: 0, friction: 1, cornering: 0 };\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\naddCollider(other, addBody(other, { type: 'static', position: [0, -0.5, 0] }), { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst bystander = addBody(other, { type: 'dynamic', mass: 1, position: [0, 1, 0] });\napplyRayWheel(other, chassis, wheel);\nstep(other, 0.01);\nconst vy = getLinearVelocity(other, bystander)[1];\nassert.equal(chassis, bystander);\nassert.ok(Math.abs(vy - 1) < 1e-6);\nconsole.log(vy.toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
+    }
+  ],
+  "seeAlsoText": "See [`previewRayWheel`](previewRayWheel.md) for the same result without a load, [`createRayVehicle`](createRayVehicle.md) for a controller with impulses, and [`applyForceAtPoint`](applyForceAtPoint.md).",
+  "seeAlso": [
+    "previewRayWheel",
+    "createRayVehicle",
+    "applyForceAtPoint"
+  ]
+}

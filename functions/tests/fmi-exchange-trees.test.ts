@@ -299,6 +299,38 @@ it('differentiates a distance constraint twice and requires a consistent initial
   expect(dx[7]).toBeCloseTo(-4.5, 12);
   expect(dx[8]).toBeCloseTo(-9.81, 12);
 });
+it('requires a consistent initial orientation and angular velocity for an oriented closure', () => {
+  const held = (angle: number, spin: number) =>
+    exportFmi3ModelExchange(
+      {
+        ...cart,
+        reduced: {
+          mechanisms: [
+            {
+              id: 'rig',
+              model: {
+                links: [],
+                floatingBase: {
+                  id: 'a',
+                  mass: 1,
+                  inertia,
+                  rotation: [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)],
+                  angularVelocity: [0, 0, spin],
+                },
+                loops: [
+                  { id: 'hold', linkA: 'a', type: 'angular', referenceRotation: [1, 0, 0, 0] },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      { modelIdentifier: 'Hold', ports: [marker] }
+    );
+  expect(() => held(0.1, 0)).toThrow('inconsistent initial closure');
+  expect(() => held(0, 1)).toThrow('inconsistent initial closure');
+  expect(held(0, 0).description.continuousStateCount).toBe(13);
+});
 it('constrains the accelerations of two shafts in an ideal fixed-carrier planetary', () => {
   const gearbox = (speed = 0) =>
     exportFmi3ModelExchange(

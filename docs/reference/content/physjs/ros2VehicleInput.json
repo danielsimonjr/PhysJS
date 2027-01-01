@@ -1,0 +1,46 @@
+{
+  "usage": "ros2VehicleInput(data, gear, clutch?)",
+  "definition": "`ros2VehicleInput(data, gear, clutch?)` decodes a `chrono_ros_interfaces/msg/DriverInputs` CDR payload `data` via `readRos2DriverInputs` and maps it to a PhysJS `VehicleInput` object with the caller-selected `gear` and optional clutch convention.",
+  "details": [
+    "Maps `input.steering -> steering`, `input.throttle -> throttle`, `input.braking -> brake`, and attaches the caller-supplied `gear` (since Chrono's `DriverInputs` message carries no gear field).",
+    "`clutch` defaults to `'omit'` (omits the `clutch` property from the returned `VehicleInput`). Passing `'engagement'` forwards `input.clutch` directly (`1` = engaged); passing `'pedal'` inverts it to `1 - input.clutch` (`1` = pedal pressed / disengaged).",
+    "Throws a `TypeError` (`'invalid clutch convention'`) if `clutch` is not `'omit'`, `'engagement'`, or `'pedal'`, and propagates any `TypeError` / `RangeError` thrown by `readRos2DriverInputs(data)`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2DriverInputs, ros2VehicleInput } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a `DriverInputs` payload into a `VehicleInput` in gear `1` with default `clutch = 'omit'`.",
+      "input": "const data = ros2DriverInputs(0.5, { steering: 0.3, throttle: 0.6, braking: 0.1, clutch: 0.4 }).data;\nconst vi = ros2VehicleInput(data, 1);\nassert.equal(vi.steering, 0.3);\nassert.equal(vi.throttle, 0.6);\nassert.equal(vi.brake, 0.1);\nassert.equal(vi.gear, 1);\nassert.equal('clutch' in vi, false);\nconsole.log(vi);",
+      "executed": true,
+      "output": "{\"steering\":0.3,\"throttle\":0.6,\"brake\":0.1,\"gear\":1}"
+    },
+    {
+      "section": "Scope",
+      "description": "Compare `'engagement'` vs. `'pedal'` clutch conventions on the same `DriverInputs` payload.",
+      "input": "const data = ros2DriverInputs(1, { steering: 0, throttle: 0.5, braking: 0, clutch: 0.25 }).data;\nconst engaged = ros2VehicleInput(data, 2, 'engagement');\nconst pedal = ros2VehicleInput(data, 2, 'pedal');\nassert.equal(engaged.clutch, 0.25);\nassert.equal(pedal.clutch, 0.75);\nconsole.log(engaged.clutch, pedal.clutch);",
+      "executed": true,
+      "output": "0.25 0.75"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For any `clutch` value in `[0, 1]`, the `'engagement'` and `'pedal'` clutch outputs sum to `1`.",
+      "input": "const data = ros2DriverInputs(0, { steering: -0.2, throttle: 0, braking: 0.5, clutch: 0.35 }).data;\nconst a = ros2VehicleInput(data, -1, 'engagement');\nconst b = ros2VehicleInput(data, -1, 'pedal');\nassert.ok(Math.abs(a.clutch + b.clutch - 1) < 1e-12);\nassert.equal(a.gear, -1);\nassert.equal(a.brake, 0.5);\nconsole.log(a.clutch + b.clutch, a.gear);",
+      "executed": true,
+      "output": "1 -1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unrecognized `clutch` convention string throws a `TypeError`.",
+      "input": "const data = ros2DriverInputs(0, { steering: 0, throttle: 0, braking: 0, clutch: 0 }).data;\nlet threw = false;\ntry {\n  ros2VehicleInput(data, 1, 'auto');\n} catch (err) {\n  threw = err instanceof TypeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2DriverInputs`](ros2DriverInputs.md), [`readRos2DriverInputs`](readRos2DriverInputs.md), and [`applyVehicle`](../vehicles/applyVehicle.md).",
+  "seeAlso": [
+    "ros2DriverInputs",
+    "readRos2DriverInputs",
+    "applyVehicle"
+  ]
+}

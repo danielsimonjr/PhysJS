@@ -5,12 +5,15 @@ import {
   createWasmStepper,
   decodeBoxSnapshot,
   getAngularVelocity,
+  getBodyMassProperties,
   getLinearVelocity,
   getPosition,
   isSleeping,
   replayBoxCommands,
   restore,
   seekFrame,
+  setMassProperties,
+  sleepBody,
   snapshot,
   step,
 } from '../src/index';
@@ -62,3 +65,22 @@ for (const dims of [2, 3] as const) {
     expect(checksums[0]).toBe(checksums[1]);
   });
 }
+
+it('drops the raw inertia tensor that a recorded mass command replaces', () => {
+  const bytes = readFileSync(new URL('./fixtures/sleeping-inertia.b3rec', import.meta.url));
+  const image = decodeBoxSnapshot(bytes);
+  const [body] = image.bodies.values();
+  const b = body!;
+  // The same 0.5 kg m^2 moments as the image, supplied as a full tensor.
+  setMassProperties(image.world, b, 2, [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5]);
+  sleepBody(image.world, b);
+  for (const advance of [step, createWasmStepper()]) {
+    const { world, history } = replayBoxCommands(bytes, image.world, { ...image, advance });
+    const after = getBodyMassProperties(world, b);
+    expect(after.principalInertia).toEqual([2, 2, 2]);
+    expect('rawInertiaTensor' in after).toBe(false);
+    seekFrame(world, history, 0);
+    expect(getBodyMassProperties(world, b).rawInertiaTensor?.[0]).toEqual([0.5, 0, 0]);
+  }
+  expect(getBodyMassProperties(image.world, b).rawInertiaTensor).toBeDefined();
+});

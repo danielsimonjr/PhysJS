@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:77`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L77)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:77`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/adaptive.ts#L77)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Integration method for an adaptive step.
 import type { AdaptiveMethod } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type AdaptiveMethod = 'sdirk2' | 'backward-euler';
@@ -37,6 +39,6 @@ type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L77`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L77)
+- Source [`functions/src/continuum/adaptive.ts#L77`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/adaptive.ts#L77)
 
 <!-- END GENERATED -->

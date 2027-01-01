@@ -1,0 +1,48 @@
+{
+  "usage": "getBoxBodyPose(world, body, frames)",
+  "definition": "`getBoxBodyPose(world, body, frames)` converts the stored PhysJS principal mass-frame pose of `body` back to its native Box body origin position and rotation using `frames`.",
+  "details": [
+    "PhysJS stores each body's pose at its centre of mass aligned with principal inertia axes, whereas native Box bodies keep a user-defined origin separate from the centre of mass. Pass `bodyFrames` from `decodeBoxSnapshot` or `replayBoxRecording` for the current world, or `bodyFrameHistory.get(index)` for a retained replay frame.",
+    "Each `BoxBodyFrame` stores `{ center, rotation }` in 3-D coordinates (`center` in m, `rotation` as a `[w, x, y, z]` unit quaternion, even in 2-D worlds where BoxMass restricts frames to `center[2] === 0` and identity `[1, 0, 0, 0]`).",
+    "When `frames.get(body)` is present, `getBoxBodyPose` computes `q = quaternionMultiply(quat(rotation), quaternionConjugate(frame.rotation))` and returns `position = sub(pad(position), quaternionRotate(q, frame.center)).slice(0, world.dims)`. In 3-D `rotation` is `q` (`[w, x, y, z]`); in 2-D `rotation` is the stored `[angle]` in radians about `+z`.",
+    "If `body` is absent from `frames`, the stored `{ position, rotation }` from `getPosition` and `getRotation` is returned unchanged without throwing. A stale or invalid `body` handle throws `RangeError` during the underlying `getPosition` / `getRotation` lookup."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBoxBodyPose, getRotation, removeBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "In 2-D, a body whose centre of mass sits 0.5 m along `+x` from its native origin recovers its origin 0.5 m back along `-x`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [3, 1] });\nconst frames = new Map([[body, { center: [0.5, 0, 0], rotation: [1, 0, 0, 0] }]]);\nconst pose = getBoxBodyPose(world, body, frames);\nassert.deepEqual(pose.position, [2.5, 1]);\nassert.deepEqual(pose.rotation, [0]);\nconsole.log(pose.position, pose.rotation);",
+      "executed": true,
+      "output": "[2.5,1] [0]"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, `getBoxBodyPose` conjugates out the principal-axis quaternion `[w, x, y, z]` and subtracts the rotated centre offset.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static', position: [0, 2, 1], rotation: [0, 1, 0, 0] });\nconst frames = new Map([[body, { center: [1, 0, 0], rotation: [0, 0, 0, 1] }]]);\nconst pose = getBoxBodyPose(world, body, frames);\nassert.deepEqual(pose.position, [1, 2, 1]);\nassert.deepEqual(pose.rotation, [0, 0, 1, 0]);\nconsole.log(pose.position, pose.rotation);",
+      "executed": true,
+      "output": "[1,2,1] [0,0,1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Multiplying the returned native quaternion by `frame.rotation` recovers the stored PhysJS rotation, and an empty `frames` map passes the stored pose through unchanged.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static', position: [0, 2, 1], rotation: [0, 1, 0, 0] });\nconst frame = { center: [1, 0, 0], rotation: [0, 0, 0, 1] };\nconst native = getBoxBodyPose(world, body, new Map([[body, frame]]));\nconst a = native.rotation;\nconst b = frame.rotation;\nconst composed = [\n  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],\n  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],\n  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],\n  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],\n];\nconst storedRot = getRotation(world, body);\nconst passthrough = getBoxBodyPose(world, body, new Map());\nassert.deepEqual(composed, storedRot);\nassert.deepEqual(passthrough.position, [0, 2, 1]);\nassert.deepEqual(passthrough.rotation, storedRot);\nconsole.log(composed, passthrough.position);",
+      "executed": true,
+      "output": "[0,1,0,0] [0,2,1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A body missing from `frames` returns its stored pose with no error, while a removed body handle throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3 });\nconst stray = addBody(world, { type: 'static', position: [5, 0, 0] });\nconst removed = addBody(world, { type: 'static', position: [1, 0, 0] });\nconst strayPose = getBoxBodyPose(world, stray, new Map());\nremoveBody(world, removed);\nlet isRangeError = false;\ntry {\n  getBoxBodyPose(world, removed, new Map());\n} catch (e) {\n  isRangeError = e instanceof RangeError;\n}\nassert.deepEqual(strayPose.position, [5, 0, 0]);\nassert.equal(isRangeError, true);\nconsole.log(strayPose.position, isRangeError);",
+      "executed": true,
+      "output": "[5,0,0] true"
+    }
+  ],
+  "seeAlsoText": "See [`BoxBodyFrame`](BoxBodyFrame.md) for the frame record shape, and [`decodeBoxSnapshot`](decodeBoxSnapshot.md), [`replayBoxCommands`](replayBoxCommands.md), and [`replayBoxRecording`](replayBoxRecording.md) for `bodyFrames` and `bodyFrameHistory`.",
+  "seeAlso": [
+    "BoxBodyFrame",
+    "decodeBoxSnapshot",
+    "replayBoxCommands",
+    "replayBoxRecording"
+  ]
+}

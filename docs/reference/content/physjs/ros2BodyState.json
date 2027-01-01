@@ -1,0 +1,48 @@
+{
+  "usage": "ros2BodyState(world, body, name, acceleration)",
+  "definition": "`ros2BodyState(world, body, name, acceleration)` encodes the pose, twist, and linear/angular acceleration of a 3-D `body` in `world` at `world.time` following Chrono 10 `ChROSBodyHandler` conventions, returning four stamped `Ros2Message` objects: `{ pose, twist, accel, body }`.",
+  "details": [
+    "Returns `{ pose, twist, accel, body }` typed as `'geometry_msgs/msg/PoseStamped'`, `'geometry_msgs/msg/TwistStamped'`, `'geometry_msgs/msg/AccelStamped'`, and `'chrono_ros_interfaces/msg/Body'`, all stamped with `frame_id = name` and `world.time`.",
+    "Follows Chrono 10 `ChROSBodyHandler` frame conventions: position, orientation, linear velocity, and `acceleration.linear` are encoded in world axes, while angular velocity (`getAngularVelocity`, rad/s) and `acceleration.angular` (rad/s^2) are transformed into body-local axes via `directionToLocal(pose, ...)`.",
+    "Reorders PhysJS internal `[w, x, y, z]` unit quaternions (angles in radians) into ROS 2 `geometry_msgs/Quaternion` `[x, y, z, w]` (`float64 x, y, z, w`) via `writePose`.",
+    "Throws `TypeError('expected a 3D body')` if `world.dims !== 3`, `RangeError('expected three angular components')` if `acceleration.angular.length !== 3`, and `RangeError` if `name` is an invalid ROS frame ID or any vector has wrong length / non-finite elements."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, ros2BodyState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode all four Chrono ROS body messages for a rotated 3-D body and verify world linear velocity vs. body-frame angular velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, -9.81] });\nconst b = addBody(world, {\n  type: 'dynamic',\n  mass: 2,\n  position: [1, 2, 3],\n  rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],\n  linearVelocity: [0, 4, 0],\n  angularVelocity: [0, 2, 0],\n});\nconst out = ros2BodyState(world, b, 'chassis', { linear: [0, 0, -9.81], angular: [0, 0, 1] });\nassert.equal(out.pose.type, 'geometry_msgs/msg/PoseStamped');\nassert.equal(out.twist.type, 'geometry_msgs/msg/TwistStamped');\nassert.equal(out.accel.type, 'geometry_msgs/msg/AccelStamped');\nassert.equal(out.body.type, 'chrono_ros_interfaces/msg/Body');\nconst tv = new DataView(out.twist.data.buffer, out.twist.data.byteOffset, out.twist.data.byteLength);\nconst tStart = out.twist.data.byteLength - 48;\nconst lin = [0, 8, 16].map((o) => tv.getFloat64(tStart + o, true));\nconst ang = [24, 32, 40].map((o) => tv.getFloat64(tStart + o, true));\nassert.deepEqual(lin, [0, 4, 0]);\nassert.ok(Math.abs(ang[0] - 2) < 1e-12);\nassert.ok(Math.abs(ang[1]) < 1e-12);\nassert.ok(Math.abs(ang[2]) < 1e-12);\nconsole.log(lin, ang.map((x) => Number(x.toFixed(4))));",
+      "executed": true,
+      "output": "[0,4,0] [2,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that the combined `body` message ends with the exact pose (7 doubles), twist (6 doubles), and accel (6 doubles) payloads in ROS `[x, y, z, w]` quaternion order.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, {\n  type: 'dynamic',\n  mass: 1,\n  position: [2, 3, 4],\n  rotation: [Math.SQRT1_2, 0, Math.SQRT1_2, 0],\n});\nconst out = ros2BodyState(world, b, 'link', { linear: [1, -1, 0], angular: [0, 0, 3] });\nconst v = new DataView(out.body.data.buffer, out.body.data.byteOffset, out.body.data.byteLength);\nconst base = out.body.data.byteLength - 19 * 8;\nconst pos = [0, 8, 16].map((o) => v.getFloat64(base + o, true));\nconst quat = [24, 32, 40, 48].map((o) => v.getFloat64(base + o, true));\nconst linAcc = [104, 112, 120].map((o) => v.getFloat64(base + o, true));\nassert.deepEqual(pos, [2, 3, 4]);\nassert.ok(Math.abs(quat[1] - Math.SQRT1_2) < 1e-12);\nassert.ok(Math.abs(quat[3] - Math.SQRT1_2) < 1e-12);\nassert.deepEqual(linAcc, [1, -1, 0]);\nassert.ok(Math.abs(quat[0]) < 1e-12);\nassert.ok(Math.abs(quat[2]) < 1e-12);\nconsole.log(pos, quat.map((x) => Number(x.toFixed(4))), linAcc);",
+      "executed": true,
+      "output": "[2,3,4] [0,0.7071,0,0.7071] [1,-1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "All four returned messages share the identical nanosecond `stamp` corresponding to `world.time`.",
+      "input": "import { step } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 0.2);\nconst out = ros2BodyState(world, b, 'body', { linear: [0, 0, 0], angular: [0, 0, 0] });\nassert.equal(out.pose.stamp, 200000000n);\nassert.equal(out.twist.stamp, out.pose.stamp);\nassert.equal(out.accel.stamp, out.pose.stamp);\nassert.equal(out.body.stamp, out.pose.stamp);\nconsole.log(out.pose.stamp, out.body.stamp === out.pose.stamp);",
+      "executed": true,
+      "output": "200000000n true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `ros2BodyState` on a 2-D world throws a `TypeError`, and passing a non-3-element `acceleration.angular` throws a `RangeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst b2 = addBody(w2, { type: 'static' });\nlet badDim = false;\nlet badAng = false;\ntry {\n  ros2BodyState(w2, b2, 'body', { linear: [0, 0, 0], angular: [0, 0, 0] });\n} catch (err) {\n  badDim = err instanceof TypeError;\n}\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b3 = addBody(w3, { type: 'static' });\ntry {\n  ros2BodyState(w3, b3, 'body', { linear: [0, 0, 0], angular: [0, 0] });\n} catch (err) {\n  badAng = err instanceof RangeError;\n}\nassert.equal(badDim, true);\nassert.equal(badAng, true);\nconsole.log(badDim, badAng);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2RoverState`](ros2RoverState.md), [`ros2Odometry`](ros2Odometry.md), [`ros2Transforms`](ros2Transforms.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "ros2RoverState",
+    "ros2Odometry",
+    "ros2Transforms",
+    "encodeRos2Mcap"
+  ]
+}

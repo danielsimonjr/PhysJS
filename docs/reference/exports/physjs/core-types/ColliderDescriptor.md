@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L95)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
 
 **Usage**
 
@@ -22,7 +22,9 @@ What `addCollider` takes.
 import type { ColliderDescriptor } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ColliderDescriptor
@@ -31,7 +33,7 @@ interface ColliderDescriptor
 ## Public Members
 
 <a id="member-fixinternaledges"></a>
-- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in, faceted parts of this body.
+- `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in faceted or triangle parts of this body.
 <a id="member-massmodel"></a>
 - `readonly massModel?: "full" | "core" | "firstVertex"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
 <a id="member-massoverride"></a>
@@ -54,10 +56,12 @@ interface ColliderDescriptor
 - `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
 <a id="member-restitution"></a>
 - `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this collider.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-onesided"></a>
-- `readonly oneSided?: boolean` — For segment2d only. The front faces right when travelling from vertex 0 to vertex 1.
+- `readonly oneSided?: boolean` — For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)).
 <a id="member-cornerpolicy"></a>
 - `readonly cornerPolicy?: ChainCornerPolicy` — Discrete one-sided chain contacts. 'box2d' allows both segments to report a corner.
 <a id="member-rollingresistance"></a>
@@ -66,6 +70,14 @@ interface ColliderDescriptor
 - `readonly rollingFriction?: number` — Maximum rolling angular impulse per unit normal impulse, metres.
 <a id="member-spinningfriction"></a>
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
+<a id="member-youngmodulus"></a>
+- `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
+<a id="member-poissonratio"></a>
+- `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
+<a id="member-adhesion"></a>
+- `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -98,6 +110,6 @@ interface ColliderDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/collider.ts#L95)
+- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
 
 <!-- END GENERATED -->

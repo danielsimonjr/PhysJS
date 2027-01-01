@@ -7,7 +7,7 @@ function face(pose: Pose, half: NumericInput, normal: Vec) {
   const n = directionToLocal(pose, normal);
   const axis = n.reduce((k, x, i) => (Math.abs(x) > Math.abs(n[k]!) ? i : k), 0);
   const height = Math.sign(n[axis]!) * half[axis]!;
-  const aligned = Math.abs(n[axis]!) > 1 - 1e-12;
+  const aligned = Math.abs(n[axis]!) > 1 - 1e-6;
   const a = axis === 1 ? 0 : 1;
   const b = axis === 2 ? 0 : 2;
 

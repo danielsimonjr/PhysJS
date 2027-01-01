@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/shape-pair.ts#L161)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shape-pair.ts#L161)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Project onto a placed shape boundary without a world. Point and normal results u
 import { projectPointOnShape } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function projectPointOnShape(target: ShapePose, point: NumericInput): SurfaceProjection
@@ -37,6 +39,6 @@ function projectPointOnShape(target: ShapePose, point: NumericInput): SurfacePro
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/shape-pair.ts#L161)
+- Source [`functions/src/collision/shape-pair.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shape-pair.ts#L161)
 
 <!-- END GENERATED -->

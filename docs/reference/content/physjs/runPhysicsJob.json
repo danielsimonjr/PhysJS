@@ -1,0 +1,67 @@
+{
+  "usage": "runPhysicsJob(job)",
+  "definition": "`runPhysicsJob(job)` does one unit of work for a parallel stepper and returns `{ id, values }`. A job with a `pairs` field generates contacts. Any other job solves a batch of constraints.",
+  "details": [
+    "Call the function in the message handler of a worker and post the result back. `createParallelStepper` sends the jobs and reads the results.",
+    "`id` in the result is the `id` of the job. The stepper uses it to match a reply to a job.",
+    "A collision job has `id`, `pairs`, `planar`, `margin` (metres) and an optional `simplices` list. Each pair holds the handle, the collider record and the world pose of both shapes.",
+    "For each pair, `values` holds 20 numbers: the point count, the unit normal from A to B (3 numbers), and up to 4 points. Each point has a world position (3 numbers) and a depth in metres. Unused numbers are 0.",
+    "With `simplices`, the reply also has 9 numbers for each pair, after all the contact data. They hold search counters and vertex indices.",
+    "An island job has `id` and `batch`. `values` holds 6 numbers for each body that takes impulses: the linear velocity in m/s and the angular velocity in rad/s. One accumulated impulse for each constraint row follows.",
+    "An island job changes `job.batch` in place. A collision job does not change its input.",
+    "The function does not check the job. The stepper checks each reply and throws a `RangeError` for a wrong length or a value that is not finite.",
+    "The function has no access to a world. It does not move bodies, queue events or advance time."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, checksum, createParallelStepper, createWorld, runPhysicsJob, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Two circles of radius 0.5 m are 0.9 m apart. The reply holds 1 point, the normal `[1, 0, 0]`, the position `[0.45, 0, 0]` and a depth of 0.1 m.",
+      "input": "const circle = (handle, x) => ({\n  handle,\n  record: { body: handle, shape: { type: 'circle', radius: 0.5 } },\n  pose: {\n    position: [x, 0, 0],\n    rotation: [1, 0, 0, 0],\n    inverse: [1, 0, 0, 0],\n    matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],\n  },\n});\nconst reply = runPhysicsJob({ id: 7, planar: true, margin: 0, pairs: [[circle(1, 0), circle(2, 0.9)]] });\nconst used = Array.from(reply.values.slice(0, 8));\nconst expected = [1, 1, 0, 0, 0.45, 0, 0, 0.1];\nassert.equal(reply.id, 7);\nassert.equal(reply.values.length, 20);\nassert.ok(used.every((x, i) => Math.abs(x - expected[i]) < 1e-9));\nconsole.log(used.map((x) => Number(x.toFixed(6))));",
+      "executed": true,
+      "output": "[1,1,0,0,0.45,0,0,0.1]"
+    },
+    {
+      "section": "Scope",
+      "description": "A stepper with 2 workers sends both kinds of job: 2 collision jobs and then 2 island jobs.",
+      "input": "const jobs = [];\nconst makeWorker = () => {\n  const listeners = new Set();\n  return {\n    postMessage(job) {\n      jobs.push(structuredClone(job));\n      const data = runPhysicsJob(structuredClone(job));\n      for (const listener of [...listeners]) listener({ data });\n    },\n    addEventListener: (type, listener) => listeners.add(listener),\n    removeEventListener: (type, listener) => listeners.delete(listener),\n  };\n};\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nfor (const x of [0, 5]) {\n  const floor = addBody(world, { type: 'static', position: [x, -1] });\n  addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [x, 0.4] });\n  addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nconst report = await createParallelStepper([makeWorker(), makeWorker()], { minPairs: 2 })(world, 1 / 60);\nconst kinds = jobs.map((job) => ('pairs' in job ? 'collision' : 'island'));\nassert.deepEqual(kinds, ['collision', 'collision', 'island', 'island']);\nassert.deepEqual([report.collisionJobs, report.jobs], [2, 2]);\nconsole.log(kinds);",
+      "executed": true,
+      "output": "[\"collision\",\"collision\",\"island\",\"island\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The parallel step gives the same world as the serial `step`. Both checksums are equal.",
+      "input": "const jobs = [];\nconst makeWorker = () => {\n  const listeners = new Set();\n  return {\n    postMessage(job) {\n      jobs.push(structuredClone(job));\n      const data = runPhysicsJob(structuredClone(job));\n      for (const listener of [...listeners]) listener({ data });\n    },\n    addEventListener: (type, listener) => listeners.add(listener),\n    removeEventListener: (type, listener) => listeners.delete(listener),\n  };\n};\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nfor (const x of [0, 5]) {\n  const floor = addBody(world, { type: 'static', position: [x, -1] });\n  addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [x, 0.4] });\n  addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nconst serial = structuredClone(world);\nawait createParallelStepper([makeWorker(), makeWorker()], { minPairs: 2 })(world, 1 / 60);\nstep(serial, 1 / 60);\nconst equal = checksum(world) === checksum(serial);\nassert.equal(jobs.length, 4);\nassert.equal(equal, true);\nconsole.log(equal);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An island reply for 1 ball on a floor has 9 numbers: 6 velocities, 1 normal impulse and 2 friction impulses.",
+      "input": "const jobs = [];\nconst makeWorker = () => {\n  const listeners = new Set();\n  return {\n    postMessage(job) {\n      jobs.push(structuredClone(job));\n      const data = runPhysicsJob(structuredClone(job));\n      for (const listener of [...listeners]) listener({ data });\n    },\n    addEventListener: (type, listener) => listeners.add(listener),\n    removeEventListener: (type, listener) => listeners.delete(listener),\n  };\n};\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nfor (const x of [0, 5]) {\n  const floor = addBody(world, { type: 'static', position: [x, -1] });\n  addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [x, 0.4] });\n  addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nawait createParallelStepper([makeWorker(), makeWorker()])(world, 1 / 60);\nconst reply = runPhysicsJob(structuredClone(jobs[0]));\nconst [vx, vy] = reply.values;\nassert.equal(reply.values.length, 9);\nassert.ok(vx === 0 && vy > 0);\nassert.ok(reply.values[6] > 0);\nconsole.log(reply.values.length);",
+      "executed": true,
+      "output": "9"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An island job changes its batch. Pass a copy when the job is necessary again. The first log value is for the collision job, and the second is for the island job.",
+      "input": "const jobs = [];\nconst makeWorker = () => {\n  const listeners = new Set();\n  return {\n    postMessage(job) {\n      jobs.push(structuredClone(job));\n      const data = runPhysicsJob(structuredClone(job));\n      for (const listener of [...listeners]) listener({ data });\n    },\n    addEventListener: (type, listener) => listeners.add(listener),\n    removeEventListener: (type, listener) => listeners.delete(listener),\n  };\n};\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nfor (const x of [0, 5]) {\n  const floor = addBody(world, { type: 'static', position: [x, -1] });\n  addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [x, 0.4] });\n  addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nawait createParallelStepper([makeWorker(), makeWorker()], { minPairs: 2 })(world, 1 / 60);\nconst changed = [jobs[0], jobs[2]].map((job) => {\n  const before = JSON.stringify(job);\n  runPhysicsJob(job);\n  return JSON.stringify(job) !== before;\n});\nassert.deepEqual(changed, [false, true]);\nconsole.log(changed);",
+      "executed": true,
+      "output": "[false,true]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The function does not check its input. A job with neither `pairs` nor `batch` fails with a `TypeError` inside the solver.",
+      "input": "let name = '';\ntry {\n  runPhysicsJob({ id: 1 });\n} catch (error) {\n  name = error.name;\n}\nassert.equal(name, 'TypeError');\nconsole.log(name);",
+      "executed": true,
+      "output": "TypeError"
+    }
+  ],
+  "seeAlsoText": "See [`createParallelStepper`](createParallelStepper.md) for the scheduler that sends the jobs, [`step`](step.md) for the serial step, [`checksum`](checksum.md) to compare the results, and [`createWasmStepper`](createWasmStepper.md).",
+  "seeAlso": [
+    "createParallelStepper",
+    "step",
+    "checksum",
+    "createWasmStepper"
+  ]
+}

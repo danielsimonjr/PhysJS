@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L15)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-coupled.ts#L15)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Signed actuator and joint reductions in role order. Offsets use joint units.
 import type { CoupledTransmission } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface CoupledTransmission
@@ -50,6 +52,6 @@ interface CoupledTransmission
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-coupled.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L15)
+- Source [`functions/src/urdf-coupled.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-coupled.ts#L15)
 
 <!-- END GENERATED -->

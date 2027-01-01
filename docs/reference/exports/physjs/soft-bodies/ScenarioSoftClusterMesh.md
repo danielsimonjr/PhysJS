@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L60)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-cluster-scenario.ts#L60)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Named mesh definition within a scenario cluster.
 import type { ScenarioSoftClusterMesh } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftClusterMesh
@@ -58,6 +60,6 @@ interface ScenarioSoftClusterMesh
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L60)
+- Source [`functions/src/soft-cluster-scenario.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-cluster-scenario.ts#L60)
 
 <!-- END GENERATED -->

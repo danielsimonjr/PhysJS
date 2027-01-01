@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L49)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/config.ts#L49)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The collision settings.
 import { COLLISION_DEFAULTS } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const COLLISION_DEFAULTS: CollisionDefaults
@@ -37,6 +39,6 @@ const COLLISION_DEFAULTS: CollisionDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L49)
+- Source [`core/src/config.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/config.ts#L49)
 
 <!-- END GENERATED -->

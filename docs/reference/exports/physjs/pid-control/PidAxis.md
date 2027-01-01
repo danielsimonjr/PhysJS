@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/pid.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L23)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/pid.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pid.ts#L23)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Axes available to the PID controller.
 import type { PidAxis } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type PidAxis = 'x' | 'y' | 'z' | 'angX' | 'angY' | 'angZ';
@@ -37,6 +39,6 @@ type PidAxis = 'x' | 'y' | 'z' | 'angX' | 'angY' | 'angZ';
 - [Public API index](../../../API.md)
 - [PID Control category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pid.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L23)
+- Source [`functions/src/pid.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pid.ts#L23)
 
 <!-- END GENERATED -->

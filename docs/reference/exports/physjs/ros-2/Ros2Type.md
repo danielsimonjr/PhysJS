@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L9)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/messages.ts#L9)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Supported ROS 2 message type.
 import type { Ros2Type } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type Ros2Type =
@@ -41,7 +43,12 @@ type Ros2Type =
   | 'geometry_msgs/msg/Twist'
   | 'tf2_msgs/msg/TFMessage'
   | 'nav_msgs/msg/Odometry'
- ...
+  | 'sensor_msgs/msg/Imu'
+  | 'sensor_msgs/msg/MagneticField'
+  | 'sensor_msgs/msg/NavSatFix'
+  | 'sensor_msgs/msg/Image'
+  | 'sensor_msgs/msg/PointCloud2'
+  | 'sensor_msgs/msg/JointState';
 ```
 
 ## See Also
@@ -53,6 +60,6 @@ type Ros2Type =
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L9)
+- Source [`functions/src/ros2/messages.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/messages.ts#L9)
 
 <!-- END GENERATED -->

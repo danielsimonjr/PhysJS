@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export.ts#L22)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/export.ts#L46)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A marker relative to the principal frame at a reduced link's centre of mass.
 import type { Fmi3LinkPort } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3LinkPort
@@ -52,6 +54,6 @@ interface Fmi3LinkPort
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/export.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export.ts#L22)
+- Source [`functions/src/fmi/export.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/export.ts#L46)
 
 <!-- END GENERATED -->

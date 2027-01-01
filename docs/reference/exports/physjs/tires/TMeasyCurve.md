@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L32)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L32)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface TMeasyCurve
 import type { TMeasyCurve } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TMeasyCurve
@@ -50,6 +52,6 @@ interface TMeasyCurve
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L32)
+- Source [`functions/src/tmeasy.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L32)
 
 <!-- END GENERATED -->

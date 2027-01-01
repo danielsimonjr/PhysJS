@@ -1,0 +1,46 @@
+{
+  "usage": "seekTime(world, recording, time)",
+  "definition": "`seekTime(world, recording, time)` binary-searches the retained frames of `recording` for the most recent sample with `frame.time <= time` (in seconds), restores `world` to that frame via `seekFrame`, and returns it.",
+  "details": [
+    "`time` must be a finite number in `[frames[0].time, frames.at(-1).time]` (seconds); otherwise `RangeError: time outside retained history` is thrown without modifying `world`.",
+    "Uses binary search over the monotonically non-decreasing `frame.time` values to select the largest index `lo` with `frames[lo].time <= time` (so if multiple frames share the exact same timestamp, the latest one at or before `time` is chosen).",
+    "Restores `world` in place by delegating to `seekFrame(world, recording, frames[lo].index)`. Only use trusted recordings."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createRecording, createWorld, recordFrame, recordStep, seekTime } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Seek to an intermediate timestamp (`0.075` s) between frames at `0.05` s and `0.10` s and confirm frame `1` (`0.05` s) is restored.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nconst frame = seekTime(world, rec, 0.075);\nassert.equal(frame.index, 1);\nassert.ok(Math.abs(frame.time - 0.05) < 1e-12);\nassert.equal(world.steps, 1);\nconsole.log(frame.index, frame.time, world.steps);",
+      "executed": true,
+      "output": "1 0.05 1"
+    },
+    {
+      "section": "Scope",
+      "description": "When multiple frames share the same timestamp, `seekTime` selects the latest frame with `frame.time <= time`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.1);\nrecordFrame(world, rec);\nrecordStep(world, rec, 0.1);\nconst frame = seekTime(world, rec, 0.1);\nassert.equal(frame.index, 2);\nassert.ok(Math.abs(frame.time - 0.1) < 1e-12);\nconsole.log(frame.index, frame.time);",
+      "executed": true,
+      "output": "2 0.1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Boundary timestamps `frames[0].time` and `frames.at(-1).time` restore the oldest and newest retained frames respectively.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nconst first = seekTime(world, rec, 0);\nconst last = seekTime(world, rec, 0.1);\nassert.equal(first.index, 0);\nassert.equal(last.index, 2);\nconsole.log(first.index, last.index);",
+      "executed": true,
+      "output": "0 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite times or times before the oldest / after the newest retained frame throw `RangeError: time outside retained history`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst rec = createRecording(world, 2);\nrecordStep(world, rec, 0.05);\nrecordStep(world, rec, 0.05);\nconst errOf = (t) => { try { seekTime(world, rec, t); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf(0);\nconst e2 = errOf(0.2);\nconst e3 = errOf(NaN);\nassert.equal(e1, 'RangeError: time outside retained history');\nassert.equal(e2, 'RangeError: time outside retained history');\nassert.equal(e3, 'RangeError: time outside retained history');\nconsole.log(e1);",
+      "executed": true,
+      "output": "RangeError: time outside retained history"
+    }
+  ],
+  "seeAlsoText": "See [`seekFrame`](seekFrame.md) to seek by frame index, [`replay`](replay.md) to visit a range of frames, and [`createRecording`](createRecording.md).",
+  "seeAlso": [
+    "seekFrame",
+    "replay",
+    "createRecording"
+  ]
+}

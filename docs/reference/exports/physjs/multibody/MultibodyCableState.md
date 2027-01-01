@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-cable.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/scene-cable.ts#L26)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-cable.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/multibody/scene-cable.ts#L26)
 
 **Usage**
 
@@ -52,6 +52,6 @@ interface MultibodyCableState
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-cable.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/scene-cable.ts#L26)
+- Source [`functions/src/multibody/scene-cable.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/multibody/scene-cable.ts#L26)
 
 <!-- END GENERATED -->

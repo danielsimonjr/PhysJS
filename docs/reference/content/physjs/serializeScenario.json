@@ -1,0 +1,47 @@
+{
+  "usage": "serializeScenario(scenario, format?)",
+  "definition": "`serializeScenario(scenario, format?)` validates a `Scenario` object (including unused assets) and encodes its portable initial conditions as pretty-printed JSON (default) or YAML.",
+  "details": [
+    "`format` defaults to `'json'` and accepts `'json'` or `'yaml'`; any other value throws a `RangeError` (`'expected json or yaml'`).",
+    "Normalizes typed array vectors into plain arrays via the `portable` replacer (rejecting `null`, `undefined`, and non-finite numbers with a `TypeError`) and instantiates the parsed document with `build(data)` before returning the encoded string, so invalid asset definitions, unknown references, or invalid world options fail immediately.",
+    "When `format === 'json'`, returns 2-space indented JSON (`JSON.stringify(scenario, portable, 2)`); when `format === 'yaml'`, encodes the normalized object with `yaml.stringify`.",
+    "Encodes declarative initial conditions only; to capture live runtime simulation state (positions, velocities, controllers, hydraulics, soft bodies, soil), use `snapshotScenario`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { loadScenario, serializeScenario } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Serialize a valid 2-D scenario to formatted JSON and verify it parses back cleanly.",
+      "input": "const scenario = {\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{ id: 'puck', body: { type: 'dynamic', mass: 1 } }],\n  instances: [{ id: 'p1', asset: 'puck', position: [1, 2] }],\n};\nconst json = serializeScenario(scenario);\nconst parsed = JSON.parse(json);\nassert.equal(parsed.version, 1);\nassert.deepEqual(parsed.instances[0].position, [1, 2]);\nassert.ok(json.includes('\\n  \"version\": 1'));\nconsole.log(parsed.version, parsed.instances[0].position);",
+      "executed": true,
+      "output": "1 [1,2]"
+    },
+    {
+      "section": "Scope",
+      "description": "Serialize a scenario with typed-array vectors to YAML and reload it with `loadScenario`.",
+      "input": "const scenario = {\n  version: 1,\n  world: { dims: 3, gravity: new Float64Array([0, -9.81, 0]) },\n  assets: [{ id: 'stone', body: { type: 'dynamic', mass: 5 } }],\n  instances: [{ id: 's1', asset: 'stone', position: new Float32Array([0, 2, 0]) }],\n};\nconst yaml = serializeScenario(scenario, 'yaml');\nassert.ok(yaml.includes('version: 1'));\nconst reloaded = loadScenario(yaml, 'yaml');\nassert.deepEqual(reloaded.scenario.world.gravity, [0, -9.81, 0]);\nassert.deepEqual(reloaded.scenario.instances[0].position, [0, 2, 0]);\nassert.equal(reloaded.scenario.world.dims, 3);\nconsole.log(reloaded.scenario.world.dims, reloaded.scenario.instances[0].position);",
+      "executed": true,
+      "output": "3 [0,2,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Unused asset templates are preserved in the serialized output and validated during `serializeScenario`.",
+      "input": "const scenario = {\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [\n    { id: 'used', body: { type: 'static' } },\n    { id: 'spare', body: { type: 'dynamic', mass: 4 } },\n  ],\n  instances: [{ id: 'g', asset: 'used' }],\n};\nconst out = JSON.parse(serializeScenario(scenario));\nassert.equal(out.assets.length, 2);\nassert.equal(out.assets[1].id, 'spare');\nassert.equal(out.assets[1].body.mass, 4);\nconsole.log(out.assets.map((a) => a.id));",
+      "executed": true,
+      "output": "[\"used\",\"spare\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A broken instance reference or an unsupported format makes `serializeScenario` throw a `RangeError`.",
+      "input": "let badRef = false;\nlet badFormat = false;\ntry {\n  serializeScenario({\n    version: 1,\n    world: { dims: 2 },\n    assets: [],\n    instances: [{ id: 'orphan', asset: 'missing' }],\n  });\n} catch (err) {\n  badRef = err instanceof RangeError;\n}\ntry {\n  serializeScenario({ version: 1, world: { dims: 2 }, assets: [], instances: [] }, 'xml');\n} catch (err) {\n  badFormat = err instanceof RangeError;\n}\nassert.equal(badRef, true);\nassert.equal(badFormat, true);\nconsole.log(badRef, badFormat);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`loadScenario`](loadScenario.md) to parse serialized output, [`createScenario`](createScenario.md), and [`snapshotScenario`](snapshotScenario.md) for live runtime state.",
+  "seeAlso": [
+    "loadScenario",
+    "createScenario",
+    "snapshotScenario"
+  ]
+}

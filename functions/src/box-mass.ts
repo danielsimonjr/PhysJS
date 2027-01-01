@@ -34,6 +34,7 @@ import {
   setRotation,
   setLinearVelocity,
   refreshDerived,
+  setRawInertia,
   writeMassProperties,
 } from './world/bodies';
 import {
@@ -515,6 +516,7 @@ export class BoxMass {
     }
     // Native zero mass and zero inertia each mean zero inverse response.
     writeMassProperties(world, slot, mass === 0 ? Infinity : mass, moments);
+    setRawInertia(world, body, undefined);
     refreshDerived(world, slot);
     clearBodyImpulses(world, body);
     this.sync(body);

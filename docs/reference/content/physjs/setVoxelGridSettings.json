@@ -1,0 +1,69 @@
+{
+  "usage": "setVoxelGridSettings(world, id, patch)",
+  "definition": "`setVoxelGridSettings(world, id, patch)` changes the material and the interaction settings of all current and future cells of a voxel grid.",
+  "details": [
+    "`patch` can hold the material fields, `density`, `contributesMass`, `contactSkin`, `combine`, `surfaceVelocity`, `enabled`, `sensor`, the collision and solver groups, the activity masks and the event thresholds.",
+    "A field that is not in `patch` keeps its value. A field with the value `undefined` goes back to its default.",
+    "The settings apply to each packed collider. The handles of the colliders do not change.",
+    "`density` changes the mass of a dynamic body, unless `contributesMass` is `false`. `surfaceVelocity` is a velocity in m/s with one component for each dimension.",
+    "The shape data is not a setting. `origin`, the cell size and any other unknown field throw a `TypeError`.",
+    "Linked grids must have the same `enabled`, `sensor`, `activeCollisionTypes`, `contactSkin` and groups. A change of these fields on one linked grid throws a `RangeError`. Separate the grids first. The material can be different.",
+    "The values are also checked when the grid has no cells.",
+    "The change is atomic. When a check fails, the call throws and the world does not change.",
+    "The call can wake the owner body, and the bodies that touch the changed boxes or are now reached by them. The stored contact impulses of the changed boxes are removed.",
+    "A grid handle is a counter value of one world. It holds no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addVoxelGrid, combineVoxelStates, createWorld, getCollider, getMass, getVoxelColliders, getVoxelGrid, setVoxel, setVoxelGridSettings } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set the friction of the grid to 0.9. The packed collider gets the value.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nsetVoxelGridSettings(world, id, { friction: 0.9 });\nconst friction = getCollider(world, getVoxelColliders(world, id)[0]).friction;\nassert.equal(friction, 0.9);\nconsole.log(friction);",
+      "executed": true,
+      "output": "0.9"
+    },
+    {
+      "section": "Scope",
+      "description": "The settings also apply to later cells. A new cell has the friction 0.9.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nsetVoxelGridSettings(world, id, { friction: 0.9 });\nsetVoxel(world, id, [5, 0], true);\nconst values = getVoxelColliders(world, id).map((h) => getCollider(world, h).friction);\nassert.deepEqual(values, [0.9, 0.9]);\nconsole.log(values);",
+      "executed": true,
+      "output": "[0.9,0.9]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The density changes the mass of a dynamic body. In 2-D, two cells of 1 m by 1 m have 2 kg with `density: 1` and 6 kg with `density: 3`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst id = addVoxelGrid(world, body, [[-1, 0], [0, 0]], [1, 1], { origin: [0, -0.5] });\nconst before = getMass(world, body);\nsetVoxelGridSettings(world, id, { density: 3 });\nconst after = getMass(world, body);\nassert.deepEqual([before, after], [2, 6]);\nconsole.log(before, after);",
+      "executed": true,
+      "output": "2 6"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The handles stay the same, because the boxes do not change.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0], [5, 0]], [1, 1]);\nconst before = getVoxelColliders(world, id);\nsetVoxelGridSettings(world, id, { sensor: true });\nconst after = getVoxelColliders(world, id);\nassert.equal(after.length, 2);\nassert.deepEqual(after, before);\nconsole.log(after.length);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "One grid of a linked pair cannot become a sensor alone.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'static', position: [-1, 0] });\nconst right = addBody(world, { type: 'static' });\nconst a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);\nconst b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);\ncombineVoxelStates(world, a, b);\nlet message = '';\ntry {\n  setVoxelGridSettings(world, a, { sensor: true });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: neighboring voxels require matching interaction settings');\nassert.equal(getVoxelGrid(world, a).settings.sensor, undefined);\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: neighboring voxels require matching interaction settings"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A grid handle carries no world identity. A handle from world `a` sets the friction 0.1 on an unrelated grid of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addVoxelGrid(a, addBody(a, { type: 'static' }), [[0, 0]], [1, 1]);\nconst other = addVoxelGrid(b, addBody(b, { type: 'static' }), [[0, 0]], [1, 1]);\nsetVoxelGridSettings(b, fromA, { friction: 0.1 });\nconst friction = getVoxelGrid(b, other).settings.friction;\nassert.equal(friction, 0.1);\nassert.equal(getVoxelGrid(a, fromA).settings.friction, undefined);\nconsole.log(friction);",
+      "executed": true,
+      "output": "0.1"
+    }
+  ],
+  "seeAlsoText": "See [`addVoxelGrid`](addVoxelGrid.md) for the first settings, [`setVoxels`](setVoxels.md) for the cells, [`getVoxelGrid`](getVoxelGrid.md) to read the settings, [`separateVoxelStates`](separateVoxelStates.md), and [`getMass`](getMass.md).",
+  "seeAlso": [
+    "addVoxelGrid",
+    "setVoxels",
+    "getVoxelGrid",
+    "separateVoxelStates",
+    "getMass"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L114)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:125`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/box-planar.ts#L125)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Inclusive reaction thresholds in N and N m.
 import type { Box2DJointThreshold } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Box2DJointThreshold
@@ -44,6 +46,6 @@ interface Box2DJointThreshold
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L114)
+- Source [`functions/src/dynamics/box-planar.ts#L125`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/box-planar.ts#L125)
 
 <!-- END GENERATED -->

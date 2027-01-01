@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:534`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L534)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:534`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L534)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Build the spatial beam and its nodal state.
 import { createSpatialBeam } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createSpatialBeam(options: SpatialBeamInput): SpatialBeam
@@ -37,6 +39,6 @@ function createSpatialBeam(options: SpatialBeamInput): SpatialBeam
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L534`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-beam.ts#L534)
+- Source [`functions/src/continuum/spatial-beam.ts#L534`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L534)
 
 <!-- END GENERATED -->

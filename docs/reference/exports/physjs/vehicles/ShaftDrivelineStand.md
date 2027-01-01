@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:376`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-driveline.ts#L376)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-driveline.ts:376`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-driveline.ts#L376)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Driveline on a fixed or recoiling dynamometer. Positive shaft torque drives the 
 import type { ShaftDrivelineStand } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShaftDrivelineStand
@@ -50,6 +52,6 @@ interface ShaftDrivelineStand
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-driveline.ts#L376`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-driveline.ts#L376)
+- Source [`functions/src/vehicle-driveline.ts#L376`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-driveline.ts#L376)
 
 <!-- END GENERATED -->

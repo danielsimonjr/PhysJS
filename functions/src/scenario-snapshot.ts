@@ -38,7 +38,12 @@ import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snaps
 import { getShellTireState, setShellTireState, type ShellTireState } from './shell-tire';
 import { resolveMachines, bindMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
-import { hydraulicResponse, type HydraulicState, type HydraulicRailState } from './hydraulics';
+import {
+  hydraulicResponse,
+  type HydraulicState,
+  type HydraulicRailOptions,
+  type HydraulicRailState,
+} from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {
   active: number[];
@@ -446,6 +451,12 @@ function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicSta
   return states;
 }
 
+/** A checkpoint must hold the optional parts of the rail state that the options need. */
+function checkRailState(options: HydraulicRailOptions, state: HydraulicRailState) {
+  if (options.hose && !state.hose) throw new RangeError('missing hydraulic hose state');
+  if (options.thermal && !state.thermal) throw new RangeError('missing hydraulic thermal state');
+}
+
 /** Record the initial document, world and every named controller in one binary envelope.
  * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
@@ -461,7 +472,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     throw new RangeError('checkpoint hydraulic rail changed');
   const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
   for (const m of machines) bindMachine(scene.world, m, false);
-  if (rail?.options.hose && !rail.state.hose) throw new RangeError('missing hydraulic hose state');
+  if (rail) checkRailState(rail.options, rail.state);
   if (rail) checkRail([...scene.hydraulics.values()], rail, machines.length);
   const reduced = scenarioReducedState(scene);
   const shellTires = tireStates(scene);
@@ -515,8 +526,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
     throw new RangeError('checkpoint hydraulic rail mismatch');
   if (scene.hydraulicRail) {
     const rail = scene.hydraulicRail;
-    if (rail.options.hose && !saved.hydraulicRail?.hose)
-      throw new RangeError('missing hydraulic hose state');
+    checkRailState(rail.options, saved.hydraulicRail!);
     const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
     for (const m of machines) bindMachine(scene.world, m, false);
     checkRail(

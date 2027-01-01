@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:16`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L16)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L19)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Vertex data accepted by the decomposition routines.
 import type { DecompositionVertices } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type DecompositionVertices = readonly NumericInput[] | NumericInput;
@@ -37,6 +39,6 @@ type DecompositionVertices = readonly NumericInput[] | NumericInput;
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L16`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L16)
+- Source [`functions/src/collision/decomposition.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L19)
 
 <!-- END GENERATED -->

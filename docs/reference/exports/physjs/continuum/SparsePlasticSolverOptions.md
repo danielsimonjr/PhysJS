@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L39)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L40)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Associated reference-volume flow uses MINRES. Non-associated flow and current-vo
 import type { SparsePlasticSolverOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SparsePlasticSolverOptions = SparseSolidSolverOptions;
@@ -37,6 +39,6 @@ type SparsePlasticSolverOptions = SparseSolidSolverOptions;
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L39)
+- Source [`functions/src/continuum/plastic.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L40)
 
 <!-- END GENERATED -->

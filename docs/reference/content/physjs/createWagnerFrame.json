@@ -1,26 +1,58 @@
 {
-  "unverified": true,
+  "usage": "createWagnerFrame(options)",
+  "definition": "`createWagnerFrame(options)` creates a beam frame that includes warping of the sections and the coupling between twist and axial stretch (the Wagner effect). It uses a dense solver.",
   "details": [
-    "Verified from functions/src/continuum/wagner-frame.ts: rejects dense Wagner models with more than 256 nodes by throwing RangeError."
+    "Each node has 7 degrees of freedom: 3 translations (m), 3 rotations (rad) and the warping slope, which is the twist per length (rad/m).",
+    "`nodes[i]` has a `position` and the optional `fixed` flags and `load` values, 7 each. `prescribed` gives target values for fixed degrees of freedom.",
+    "`elements[i]` has the two `nodes`, an `up` vector and the section data. The section must be centred and must not couple the axes. `polarFourthMoment` is the integral of `(y^2 + z^2)^2` over the area, in m^6.",
+    "`polarFourthMoment` must be at least `(iy + iz)^2 / area`, or the call throws a `RangeError`.",
+    "The result is a plain model object at zero displacement. Use `solveWagnerFrame` for equilibrium and `stepWagnerFrame` for motion.",
+    "More than 256 nodes throw a `RangeError`. Use `createSparseWagnerFrame` for larger frames.",
+    "A nonzero `prescribed` value on a free degree of freedom throws a `RangeError`. An unknown option throws a `TypeError`."
   ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createWagnerFrame, solveWagnerFrame } from '@danielsimonjr/physjs';",
   "examples": [
     {
-      "title": "Node Count Guard (Dense Model)",
-      "description": "Verified behavior from source: passing more than 256 nodes throws a RangeError.",
-      "input": "import { createWagnerFrame } from '@danielsimonjr/physjs';\n\ncreateWagnerFrame({ nodes: Array.from({ length: 257 }, () => ({ position: [0, 0, 0] })), elements: [] } as any);",
-      "output": "RangeError: Expected at most 256 nodes in a dense Wagner model",
-      "executed": true
+      "section": "Basic Examples",
+      "description": "Create a cantilever with 2 nodes. It has 14 degrees of freedom and 7 of them are free.",
+      "input": "const beam = { young: 1000, shear: 400, area: 0.4, density: 3, iy: 0.003, iz: 0.003, torsion: 0.005, polarFourthMoment: 0.0005, warpingConstant: 0.0005 };\nconst frame = createWagnerFrame({\n  gravity: [0, 0, 0],\n  nodes: [\n    { position: [0, 0, 0], fixed: Array(7).fill(true) },\n    { position: [1, 0, 0],  },\n  ],\n  elements: [{ ...beam, nodes: [0, 1], up: [0, 1, 0] }],\n});\nconst counts = [frame.displacement.length, frame.free.length];\nassert.equal(frame.type, 'wagner-frame');\nassert.deepEqual(counts, [14, 7]);\nconsole.log(frame.type, counts);",
+      "executed": true,
+      "output": "wagner-frame [14,7]"
+    },
+    {
+      "section": "Scope",
+      "description": "Pull the free end with 40 N along x. The equilibrium meets `EA (e + 1.5 e^2 + 0.5 e^3) = 40` with `EA` = 400 N, so the extension is 0.088034 m.",
+      "input": "const beam = { young: 1000, shear: 400, area: 0.4, density: 3, iy: 0.003, iz: 0.003, torsion: 0.005, polarFourthMoment: 0.0005, warpingConstant: 0.0005 };\nconst frame = createWagnerFrame({\n  gravity: [0, 0, 0],\n  nodes: [\n    { position: [0, 0, 0], fixed: Array(7).fill(true) },\n    { position: [1, 0, 0], fixed: [false, true, true, true, true, true, true], load: [40, 0, 0, 0, 0, 0, 0] },\n  ],\n  elements: [{ ...beam, nodes: [0, 1], up: [0, 1, 0] }],\n});\nsolveWagnerFrame(frame);\nconst e = frame.displacement[7];\nconst force = 400 * (e + 1.5 * e ** 2 + 0.5 * e ** 3);\nassert.ok(Math.abs(force - 40) < 1e-4 && Math.abs(e - 0.088034) < 1e-6);\nconsole.log(e.toFixed(6));",
+      "executed": true,
+      "output": "0.088034"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A twisted member shortens when its free end can move along the axis. This is the Wagner effect. The end moves toward the support.",
+      "input": "const beam = { young: 1000, shear: 400, area: 0.4, density: 3, iy: 0.003, iz: 0.003, torsion: 0.005, polarFourthMoment: 0.0005, warpingConstant: 0.0005 };\nconst frame = createWagnerFrame({\n  gravity: [0, 0, 0],\n  nodes: [\n    { position: [0, 0, 0], fixed: Array(7).fill(true) },\n    { position: [1, 0, 0], fixed: [false, true, true, false, true, true, true], load: [0, 0, 0, 1, 0, 0, 0] },\n  ],\n  elements: [{ ...beam, nodes: [0, 1], up: [0, 1, 0] }],\n});\nsolveWagnerFrame(frame);\nconst [axial, twist] = [frame.displacement[7], frame.displacement[10]];\nassert.ok(twist > 0 && axial < 0);\nconsole.log(twist > 0, axial < 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A fourth moment that is too small throws. For this section the minimum is 0.006^2 / 0.4 = 0.00009 m^6.",
+      "input": "const beam = { young: 1000, shear: 400, area: 0.4, density: 3, iy: 0.003, iz: 0.003, torsion: 0.005, polarFourthMoment: 0.00008, warpingConstant: 0.0005 };\nconst minimum = (beam.iy + beam.iz) ** 2 / beam.area;\nlet message = '';\ntry {\n  createWagnerFrame({ nodes: [{ position: [0, 0, 0] }, { position: [1, 0, 0] }], elements: [{ ...beam, nodes: [0, 1], up: [0, 1, 0] }] });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.ok(Math.abs(minimum - 0.00009) < 1e-12);\nassert.equal(message, 'RangeError: polarFourthMoment must be at least (iy+iz)² / area');\nconsole.log(minimum.toFixed(5), message);",
+      "executed": true,
+      "output": "0.00009 RangeError: polarFourthMoment must be at least (iy+iz)² / area"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The dense model has a limit of 256 nodes. A model with 257 nodes throws.",
+      "input": "const nodes = Array.from({ length: 257 }, (_, i) => ({ position: [i, 0, 0] }));\nlet message = '';\ntry {\n  createWagnerFrame({ nodes, elements: [] });\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(nodes.length, 257);\nassert.equal(message, 'RangeError: Expected at most 256 nodes in a dense Wagner model');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: Expected at most 256 nodes in a dense Wagner model"
     }
   ],
+  "seeAlsoText": "See [`solveWagnerFrame`](solveWagnerFrame.md) for equilibrium, [`stepWagnerFrame`](stepWagnerFrame.md) for motion, [`createSparseWagnerFrame`](createSparseWagnerFrame.md) for large frames, and [`createWarpingFrame`](createWarpingFrame.md) for the linear model.",
   "seeAlso": [
-    {
-      "name": "createSparseWagnerFrame"
-    },
-    {
-      "name": "setWagnerFrameLoads"
-    },
-    {
-      "name": "solveSparseWagnerFrame"
-    }
+    "solveWagnerFrame",
+    "stepWagnerFrame",
+    "createSparseWagnerFrame",
+    "createWarpingFrame"
   ]
 }

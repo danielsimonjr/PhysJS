@@ -4,13 +4,14 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-64 public exports in category **Box2D Compatibility**.
+69 public exports in category **Box2D Compatibility**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`applyWind`](applyWind.md) | function | Add projected pressure loads for the next step and return their world application points. |
-| [`box3DContactHooks`](box3DContactHooks.md) | function | Create step hooks for Box3D-style hull and terrain contact patches. Rebuild after adding or removing mesh members. Vertex edits preserve mem |
+| [`applyWind`](applyWind.md) | function | `applyWind(world, handle, velocity, options?)` evaluates projected aerodynamic pressure loads in SI units on collider `handle` at its curren |
+| [`box3DContactHooks`](box3DContactHooks.md) | function | Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in  |
 | [`Box3DContactOptions`](Box3DContactOptions.md) | interface | Live Box3D rigid contact controls. A mesh is one group of triangle handles. |
+| [`Box3DMixCallback`](Box3DMixCallback.md) | type | Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches. |
 | [`BoxBodyCastOptions`](BoxBodyCastOptions.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyEvent`](BoxBodyEvent.md) | interface | *Unverified: no doc comment* |
 | [`BoxBodyFrame`](BoxBodyFrame.md) | interface | Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. |
@@ -22,7 +23,7 @@
 | [`BoxBodyTransform`](BoxBodyTransform.md) | interface | An absolute pose of the original Box3D body origin. The default orientation is identity. |
 | [`BoxCastOptions`](BoxCastOptions.md) | type | *Unverified: no doc comment* |
 | [`BoxContactEvent`](BoxContactEvent.md) | type | Ordered replay transition. Handles and shape IDs refer to the original endpoints, which can have been destroyed by the time an end is delive |
-| [`boxContactFilter`](boxContactFilter.md) | function | Pass as step's filter hook when advancing an imported world directly. |
+| [`boxContactFilter`](boxContactFilter.md) | function | `boxContactFilter(world, filters, custom?)` returns a pair predicate `({ colliderA, colliderB }) => boolean` that applies full-width 64-bit  |
 | [`BoxContactImpulse`](BoxContactImpulse.md) | interface | One solved contact point in an ordered recording frame. All impulses are in N s. |
 | [`BoxContactState`](BoxContactState.md) | interface | Contact lifetimes retained separately from the PhysJS touch and impulse caches. Meshes are keyed by the first collider in each native child. |
 | [`BoxContinuousImpact`](BoxContinuousImpact.md) | interface | Continuous impact with additional Box recovery data. |
@@ -41,7 +42,7 @@
 | [`BoxProxyState`](BoxProxyState.md) | interface | *Unverified: no doc comment* |
 | [`BoxQuery`](BoxQuery.md) | interface | Recorded spatial query and its position in the replay sequence. |
 | [`BoxQueryBindings`](BoxQueryBindings.md) | interface | The query bindings from the same decoded snapshot, replay result or retained frame. |
-| [`boxQueryFilter`](boxQueryFilter.md) | function | Queries use the two mask intersections without group overrides or host callbacks. |
+| [`boxQueryFilter`](boxQueryFilter.md) | function | `boxQueryFilter(filters, query)` builds a PhysJS `QueryFilter` whose `predicate` tests full-width 64-bit Box category and mask intersections |
 | [`BoxQueryFilter`](BoxQueryFilter-interface-2.md) | interface | Category and mask bits for a Box query. |
 | [`BoxQueryIndex`](BoxQueryIndex.md) | type | *Unverified: no doc comment* |
 | [`BoxQueryShape`](BoxQueryShape.md) | type | *Unverified: no doc comment* |
@@ -50,7 +51,7 @@
 | [`BoxRayOptions`](BoxRayOptions.md) | type | *Unverified: no doc comment* |
 | [`BoxReplayOptions`](BoxReplayOptions.md) | interface | Settings for replaying a box recording. |
 | [`BoxSceneOptions`](BoxSceneOptions.md) | interface | Filter by full-width native masks and, optionally, ordinary PhysJS exclusions. |
-| [`boxSceneQueries`](boxSceneQueries.md) | function | Query live Box bindings. For example, boxSceneQueries(replay.world, replay). |
+| [`boxSceneQueries`](boxSceneQueries.md) | function | `boxSceneQueries(world, bindings)` returns a frozen live scene-query interface (`raycast`, `raycastAll`, `shapeCast`, `shapeCastAll`, `overl |
 | [`BoxSceneQueries`](BoxSceneQueries-type-2.md) | type | Public live and captured query interfaces. |
 | [`BoxSensorEvent`](BoxSensorEvent.md) | interface | *Unverified: no doc comment* |
 | [`BoxSensorState`](BoxSensorState.md) | interface | Retained directional overlaps and candidate ordering for sensorTiming 'box'. |
@@ -63,14 +64,18 @@
 | [`BoxSurface`](BoxSurface.md) | interface | Native material identifier and tangential motion of a Box surface. |
 | [`BoxSweepState`](BoxSweepState.md) | interface | Native sweep traversal for deferred continuous collision detection. |
 | [`BoxWorldSettings`](BoxWorldSettings.md) | interface | Speed limits and solver controls for a Box world. |
-| [`createBoxQueryIndex`](createBoxQueryIndex.md) | function | Capture the world and its native identity maps together. Pass new bindings to refresh after seeking a replay to another retained frame. |
-| [`decodeBoxSnapshot`](decodeBoxSnapshot.md) | function | Import the initial image of a trusted B2RC 3.13 or B3RC 2.2 recording. Time and step count start at zero. config.stepIndex records the nativ |
-| [`firstBoxHits`](firstBoxHits.md) | function | Preserve hit order, retaining each independent unbound collider and one hit per Box shape. |
-| [`getBoxBodyPose`](getBoxBodyPose.md) | function | Recover the native Box body origin and rotation for a live or restored world. Supply bodyFrames for the final world, or bodyFrameHistory.get |
-| [`inspectBoxRecording`](inspectBoxRecording.md) | function | Inspect framing without executing commands or interpreting native world memory. |
-| [`replayBoxCommands`](replayBoxCommands.md) | function | Replay supported native commands on a private copy of the matching initial PhysJS world. Only use trusted recordings. Native solver snapshot |
-| [`replayBoxRecording`](replayBoxRecording.md) | function | Decode and replay a complete, trusted recording without a caller-supplied world. |
+| [`createBoxQueryIndex`](createBoxQueryIndex.md) | function | `createBoxQueryIndex(world, bindings)` captures a snapshot of `world` and its native Box bindings into a frozen BVH-accelerated query index  |
+| [`decodeBoxSnapshot`](decodeBoxSnapshot.md) | function | `decodeBoxSnapshot(source, options?)` imports the initial 64-bit native image and geometry registry of a trusted B2RC 3.13 or B3RC 2.2 recor |
+| [`firstBoxHits`](firstBoxHits.md) | function | `firstBoxHits(hits)` returns a new array keeping the first hit for each distinct native `shapeId` and all hits without a `shapeId`, preservi |
+| [`getBoxBodyPose`](getBoxBodyPose.md) | function | `getBoxBodyPose(world, body, frames)` converts the stored PhysJS principal mass-frame pose of `body` back to its native Box body origin posi |
+| [`inspectBoxRecording`](inspectBoxRecording.md) | function | `inspectBoxRecording(source)` inspects the header, command framing, Box3D geometry registry, and query-tag inventory of a B2RC 3.13 or B3RC  |
+| [`MaterialMixCallback`](MaterialMixCallback.md) | type | Live host friction or restitution mixer receiving numeric collider `userMaterialId`s (default 0). |
+| [`materialMixHooks`](materialMixHooks.md) | function | Create step hooks for custom live friction/restitution mixing callbacks and 2D normal-following tangent speeds, usable directly with `step() |
+| [`MaterialMixOptions`](MaterialMixOptions.md) | interface | Live host contact mixing callbacks and Box2D-style 2D normal-following tangent speeds. |
+| [`replayBoxCommands`](replayBoxCommands.md) | function | `replayBoxCommands(source, initial, options?)` executes the framed Box2D (`B2RC 3.13`) or Box3D (`B3RC 2.2`) command stream on a private `st |
+| [`replayBoxRecording`](replayBoxRecording.md) | function | `replayBoxRecording(source, options?)` decodes the initial 64-bit snapshot of a trusted B2RC 3.13 or B3RC 2.2 recording via `decodeBoxSnapsh |
 | [`WindLoad`](WindLoad.md) | interface | Aerodynamic load and its point of application. |
 | [`WindOptions`](WindOptions.md) | interface | Controls for the wind load on a moving surface. |
+| [`withMaterialMix`](withMaterialMix.md) | function | Attach custom live material mixing callbacks and/or 2D normal-following tangent speeds to existing step hooks (such as `box2DContactHooks` o |
 
 <!-- END GENERATED -->

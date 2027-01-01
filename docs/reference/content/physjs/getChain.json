@@ -1,0 +1,56 @@
+{
+  "usage": "getChain(world, handle)",
+  "definition": "`getChain(world, handle)` returns a copy of the topology of a chain, or `undefined` when `handle` names no live chain of `world`.",
+  "details": [
+    "The record has `body`, `closed`, `vertices`, `handles` and, when they were set, `cornerPolicy`, `ghostBefore` and `ghostAfter`.",
+    "`vertices` are the `[x, y]` points in body coordinates, in metres. `handles` are the collider handles of the segments; segment `i` starts at vertex `i`.",
+    "The copy does not change when the chain changes, and a write to the copy does not change the world.",
+    "The function does not throw for a handle that is not live.",
+    "A chain handle holds no world identity. A handle from another world can return an unrelated chain."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, getChain, getChainSegments } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the vertices of an open chain with 2 vertices.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[3, 0], [0, 0]]);\nconst { closed, vertices } = getChain(world, chain);\nassert.equal(closed, false);\nassert.deepEqual(vertices, [[3, 0], [0, 0]]);\nconsole.log(closed, vertices);",
+      "executed": true,
+      "output": "false [[3,0],[0,0]]"
+    },
+    {
+      "section": "Scope",
+      "description": "The record of a chain with an end neighbour also has `ghostAfter`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[3, 0], [0, 0]], { ghostAfter: [-1, 1] });\nconst { ghostAfter } = getChain(world, chain);\nassert.deepEqual(ghostAfter, [-1, 1]);\nconsole.log(ghostAfter);",
+      "executed": true,
+      "output": "[-1,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`handles` is equal to the result of `getChainSegments`. The chain has 3 segments.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst { handles } = getChain(world, chain);\nassert.deepEqual(handles, getChainSegments(world, chain));\nassert.equal(handles.length, 3);\nconsole.log(handles.length);",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The result is a copy. A write to it does not move the first vertex, which stays `[4, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\ngetChain(world, chain).vertices[0][0] = 99;\nconst [first] = getChain(world, chain).vertices;\nassert.deepEqual(first, [4, 0]);\nconsole.log(first);",
+      "executed": true,
+      "output": "[4,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A chain handle carries no world identity. The handle from world `a` returns the unrelated chain of world `b`, which has 3 vertices.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nassert.equal(ha, hb);\nconst counts = [getChain(a, ha).vertices.length, getChain(b, ha).vertices.length];\nassert.deepEqual(counts, [2, 3]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,3]"
+    }
+  ],
+  "seeAlsoText": "See [`hasChain`](hasChain.md) to test a handle, [`getChainSegments`](getChainSegments.md) for the colliders, [`getBodyChains`](getBodyChains.md), and [`setChainVertices`](setChainVertices.md).",
+  "seeAlso": [
+    "hasChain",
+    "getChainSegments",
+    "getBodyChains",
+    "setChainVertices"
+  ]
+}

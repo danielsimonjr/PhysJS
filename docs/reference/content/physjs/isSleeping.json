@@ -1,0 +1,56 @@
+{
+  "usage": "isSleeping(world, body)",
+  "definition": "`isSleeping(world, body)` returns `true` when the body is asleep, and `false` if not.",
+  "details": [
+    "A dynamic body falls asleep when its speeds stay at or below the limits for the sleep time. The defaults are 0.05 m/s, 0.05 rad/s and 0.5 s.",
+    "The step then sets its velocities to zero and skips it. A `sleep` event is queued.",
+    "`step` and `sleepBody` never put a static or kinematic body to sleep.",
+    "The world option `solver.sleeping: false`, or the body option `canSleep: false`, stops the automatic sleep. `sleepBody` still works.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyImpulse, createWorld, getLinearVelocity, isSleeping, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A new body is awake.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst asleep = isSleeping(world, body);\nassert.equal(asleep, false);\nconsole.log(asleep);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Scope",
+      "description": "A body at rest falls asleep after 0.5 s. It is awake after 0.4 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nfor (let i = 0; i < 4; i++) step(world, 0.1);\nconst early = isSleeping(world, body);\nfor (let i = 0; i < 2; i++) step(world, 0.1);\nconst late = isSleeping(world, body);\nassert.deepEqual([early, late], [false, true]);\nconsole.log([early, late]);",
+      "executed": true,
+      "output": "[false,true]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An impulse wakes the body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\napplyImpulse(world, body, [1, 0]);\nconst asleep = isSleeping(world, body);\nassert.equal(asleep, false);\nconsole.log(asleep);",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A slow body also falls asleep. A speed of 0.04 m/s is below the limit, so the body sleeps and stops after 0.5 s: it is awake at 0.4 s and asleep at 0.6 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [0.04, 0] });\nfor (let i = 0; i < 4; i++) step(world, 0.1);\nassert.equal(isSleeping(world, body), false);\nfor (let i = 0; i < 2; i++) step(world, 0.1);\nconst result = { asleep: isSleeping(world, body), v: getLinearVelocity(world, body)[0] };\nassert.deepEqual(result, { asleep: true, v: 0 });\nconsole.log(result);",
+      "executed": true,
+      "output": "{\"asleep\":true,\"v\":0}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` reads the state of the unrelated sleeping body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsleepBody(b, other);\nconst states = [isSleeping(a, fromA), isSleeping(b, fromA)];\nassert.deepEqual(states, [false, true]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[false,true]"
+    }
+  ],
+  "seeAlsoText": "See [`sleepBody`](sleepBody.md) and [`wakeBody`](wakeBody.md) to change the state, [`setBodySolverOptions`](setBodySolverOptions.md) for the limits, and [`drainEvents`](drainEvents.md) for the events.",
+  "seeAlso": [
+    "sleepBody",
+    "wakeBody",
+    "setBodySolverOptions",
+    "drainEvents"
+  ]
+}

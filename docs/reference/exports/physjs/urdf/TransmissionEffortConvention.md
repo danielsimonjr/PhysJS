@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L33)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-coupled.ts#L33)
 
 **Usage**
 
@@ -22,7 +22,9 @@ ROS Control 0.20.0 uses a distinct effort convention for four-bar linkages.
 import type { TransmissionEffortConvention } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type TransmissionEffortConvention = 'physical' | 'ros';
@@ -37,6 +39,6 @@ type TransmissionEffortConvention = 'physical' | 'ros';
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-coupled.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L33)
+- Source [`functions/src/urdf-coupled.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-coupled.ts#L33)
 
 <!-- END GENERATED -->

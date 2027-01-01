@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/dynamic-tree.ts#L64)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/dynamic-tree.ts:92`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L92)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Test whether two axis-aligned bounds overlap on all three axes.
 import { aabbOverlap } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function aabbOverlap(a: Aabb, b: Aabb): boolean
@@ -30,13 +32,13 @@ function aabbOverlap(a: Aabb, b: Aabb): boolean
 
 ## See Also
 
-[`createDynamicTree`](createDynamicTree.md) · [`DynamicTree`](DynamicTree.md) · [`TreeHit`](TreeHit.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md) · [`castRayOnShape`](castRayOnShape.md)
+[`createDynamicTree`](createDynamicTree.md) · [`DynamicTree`](DynamicTree.md) · [`TreeHit`](TreeHit.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md) · [`BodyCastOptions`](BodyCastOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/dynamic-tree.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/dynamic-tree.ts#L64)
+- Source [`functions/src/collision/dynamic-tree.ts#L92`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/dynamic-tree.ts#L92)
 
 <!-- END GENERATED -->

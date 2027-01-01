@@ -1,0 +1,46 @@
+{
+  "usage": "receivePoses(data, count, lastSequence?)",
+  "definition": "`receivePoses(data, count, lastSequence?)` validates and decodes a little-endian `PJS1` pose frame for `count` bodies, returning `{ sequence, poses }` or `undefined` if `sequence <= lastSequence`.",
+  "details": [
+    "`data` is an `ArrayBuffer` emitted by `sendPoses`. `count` must be a non-negative safe integer matching `data.byteLength === 16 + count * 32`, little-endian magic `0x31534a50` (`'PJS1'`) at byte `0`, and uint32 body count at byte `4`; otherwise `RangeError: Invalid pose frame` is thrown.",
+    "The float64 `sequence` at byte `8` must be a non-negative safe integer (`RangeError: Invalid frame sequence` otherwise). If `sequence <= lastSequence` (default `lastSequence = -1`), `receivePoses` ignores the late or duplicate packet and returns `undefined` without allocating or validating the pose payload.",
+    "For newer packets, `receivePoses` reads `count * 8` little-endian float32 values (`[px, py, pz, 1, qx, qy, qz, qw]` per body, `[x, y, z, w]` quaternion order) into a fresh `PoseBuffer` and validates every float is finite, every 4th position element equals `1`, and every quaternion norm is within `1e-6` of `1` (`RangeError: Invalid pose data` or `RangeError: Invalid pose or rotation`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, packPoses, receivePoses, sendPoses } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `PJS1` frame sent by `sendPoses` and verify its sequence number and `[px, py, pz, 1, qx, qy, qz, qw]` pose data.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, { type: 'static', position: [1, 2, 3] });\nconst poses = packPoses(world, [b]);\nlet packet = null;\nsendPoses({ readyState: 'open', bufferedAmount: 0, send: (d) => { packet = d; } }, 10, poses);\nconst frame = receivePoses(packet, 1);\nassert.equal(frame.sequence, 10);\nassert.deepEqual(Array.from(frame.poses), [1, 2, 3, 1, 0, 0, 0, 1]);\nconsole.log(frame.sequence, Array.from(frame.poses));",
+      "executed": true,
+      "output": "10 [1,2,3,1,0,0,0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "Late or duplicate packets (`sequence <= lastSequence`) return `undefined`, while strictly newer packets decode.",
+      "input": "const poses = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nlet packet = null;\nsendPoses({ readyState: 'open', bufferedAmount: 0, send: (d) => { packet = d; } }, 5, poses);\nconst dup = receivePoses(packet, 1, 5);\nconst late = receivePoses(packet, 1, 6);\nconst fresh = receivePoses(packet, 1, 4);\nassert.equal(dup, undefined);\nassert.equal(late, undefined);\nassert.equal(fresh.sequence, 5);\nconsole.log(String(dup), String(late), fresh.sequence);",
+      "executed": true,
+      "output": "undefined undefined 5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An empty frame (`count = 0`, 16-byte header) with `sequence = 0` is accepted when `lastSequence` defaults to `-1`.",
+      "input": "let packet = null;\nsendPoses({ readyState: 'open', bufferedAmount: 0, send: (d) => { packet = d; } }, 0, new Float32Array(0));\nconst frame = receivePoses(packet, 0);\nassert.equal(packet.byteLength, 16);\nassert.equal(frame.sequence, 0);\nassert.equal(frame.poses.length, 0);\nconsole.log(packet.byteLength, frame.sequence, frame.poses.length);",
+      "executed": true,
+      "output": "16 0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong magic, wrong byte length or count, negative sequence, and corrupted non-unit quaternions throw `RangeError`.",
+      "input": "const poses = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nlet packet = null;\nsendPoses({ readyState: 'open', bufferedAmount: 0, send: (d) => { packet = d; } }, 1, poses);\nconst errOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst badQuat = packet.slice(0);\nnew DataView(badQuat).setFloat32(44, 0.5, true);\nconst e1 = errOf(() => receivePoses(new ArrayBuffer(16), 0));\nconst e2 = errOf(() => receivePoses(packet, 2));\nconst e3 = errOf(() => receivePoses(badQuat, 1));\nconst badSequence = packet.slice(0);\nnew DataView(badSequence).setFloat64(8, -1, true);\nassert.equal(errOf(() => receivePoses(badSequence, 1)), 'RangeError: Invalid frame sequence');\nassert.equal(e1, 'RangeError: Invalid pose frame');\nassert.equal(e2, 'RangeError: Invalid pose frame');\nassert.equal(e3, 'RangeError: Invalid pose or rotation');\nconsole.log(e1, '|', e2, '|', e3);",
+      "executed": true,
+      "output": "RangeError: Invalid pose frame | RangeError: Invalid pose frame | RangeError: Invalid pose or rotation"
+    }
+  ],
+  "seeAlsoText": "See [`sendPoses`](sendPoses.md) to serialize and transmit frames, [`packPoses`](packPoses.md) for the pose layout, and [`PoseBuffer`](PoseBuffer.md).",
+  "seeAlso": [
+    "sendPoses",
+    "packPoses",
+    "PoseBuffer"
+  ]
+}

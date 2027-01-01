@@ -1,0 +1,57 @@
+{
+  "usage": "setDamping(world, body, linear, angular)",
+  "definition": "`setDamping(world, body, linear, angular)` sets the linear and the angular damping of a body, in 1/s. In each step of `dt`, damping divides the velocity by `1 + c dt`.",
+  "details": [
+    "For small steps the speed decreases as `exp(-c t)`. The division form is stable for each step size and cannot change the sign of the velocity.",
+    "The default integrator applies the factor after gravity and loads. A falling body then has the limit speed `g / c`.",
+    "The `\"gyroscopic-euler\"` integrator applies the same factors after the position update.",
+    "Damping acts on dynamic bodies only. The call is accepted for the other types and has no effect.",
+    "The factor does not depend on the mass or on the shape. For a drag that does, use `applyDrag`.",
+    "The body wakes. A negative or non-finite value throws a `RangeError`, and a value that is not a number throws a `TypeError`. Nothing changes in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getAngularVelocity, getLinearVelocity, setDamping, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A damping of 1 1/s and a step of 1 s divide the speed by 2: 8 m/s becomes 4 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });\nsetDamping(world, body, 1, 0);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [4, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[4,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Angular damping acts on the spin only. The spin changes from 9 to 3 rad/s, and the speed stays 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0], angularVelocity: [9] });\nsetDamping(world, body, 0, 2);\nstep(world, 1);\nconst motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };\nassert.deepEqual(motion, { v: [1, 0], w: [3] });\nconsole.log(motion);",
+      "executed": true,
+      "output": "{\"v\":[1,0],\"w\":[3]}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The limit speed of a falling body is g / c = 10 / 2 = 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetDamping(world, body, 2, 0);\nfor (let i = 0; i < 1000; i++) step(world, 0.01);\nconst speed = -getLinearVelocity(world, body)[1];\nassert.ok(Math.abs(speed - 5) < 1e-6);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "5.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The result depends on the step size. For c = 1 1/s, one step of 1 s gives a factor of 0.5, and 100 steps of 0.01 s give 0.369711. The exact value is exp(-1) = 0.367879.",
+      "input": "const factor = (steps) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\n  setDamping(world, body, 1, 0);\n  for (let i = 0; i < steps; i++) step(world, 1 / steps);\n  return getLinearVelocity(world, body)[0];\n};\nconst values = [factor(1), factor(100), Math.exp(-1)];\nassert.ok([0.5, 0.369711, 0.367879].every((x, i) => Math.abs(values[i] - x) < 1e-6));\nconsole.log(values.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.500000\",\"0.369711\",\"0.367879\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` damps the unrelated first body of world `b` from 8 m/s to 4 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });\nsetDamping(b, fromA, 1, 0);\nstep(b, 1);\nconst v = getLinearVelocity(b, other);\nassert.deepEqual(v, [4, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[4,0]"
+    }
+  ],
+  "seeAlsoText": "See [`applyDrag`](applyDrag.md) for a quadratic drag, [`addBody`](addBody.md) for the first values, and [`step`](step.md).",
+  "seeAlso": [
+    "applyDrag",
+    "addBody",
+    "step"
+  ]
+}

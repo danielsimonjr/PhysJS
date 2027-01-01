@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/peridynamics.ts:275`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/peridynamics.ts#L275)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/peridynamics.ts:275`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/peridynamics.ts#L275)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Velocity Verlet with split exponential damping and irreversible tensile failure.
 import { stepPeridynamics } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepPeridynamics(s: Peridynamics, dt: number, substeps?: number): void
@@ -37,6 +39,6 @@ function stepPeridynamics(s: Peridynamics, dt: number, substeps?: number): void
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/peridynamics.ts#L275`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/peridynamics.ts#L275)
+- Source [`functions/src/continuum/peridynamics.ts#L275`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/peridynamics.ts#L275)
 
 <!-- END GENERATED -->

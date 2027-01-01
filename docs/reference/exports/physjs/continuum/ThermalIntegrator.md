@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:294`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L294)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:420`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermal.ts#L420)
 
 **Usage**
 
@@ -22,7 +22,9 @@ First-order backward Euler or second-order Crank–Nicolson.
 import type { ThermalIntegrator } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ThermalIntegrator = 'backward-euler' | 'crank-nicolson';
@@ -37,6 +39,6 @@ type ThermalIntegrator = 'backward-euler' | 'crank-nicolson';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L294`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L294)
+- Source [`functions/src/continuum/thermal.ts#L420`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermal.ts#L420)
 
 <!-- END GENERATED -->

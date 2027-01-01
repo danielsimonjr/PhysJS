@@ -1,0 +1,49 @@
+{
+  "usage": "drainSensorPackets(manager, id?)",
+  "definition": "`drainSensorPackets(manager, id?)` removes and returns all packets currently available for delivery from `manager` (or from the single stream `id`), ordered by ascending `availableTime`.",
+  "details": [
+    "A packet is deliverable when `packet.availableTime <= manager.world.time + tolerance(world, lag)`. Packets with `lag > 0` whose `availableTime` is still in the future remain queued.",
+    "When `id` is omitted, ready packets are drained from every stream in declaration order and stably sorted by ascending `availableTime`, so ties preserve stream declaration order.",
+    "When `id` is supplied, only that stream is drained; an unknown `id` throws a `RangeError`.",
+    "Throws a `RangeError` if `manager.world.time` is non-finite or less than `manager.time`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createSensorManager, createWorld, drainSensorPackets, step, updateSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drain ready packets from a manager and verify the queue is empty on the next drain.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [0, 0, 50] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst first = drainSensorPackets(manager);\nconst second = drainSensorPackets(manager);\nassert.equal(first.length, 1);\nassert.equal(second.length, 0);\nconsole.log(first.length, second.length);",
+      "executed": true,
+      "output": "1 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Drain a single stream by `id` while leaving other streams' packets queued.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'a', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [1, 0, 0] },\n  { id: 'b', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [0, 1, 0] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst onlyA = drainSensorPackets(manager, 'a');\nconst rest = drainSensorPackets(manager);\nassert.deepEqual(onlyA.map((p) => p.id), ['a']);\nassert.deepEqual(rest.map((p) => p.id), ['b']);\nconsole.log(onlyA[0].id, rest[0].id);",
+      "executed": true,
+      "output": "a b"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A stream with `lag = 0.1` s withholds its packet at `t = 0.1` s until `t = 0.2` s, while the `lag = 0` stream delivers at once.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'delayed', type: 'magnetometer', mount: { body }, rateHz: 10, lag: 0.1, fieldWorld: [1, 0, 0] },\n  { id: 'fast', type: 'magnetometer', mount: { body }, rateHz: 10, lag: 0, fieldWorld: [0, 1, 0] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst at01 = drainSensorPackets(manager).map((p) => p.id);\nstep(world, 0.1);\nconst at02 = drainSensorPackets(manager).map((p) => p.id);\nassert.deepEqual(at01, ['fast']);\nassert.deepEqual(at02, ['delayed']);\nconsole.log(at01, at02);",
+      "executed": true,
+      "output": "[\"fast\"] [\"delayed\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown stream `id` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst manager = createSensorManager(world, []);\nlet message = '';\ntry {\n  drainSensorPackets(manager, 'missing');\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: unknown sensor missing');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: unknown sensor missing"
+    }
+  ],
+  "seeAlsoText": "See [`updateSensors`](updateSensors.md) to capture packets, [`getSensorStatus`](getSensorStatus.md) to check `queued` and `ready` counts without draining, and [`createSensorManager`](createSensorManager.md).",
+  "seeAlso": [
+    "updateSensors",
+    "getSensorStatus",
+    "createSensorManager",
+    "snapshotSensors",
+    "restoreSensors"
+  ]
+}

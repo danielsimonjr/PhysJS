@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-mesh.ts:301`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-mesh.ts#L301)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-mesh.ts:301`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-mesh.ts#L301)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Build structural edges and bending hinges of a triangular surface. Boundary edge
 import { softTriMesh } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function softTriMesh(vertices: readonly NumericInput[], triangles: readonly NumericInput[]): SoftMesh & { shapeMatching: SoftSpring; }
@@ -37,6 +39,6 @@ function softTriMesh(vertices: readonly NumericInput[], triangles: readonly Nume
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-mesh.ts#L301`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-mesh.ts#L301)
+- Source [`functions/src/continuum/soft-mesh.ts#L301`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-mesh.ts#L301)
 
 <!-- END GENERATED -->

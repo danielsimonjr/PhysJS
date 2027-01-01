@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam-material.ts#L48)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam-material.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam-material.ts#L48)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Orthotropic alternative to the isotropic Young modulus and Poisson ratio.
 import type { AncfOrthotropicBeamElement } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface AncfOrthotropicBeamElement
@@ -40,10 +42,10 @@ interface AncfOrthotropicBeamElement
 - `readonly density: number` — *Unverified: no doc comment*
 <a id="member-length"></a>
 - `readonly length?: number` — Nominal material length, defaulting to the initial chord.
-<a id="member-nodes"></a>
-- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
 <a id="member-width"></a>
 - `readonly width: number` — Nominal full section dimensions along material Y and Z in m.
+<a id="member-nodes"></a>
+- `readonly nodes: readonly number[]` — *Unverified: no doc comment*
 <a id="member-layers"></a>
 - `readonly layers?: never` — *Unverified: no doc comment*
 <a id="member-height"></a>
@@ -70,6 +72,6 @@ interface AncfOrthotropicBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam-material.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam-material.ts#L48)
+- Source [`functions/src/continuum/ancf-beam-material.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam-material.ts#L48)
 
 <!-- END GENERATED -->

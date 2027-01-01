@@ -1,0 +1,51 @@
+{
+  "usage": "pidCorrection(world, controller, target, dt)",
+  "definition": "`pidCorrection(world, controller, target, dt)` samples the world-frame pose and velocity error of `controller.body`, updates `controller.integral`, and returns `{ linear, angular }` velocity corrections without modifying the body.",
+  "details": [
+    "`dt` is the positive finite sample interval in seconds and `world.dims` must equal `controller.dims`; otherwise a `RangeError` is thrown. `controller.body` must still be a live `'dynamic'` body.",
+    "`target` is a record containing at least one of `position` (m), `linearVelocity` (m/s), `rotation` (`[angle]` in radians about `+z` in 2-D, or a nonzero `[w, x, y, z]` quaternion in 3-D), or `angularVelocity` (rad/s). Unknown keys throw a `TypeError`; an empty target throws a `RangeError`.",
+    "For each unlocked axis in a targeted domain (linear when `position` or `linearVelocity` is set; angular when `rotation` or `angularVelocity` is set), the accumulated error updates in place as `clamp(integral + dt * error, integralLimit)`, and enabled axes output `clamp(kp * error + ki * integral + kd * rate, maxCorrection)`.",
+    "An axis disabled via `controller.axes` returns `0` but still accumulates `controller.integral` unless the body axis is locked via `setAxisLocks`; a locked body axis returns `0` and leaves its integral unchanged.",
+    "In 3-D, orientation error is computed from `normalize(target.rotation) * conjugate(body.rotation)`. Under `'shortest'` (default), `q` and `-q` produce the same principal rotation vector in radians (`2 * atan2` half-angle); under `'quaternion'`, the sign of `target.rotation` is preserved up to `2 * pi` rad. A zero-norm target quaternion throws a `RangeError`.",
+    "Calling `pidCorrection` mutates `controller.integral` in place while leaving the body's velocities untouched. Non-finite intermediate calculations throw a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createPidController, createWorld, getLinearVelocity, pidCorrection, setAxisLocks } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute a 2-D linear PID correction for a 2 m offset over `dt = 0.5` s without changing the body's velocity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst ctrl = createPidController(world, body, { kp: 2, ki: 1, kd: 0 });\nconst out = pidCorrection(world, ctrl, { position: [2, 0] }, 0.5);\nconst vel = getLinearVelocity(world, body);\nassert.deepEqual(out.linear, [5, 0]);\nassert.deepEqual(out.angular, [0]);\nassert.deepEqual(vel, [0, 0]);\nassert.equal(ctrl.integral[0], 1);\nconsole.log(out.linear, vel, ctrl.integral[0]);",
+      "executed": true,
+      "output": "[5,0] [0,0] 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Compare `'shortest'` and `'quaternion'` paths in 3-D when targeting `-q`, where `q` is a `pi / 2` rad rotation about `+z`. `'shortest'` turns `+pi / 2` rad and `'quaternion'` follows the sign and turns `-3 * pi / 2` rad.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst cShort = createPidController(world, body, { kp: 1, ki: 0, kd: 0, rotationPath: 'shortest' });\nconst cQuat = createPidController(world, body, { kp: 1, ki: 0, kd: 0, rotationPath: 'quaternion' });\nconst half = Math.PI / 4;\nconst qNeg = [-Math.cos(half), 0, 0, -Math.sin(half)];\nconst rShort = pidCorrection(world, cShort, { rotation: qNeg }, 0.1).angular[2];\nconst rQuat = pidCorrection(world, cQuat, { rotation: qNeg }, 0.1).angular[2];\nassert.ok(Math.abs(rShort - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(rQuat + 1.5 * Math.PI) < 1e-12);\nconsole.log(rShort.toFixed(4), rQuat.toFixed(4));",
+      "executed": true,
+      "output": "1.5708 -4.7124"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Locked body axes return `0` and do not accumulate integral error.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { translation: [true, false] });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 2, kd: 0 });\nconst out = pidCorrection(world, ctrl, { position: [3, 4] }, 0.5);\nassert.deepEqual(out.linear, [0, 8]);\nassert.deepEqual(ctrl.integral.slice(0, 2), [0, 2]);\nconsole.log(out.linear, ctrl.integral.slice(0, 2));",
+      "executed": true,
+      "output": "[0,8] [0,2]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-positive `dt`, an empty target, or a zero-norm 3-D target quaternion throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 1, ki: 0, kd: 0 });\nconst errors = [];\nfor (const fn of [\n  () => pidCorrection(world, ctrl, { position: [1, 0, 0] }, 0),\n  () => pidCorrection(world, ctrl, {}, 0.1),\n  () => pidCorrection(world, ctrl, { rotation: [0, 0, 0, 0] }, 0.1),\n]) {\n  try {\n    fn();\n  } catch (err) {\n    errors.push(err.name + ': ' + err.message);\n  }\n}\nassert.deepEqual(errors, [\n  'RangeError: invalid PID interval or dimension',\n  'RangeError: missing PID target',\n  'RangeError: expected a nonzero PID rotation',\n]);\nconsole.log(errors.length);\nconsole.log(errors.join(' | '));",
+      "executed": true,
+      "output": "3\nRangeError: invalid PID interval or dimension | RangeError: missing PID target | RangeError: expected a nonzero PID rotation"
+    }
+  ],
+  "seeAlsoText": "See [`applyPidCorrection`](applyPidCorrection.md) to apply the velocity change directly, [`createPidController`](createPidController.md) to initialize a controller, and [`resetPidIntegrals`](resetPidIntegrals.md) to clear accumulated error.",
+  "seeAlso": [
+    "applyPidCorrection",
+    "createPidController",
+    "resetPidIntegrals",
+    "setPidAxes",
+    "setPidGains"
+  ]
+}

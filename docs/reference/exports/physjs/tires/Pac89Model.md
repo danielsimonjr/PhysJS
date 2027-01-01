@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac89.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac89.ts#L8)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pac89.ts:8`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac89.ts#L8)
 
 **Usage**
 
@@ -22,7 +22,9 @@ PAC89 uses kN, percent longitudinal slip and degrees inside its coefficient tabl
 import type { Pac89Model } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Pac89Model
@@ -68,6 +70,6 @@ interface Pac89Model
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac89.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac89.ts#L8)
+- Source [`functions/src/pac89.ts#L8`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/pac89.ts#L8)
 
 <!-- END GENERATED -->

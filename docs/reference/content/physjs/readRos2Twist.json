@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2Twist(data)",
+  "definition": "`readRos2Twist(data)` decodes a 52-byte encapsulated XCDR1 `geometry_msgs/msg/Twist` payload `data` into `{ linear, angular }`, supporting both little-endian (`CDR_LE`) and big-endian (`CDR_BE`) encapsulation headers.",
+  "details": [
+    "Requires `data.byteLength === 52` with encapsulation header bytes `[0, 1, 0, 0]` (little-endian) or `[0, 0, 0, 0]` (big-endian); throws `RangeError('expected encapsulated XCDR1 Twist')` otherwise.",
+    "Reads six `float64` values starting at byte offset `4` using the endianness specified by `data[1] === 1`, returning `{ linear: [vx, vy, vz], angular: [wx, wy, wz] }` (linear m/s and angular rad/s).",
+    "Respects `data.byteOffset` and `data.byteLength`, so subarray views over larger buffers decode accurately.",
+    "Throws `RangeError('non-finite Twist')` if any of the six decoded numbers is `NaN` or infinite."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2Twist, ros2Twist } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode an encapsulated XCDR1 `Twist` message created with `ros2Twist`.",
+      "input": "const payload = ros2Twist(1, [2, -1, 0.5], [0, 0.25, -0.5]).data;\nconst twist = readRos2Twist(payload);\nassert.deepEqual(twist.linear, [2, -1, 0.5]);\nassert.deepEqual(twist.angular, [0, 0.25, -0.5]);\nconsole.log(twist.linear, twist.angular);",
+      "executed": true,
+      "output": "[2,-1,0.5] [0,0.25,-0.5]"
+    },
+    {
+      "section": "Scope",
+      "description": "`readRos2Twist` decodes big-endian (`[0, 0, 0, 0]`) XCDR1 payloads as well as little-endian ones.",
+      "input": "const buf = new Uint8Array(52);\nbuf.set([0, 0, 0, 0], 0);\nconst view = new DataView(buf.buffer);\n[1, 2, 3, 0.1, 0.2, 0.3].forEach((v, k) => view.setFloat64(4 + 8 * k, v, false));\nconst twist = readRos2Twist(buf);\nassert.deepEqual(twist.linear, [1, 2, 3]);\nassert.deepEqual(twist.angular, [0.1, 0.2, 0.3]);\nconsole.log(twist.linear, twist.angular);",
+      "executed": true,
+      "output": "[1,2,3] [0.1,0.2,0.3]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Decoding a `Uint8Array` subarray with a non-zero `byteOffset` reads the exact 52-byte slice.",
+      "input": "const raw = ros2Twist(0, [3, 4, 5], [-1, 0, 1]).data;\nconst padded = new Uint8Array(64);\npadded.set(raw, 7);\nconst slice = padded.subarray(7, 59);\nconst twist = readRos2Twist(slice);\nassert.deepEqual(twist.linear, [3, 4, 5]);\nassert.deepEqual(twist.angular, [-1, 0, 1]);\nassert.equal(slice.byteOffset, 7);\nconsole.log(slice.byteOffset, twist.linear, twist.angular);",
+      "executed": true,
+      "output": "7 [3,4,5] [-1,0,1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A wrong payload length or a `NaN` component throws a `RangeError`.",
+      "input": "let badLen = false;\nlet badNan = false;\ntry {\n  readRos2Twist(new Uint8Array(16));\n} catch (err) {\n  badLen = err instanceof RangeError;\n}\nconst withNan = new Uint8Array(ros2Twist(0, [1, 0, 0], [0, 0, 0]).data);\nnew DataView(withNan.buffer).setFloat64(4, Number.NaN, true);\ntry {\n  readRos2Twist(withNan);\n} catch (err) {\n  badNan = err instanceof RangeError;\n}\nassert.equal(badLen, true);\nassert.equal(badNan, true);\nconsole.log(badLen, badNan);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2Twist`](ros2Twist.md) to encode `Twist` messages and [`createRos2VelocityController`](createRos2VelocityController.md) to drive a kinematic body from decoded `Twist` payloads.",
+  "seeAlso": [
+    "ros2Twist",
+    "createRos2VelocityController"
+  ]
+}

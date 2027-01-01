@@ -135,6 +135,8 @@ export interface ColliderDescriptor extends InteractionSettings {
   readonly friction?: number;
   /** Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`. */
   readonly restitution?: number;
+  /** Optional application metadata associated with this collider. */
+  readonly userData?: unknown;
 }
 
 /** Signed integer grid coordinates are relative to a body-local origin. */
@@ -170,7 +172,10 @@ export interface HeightfieldRecord {
   readonly clockwise?: boolean;
   /** Shared surface defaults applied when creating or refilling cells. */
   readonly settings: Partial<
-    Omit<ColliderDescriptor, 'shape' | 'offset' | 'rotation' | 'density' | 'contributesMass'>
+    Omit<
+      ColliderDescriptor,
+      'shape' | 'offset' | 'rotation' | 'density' | 'contributesMass' | 'userData'
+    >
   >;
   /** Per-cell handle table (`0` for holes; 1 entry per cell in 2D, 2 entries per cell in 3D). */
   readonly cellHandles: Uint32Array;
@@ -191,6 +196,7 @@ export type VoxelSettings = Omit<
   | 'cornerPolicy'
   | 'ghostBefore'
   | 'ghostAfter'
+  | 'userData'
 >;
 
 /** Stored voxel grid and its collider associations. */

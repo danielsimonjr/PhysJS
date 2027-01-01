@@ -74,7 +74,12 @@ import {
 } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createRayVehicle, type RayVehicle, type RayVehicleOptions } from './dynamics/ray-vehicle';
-import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
+import {
+  createVehicle,
+  type MultiAxleVehicleOptions,
+  type Vehicle,
+  type VehicleOptions,
+} from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { setPersistentLoad, type PersistentLoad } from './dynamics/persistent-loads';
 import { addBody, removeBody, getMass } from './world/bodies';
@@ -221,7 +226,7 @@ interface ChassisBinding {
 export type ScenarioController = ChassisBinding &
   (
     | { readonly type: 'rayVehicle'; readonly options: RayVehicleOptions }
-    | { readonly type: 'wheeled'; readonly options: VehicleOptions }
+    | { readonly type: 'wheeled'; readonly options: VehicleOptions | MultiAxleVehicleOptions }
     | {
         readonly type: 'tracked';
         readonly options: TrackedVehicleOptions;

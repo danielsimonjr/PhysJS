@@ -14,7 +14,7 @@ import {
   subtreeEfforts,
   type MultibodyFrame,
 } from './dynamics';
-import { checkedRotation, type Multibody } from './model';
+import { checkedRotation, type Multibody, type MultibodyClosure } from './model';
 import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
@@ -705,6 +705,14 @@ function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>
   };
 }
 
+function trialLoop(item: MultibodyClosure): MultibodyClosure {
+  return {
+    ...trialReaction(item),
+    angularImpulse: new Float64Array(item.angularImpulse.length),
+    torque: new Float64Array(item.torque.length),
+  };
+}
+
 type Devices = Pick<
   Multibody,
   | 'planetaries'
@@ -717,7 +725,7 @@ type Devices = Pick<
 >;
 export function reactions(m: Devices) {
   return [
-    ...(m.loops ?? []),
+    ...(m.loops ?? []).flatMap((l) => [l, { impulse: l.angularImpulse, force: l.torque }]),
     ...(m.mimics ?? []),
     ...(m.planetaries ?? []).flatMap((p) => (p.bearings ? [p, p.bearings] : [p])),
     ...(m.clutches ?? []),
@@ -768,7 +776,7 @@ export function trialState(m: Multibody): Multibody {
     ...m,
     ...trialDevices(m),
     ...(m.mimics && { mimics: m.mimics.map(trialReaction) }),
-    ...(m.loops && { loops: m.loops.map(trialReaction) }),
+    ...(m.loops && { loops: m.loops.map(trialLoop) }),
     position: m.position.slice(),
     velocity: m.velocity.slice(),
     motorEffort: new Float64Array(m.velocity.length),

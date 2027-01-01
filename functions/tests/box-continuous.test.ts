@@ -50,8 +50,9 @@ for (const dims of [2, 3] as const) {
         bodyB: ball,
         anchorA: v(0, 0),
         anchorB: v(0, 0),
-        stiffness: 0,
+        stiffness: 1,
         damping: 0,
+        restLength: 0,
         collideConnected: false,
       });
       stepContinuous(w, 0.04, { mode: 'deferred' });

@@ -150,8 +150,9 @@ function creaseNudge(planes: readonly SlidePlane[], nudge: number): number[] | u
   return scale(dir, nudge);
 }
 
-/** Sort oblique contacts closest-first with a rotation-invariant local tangent tie-breaker.
- * A contact on a local axis of the obstacle keeps its order. */
+/** Sort the contacts of a non-box mover closest-first with a rotation-invariant local tangent
+ * tie-breaker. This includes contacts on a local axis of the obstacle, because the manifold order
+ * of such a face changes with its world orientation. */
 function orderObliqueContacts(
   world: World,
   body: BodyHandle,
@@ -161,7 +162,6 @@ function orderObliqueContacts(
   if (contacts.length <= 1) return contacts.slice();
   const pose = bodyPose(world, body);
   const localNormal = directionToLocal(pose, normal);
-  if (localNormal.some((x) => Math.abs(x) > 1 - 1e-6)) return contacts.slice();
   let t1: number[];
   let t2: number[];
   if (world.dims === 2) {

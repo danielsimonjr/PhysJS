@@ -780,4 +780,51 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     expect(inst.getFmuState!()).toEqual(endState);
     s2.terminate();
   });
+  it('does not keep body port loads in the exported model when reduced stops handle an event', () => {
+    const scenario: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0] },
+      assets: [{ id: 'mass', body: { type: 'dynamic', mass: 2, inertia: [1, 1, 1] } }],
+      instances: [{ id: 'b', asset: 'mass' }],
+      reduced: {
+        mechanisms: [
+          {
+            id: 'arm',
+            model: {
+              links: [
+                {
+                  id: 'pend',
+                  type: 'revolute',
+                  mass: 1,
+                  inertia: [1, 1, 1],
+                  coordinate: 0.1,
+                  limits: [-0.2, 0.2],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const model = exportFmi3ModelExchange(scenario, {
+      modelIdentifier: 'BodyAndStop',
+      ports: [{ name: 'b', body: 'b', loads: true }],
+    });
+    const reference = (name: string) =>
+      Uint32Array.of(model.description.variables.find((v) => v.name === name)!.reference);
+    const start = () => {
+      const unit = model.instantiate();
+      unit.enterInitializationMode(undefined, 0, undefined);
+      unit.exitInitializationMode();
+      return unit;
+    };
+    const loaded = start();
+    loaded.setFloat64(reference('b.force.x'), Float64Array.of(4));
+    for (let i = 0; i < 3; i++) {
+      loaded.updateDiscreteStates();
+      expect(loaded.getFloat64(reference('rate1.vx'))[0]).toBe(2);
+    }
+    const unloaded = start();
+    expect(unloaded.getFloat64(reference('rate1.vx'))[0]).toBe(0);
+  });
 });

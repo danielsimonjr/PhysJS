@@ -365,9 +365,11 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
         if (trees && treeModeBytes > 0) {
           const tmp = new Float64Array(variables.length);
           inputRefs.forEach((ref, i) => (tmp[ref] = inputs[i]!));
+          // Body ports accumulate force on the world they receive, so never pass the template.
+          const scratch = structuredClone(base);
           if (
             trees.updateDiscreteStates(time, x, treeModes, (st) => {
-              applyPortLoads(base, tmp, st);
+              applyPortLoads(scratch, tmp, st);
             })
           )
             changed = true;

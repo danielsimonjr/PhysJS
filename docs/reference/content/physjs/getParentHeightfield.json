@@ -1,0 +1,45 @@
+{
+  "usage": "getParentHeightfield(world, collider)",
+  "definition": "Look up the heightfield handle that owns a collider.",
+  "details": [
+    "The argument is a collider handle. The function reads the collider record's parent heightfield field.",
+    "Use `getHeightfieldColliders` to list the child colliders of a live heightfield.",
+    "An unknown collider has no parent. Removing a heightfield removes its collider parts."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getParentHeightfield, createWorld, addBody, addHeightfield, getHeightfieldColliders, removeHeightfield } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the heightfield that owns a planar cell collider.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nconst [part] = getHeightfieldColliders(world, field);\nconst parent = getParentHeightfield(world, part);\nassert.equal(parent, field);\nconsole.log(parent === field);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Both triangle colliders of a spatial cell have the same parent.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [[0, 0], [0, 0]]);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 2);\nassert.ok(parts.every((part) => getParentHeightfield(world, part) === field));\nconsole.log(parts.length);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Distinguish two heightfields attached to the same body.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nconst other = addHeightfield(world, body, [0, 0], { origin: [10, 0] });\nconst [part] = getHeightfieldColliders(world, field);\nconst [otherPart] = getHeightfieldColliders(world, other);\nassert.notEqual(field, other);\nassert.equal(getParentHeightfield(world, part), field);\nassert.equal(getParentHeightfield(world, otherPart), other);\nconsole.log('distinct parents');",
+      "output": "distinct parents",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider removed with its heightfield no longer has a parent.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nconst [part] = getHeightfieldColliders(world, field);\nremoveHeightfield(world, field);\nconst parent = getParentHeightfield(world, part);\nassert.equal(parent, undefined);\nconsole.log(String(parent));",
+      "output": "undefined",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getHeightfieldColliders",
+    "addHeightfield",
+    "getCollider"
+  ]
+}

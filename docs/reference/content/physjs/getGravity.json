@@ -1,0 +1,45 @@
+{
+  "usage": "getGravity(world)",
+  "definition": "Read a copy of the world gravity vector in meters per second squared.",
+  "details": [
+    "A 2-D world returns `[gx, gy]`. A 3-D world returns `[gx, gy, gz]`.",
+    "The function allocates an array. A change to the returned array has no effect on the world.",
+    "Configure gravity when you create the world or change it with `setGravity`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getGravity, createWorld, setGravity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a planar gravity vector.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst gravity = getGravity(world);\nassert.deepEqual(gravity, [0, -8]);\nconsole.log(JSON.stringify(gravity));",
+      "output": "[0,-8]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read all three components of spatial gravity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [1, -8, 2] });\nconst gravity = getGravity(world);\nassert.deepEqual(gravity, [1, -8, 2]);\nconsole.log(JSON.stringify(gravity));",
+      "output": "[1,-8,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read the new vector after a gravity change.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nsetGravity(world, [3, -4]);\nconst gravity = getGravity(world);\nassert.deepEqual(gravity, [3, -4]);\nconsole.log(JSON.stringify(gravity));",
+      "output": "[3,-4]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Editing a returned array has no effect on gravity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst copy = getGravity(world);\ncopy[1] = 0;\nconst current = getGravity(world);\nassert.deepEqual(current, [0, -8]);\nconsole.log(JSON.stringify(current));",
+      "output": "[0,-8]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createWorld",
+    "setGravity",
+    "getGravityScale"
+  ]
+}

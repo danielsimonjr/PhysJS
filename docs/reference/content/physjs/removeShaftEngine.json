@@ -1,0 +1,45 @@
+{
+  "usage": "removeShaftEngine(world, id)",
+  "definition": "`removeShaftEngine(world, id)` removes the named shaft engine from `world` and wakes its connected shafts.",
+  "details": [
+    "Deletes `id` from `world.joints.shaftEngines` (cleaning up the map when empty) and wakes connected bodies.",
+    "Throws `RangeError(\"unknown shaft engine <id>\")` if `id` is not found."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftEngine, createWorld, getShaftEngineState, removeShaftEngine } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add and remove a shaft engine cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nremoveShaftEngine(world, 'eng');\nassert.equal(world.joints.shaftEngines, undefined);\nlet errName = '';\ntry { getShaftEngineState(world, 'eng'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(world.joints.shaftEngines, errName);",
+      "executed": true,
+      "output": "undefined RangeError"
+    },
+    {
+      "section": "Scope",
+      "description": "Keeps the underlying crank hinge joint intact after removal.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nremoveShaftEngine(world, 'eng');\nassert.equal(world.joints.byHandle.has(s2), true);\nconsole.log(world.joints.byHandle.has(s2));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Allows registering a new shaft engine with the same `id`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nremoveShaftEngine(world, 'eng');\naddShaftEngine(world, { id: 'eng', ports: [s1, { fixed: true }], torqueCurve: [[0, 80], [100, 80]], throttle: 0.5 });\nassert.equal(getShaftEngineState(world, 'eng').command.throttle, 0.5);\nconsole.log(getShaftEngineState(world, 'eng').command.throttle);",
+      "executed": true,
+      "output": "0.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing an unknown shaft engine ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { removeShaftEngine(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addShaftEngine`](addShaftEngine.md), [`setShaftEngine`](setShaftEngine.md), and [`getShaftEngineState`](getShaftEngineState.md).",
+  "seeAlso": [
+    "addShaftEngine",
+    "setShaftEngine",
+    "getShaftEngineState"
+  ]
+}

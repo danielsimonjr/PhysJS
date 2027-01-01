@@ -1,0 +1,46 @@
+{
+  "usage": "addShaftGearbox(world, spec)",
+  "definition": "`addShaftGearbox(world, spec)` attaches a stepped mechanical gearbox (`gears`, optional `reverseRatio`, `shiftBands`, synchronizer and engaged pack torque limits, optional per-pack `thermal`) between input and output continuous-angle shafts and a case shaft or `{ fixed: true }`.",
+  "details": [
+    "Accepts `spec = { id, ports: [input, output, case], gears, reverseRatio?, shiftBands?, selector?, torqueLimit, synchronizerTorque, thermal?, syncTolerance?, releaseTime?, neutralTime?, engageTime?, minimumHold? }`.",
+    "`gears` must be positive descending reductions; `selector` defaults to `\"auto\"` if `shiftBands` are supplied, else `1`. Only the third port (case) may be `{ fixed: true }`.",
+    "Throws `RangeError` for duplicate `id`, non-descending `gears`, invalid `selector`, or fixed input/output ports."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftGearbox, createWorld, getShaftGearboxState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Connect two coaxial shafts through a 2-speed gearbox in first gear (`ratio = 3`) and verify output acceleration.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, {\n  id: 'gb', ports: [s1, s2, { fixed: true }],\n  gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30\n});\nstep(world, 0.2);\nconst st = getShaftGearboxState(world, 'gb');\nassert.equal(st.gear, 1);\nassert.equal(st.ratio, 3);\nassert.equal(st.phase, 'engaged');\nassert.ok(st.speeds[1] > 0);\nconsole.log(st.gear, st.ratio, st.phase);",
+      "executed": true,
+      "output": "1 3 engaged"
+    },
+    {
+      "section": "Scope",
+      "description": "Configure automatic `shiftBands` and `reverseRatio` so `selector` defaults to `\"auto\"`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, {\n  id: 'gb', ports: [s1, s2, { fixed: true }],\n  gears: [3, 1.5], reverseRatio: 3.2,\n  shiftBands: [[10, 30], [12, 45]],\n  torqueLimit: 80, synchronizerTorque: 30\n});\nconst st = getShaftGearboxState(world, 'gb');\nassert.equal(st.selector, 'auto');\nassert.equal(st.gear, 1);\nconsole.log(st.selector, st.gear);",
+      "executed": true,
+      "output": "auto 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Starting in neutral (`selector: 0`) puts the gearbox in `\"neutral\"` phase with `ratio = 0`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, {\n  id: 'gb', ports: [s1, s2, { fixed: true }],\n  gears: [3, 1.5], selector: 0,\n  torqueLimit: 80, synchronizerTorque: 30\n});\nconst st = getShaftGearboxState(world, 'gb');\nassert.equal(st.phase, 'neutral');\nassert.equal(st.ratio, 0);\nconsole.log(st.phase, st.ratio);",
+      "executed": true,
+      "output": "neutral 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Selecting `\"auto\"` without `shiftBands`, requesting reverse without `reverseRatio`, or duplicate IDs throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 });\nconst errs = [];\nfor (const spec of [\n  { id: 'g1', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], selector: 'auto', torqueLimit: 80, synchronizerTorque: 30 },\n  { id: 'g2', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], selector: -1, torqueLimit: 80, synchronizerTorque: 30 },\n  { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 }\n]) {\n  try { addShaftGearbox(world, spec); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setShaftGearbox`](setShaftGearbox.md), [`getShaftGearboxState`](getShaftGearboxState.md), and [`removeShaftGearbox`](removeShaftGearbox.md).",
+  "seeAlso": [
+    "setShaftGearbox",
+    "getShaftGearboxState",
+    "removeShaftGearbox"
+  ]
+}

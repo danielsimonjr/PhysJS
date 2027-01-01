@@ -1,0 +1,44 @@
+{
+  "usage": "removePlanetary(world, id)",
+  "definition": "`removePlanetary(world, id)` removes the named planetary gear constraint from `world` and wakes its connected shafts.",
+  "details": [
+    "Deletes `id` from `world.joints.planetaries` (removing the map when empty) and wakes the enabled bodies of the joints on its ports.",
+    "Throws `RangeError(\"unknown planetary <id>\")` if `id` does not exist."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addPlanetary, createWorld, getPlanetaryState, removePlanetary } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add and remove a planetary constraint and confirm it is gone.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nremovePlanetary(world, 'diff');\nassert.equal(world.joints.planetaries, undefined);\nlet errName = '';\ntry { getPlanetaryState(world, 'diff'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(world.joints.planetaries, errName);",
+      "executed": true,
+      "output": "undefined RangeError"
+    },
+    {
+      "section": "Scope",
+      "description": "Removing a planetary keeps the underlying rotary joints alive.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nremovePlanetary(world, 'diff');\nassert.equal(world.joints.byHandle.size, 3);\nconsole.log(world.joints.byHandle.size);",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Permits re-adding a planetary with the same `id` after removal.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nremovePlanetary(world, 'diff');\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3], ordinaryRatio: -1 });\nassert.deepEqual(getPlanetaryState(world, 'diff').ratios, [2, -1, -1]);\nconsole.log(JSON.stringify(getPlanetaryState(world, 'diff').ratios));",
+      "executed": true,
+      "output": "[2,-1,-1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing an unknown planetary ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { removePlanetary(world, 'none'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addPlanetary`](addPlanetary.md) and [`getPlanetaryState`](getPlanetaryState.md).",
+  "seeAlso": [
+    "addPlanetary",
+    "getPlanetaryState"
+  ]
+}

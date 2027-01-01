@@ -1,0 +1,46 @@
+{
+  "usage": "createMultibodySceneJoint(sceneA, sceneB, descriptor)",
+  "definition": "`createMultibodySceneJoint(sceneA, sceneB, descriptor)` creates a frozen cross-mechanism constraint (`MultibodySceneJoint`) connecting `linkA` in `sceneA` to `linkB` in `sceneB` inside the same `world` (supporting `point`, `distance`, `rope`, `angular`, `fixed`, `revolute`, `prismatic`, `gear`, `pulley`, and guided cables) to pass into `stepMultibodyScenes`.",
+  "details": [
+    "Requires `sceneA.world === sceneB.world` and distinct mechanisms (`sceneA.multibody !== sceneB.multibody`, except for guided cables with `guides`), non-empty string `id`, and valid `linkA`/`linkB` IDs.",
+    "Other fields, most of them specific to a joint type, are `anchorA`, `anchorB`, `length`/`maxLength`, `stiffness`/`damping`, `axis`, `limits`, `drive`, `referenceRotation`, `radiusA`/`radiusB`/`ratio`, `guides` (rope only), `stabilization`, and boolean `collideConnected` (default `false`). A `distance` joint requires `length`, and a `rope` requires `length` or `maxLength`.",
+    "`anchorA` and `anchorB` are offsets in each link's centre-of-mass frame (default origin). `axis` is in `linkA`'s frame for `revolute` (default +Z) and `prismatic` (default +X), and in world coordinates for `gear` and `pulley`. `referenceRotation` is the zero orientation of B in A axes, `[w, x, y, z]`, captured from the current poses by default."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodySceneJoint, createWorld, multibodySceneJointState, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Connect two multibody mechanisms with a `distance` scene joint and step them together.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'rod', type: 'distance', linkA: 'a', linkB: 'b',\n  anchorA: [0, 0, 0], anchorB: [0, 0, 0], length: 2\n});\nstepMultibodyScenes([sc1, sc2], 0.05, { joints: [sj] });\nconst st = multibodySceneJointState(sj);\nassert.equal(sj.id, 'rod');\nassert.equal(sj.type, 'distance');\nassert.ok(Math.abs(st.error) < 1e-5);\nconsole.log(sj.id, sj.type, Math.abs(st.error) < 1e-5);",
+      "executed": true,
+      "output": "rod distance true"
+    },
+    {
+      "section": "Scope",
+      "description": "Create a cross-mechanism revolute joint with travel limits in radians.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'pin', type: 'revolute', linkA: 'a', linkB: 'b',\n  anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0], axis: [0, 0, 1],\n  limits: [-1, 1]\n});\nassert.equal(sj.type, 'revolute');\nassert.equal(sj.collideConnected, false);\nconsole.log(sj.type, sj.collideConnected);",
+      "executed": true,
+      "output": "revolute false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The returned `MultibodySceneJoint` object is frozen.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sj = createMultibodySceneJoint(sc1, sc2, {\n  id: 'tie', type: 'point', linkA: 'a', linkB: 'b', anchorA: [0.5, 0, 0], anchorB: [-0.5, 0, 0]\n});\nassert.equal(Object.isFrozen(sj), true);\nconsole.log(Object.isFrozen(sj));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Joining a mechanism to itself (without `guides`), mechanisms in different worlds, or an unknown link throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst otherWorld = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst scOther = createMultibodyScene(otherWorld, m2, new Map());\nconst errs = [];\nfor (const fn of [\n  () => createMultibodySceneJoint(sc1, sc1, { id: 'j1', type: 'point', linkA: 'a', linkB: 'a' }),\n  () => createMultibodySceneJoint(sc1, scOther, { id: 'j2', type: 'point', linkA: 'a', linkB: 'b' }),\n  () => createMultibodySceneJoint(sc1, sc2, { id: 'j3', type: 'point', linkA: 'nope', linkB: 'b' })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodySceneJointState`](multibodySceneJointState.md), [`setMultibodySceneJointDrive`](setMultibodySceneJointDrive.md), and [`stepMultibodyScenes`](stepMultibodyScenes.md).",
+  "seeAlso": [
+    "multibodySceneJointState",
+    "setMultibodySceneJointDrive",
+    "stepMultibodyScenes"
+  ]
+}

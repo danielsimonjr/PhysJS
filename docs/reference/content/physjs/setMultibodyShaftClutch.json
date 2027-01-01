@@ -1,0 +1,44 @@
+{
+  "usage": "setMultibodyShaftClutch(network, id, settings)",
+  "definition": "`setMultibodyShaftClutch(network, id, settings)` updates `torqueLimit` and/or `modulation` on a named clutch inside a `MultibodyShaftNetwork` between accepted steps.",
+  "details": [
+    "Validates `network` via `shaftBinding` (`TypeError` for non-network objects), looks up `id` (`RangeError(\"unknown shaft clutch <id>\")`), and delegates to `adjustClutch`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodyShaftNetwork, createWorld, multibodyShaftNetworkState, setMultibodyShaftClutch } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Update modulation and torque limit of a cross-tree clutch in a shaft network.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 30, modulation: 0 }] }\n);\nsetMultibodyShaftClutch(net, 'c', { modulation: 0.8, torqueLimit: 60 });\nconst c = multibodyShaftNetworkState(net).clutches.get('c');\nassert.equal(c.modulation, 0.8);\nassert.deepEqual(c.limits, [-60, 60]);\nconsole.log(c.modulation, JSON.stringify(c.limits));",
+      "executed": true,
+      "output": "0.8 [-60,60]"
+    },
+    {
+      "section": "Scope",
+      "description": "Setting `modulation: 0` releases the clutch cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 30 }] }\n);\nsetMultibodyShaftClutch(net, 'c', { modulation: 0 });\nassert.equal(multibodyShaftNetworkState(net).clutches.get('c').status, 'released');\nconsole.log(multibodyShaftNetworkState(net).clutches.get('c').status);",
+      "executed": true,
+      "output": "released"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports asymmetric one-way limits `[min, max]` containing zero.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 30 }] }\n);\nsetMultibodyShaftClutch(net, 'c', { torqueLimit: [0, 45] });\nassert.deepEqual(multibodyShaftNetworkState(net).clutches.get('c').limits, [0, 45]);\nconsole.log(JSON.stringify(multibodyShaftNetworkState(net).clutches.get('c').limits));",
+      "executed": true,
+      "output": "[0,45]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown clutch ID throws `RangeError`, and invalid network handle throws `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 30 }] }\n);\nconst errs = [];\nfor (const fn of [\n  () => setMultibodyShaftClutch(net, 'missing', { modulation: 0 }),\n  () => setMultibodyShaftClutch({}, 'c', { modulation: 0 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md) and [`multibodyShaftNetworkState`](multibodyShaftNetworkState.md).",
+  "seeAlso": [
+    "createMultibodyShaftNetwork",
+    "multibodyShaftNetworkState",
+    "setMultibodyClutch"
+  ]
+}

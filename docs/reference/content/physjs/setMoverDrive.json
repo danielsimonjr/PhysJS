@@ -1,0 +1,45 @@
+{
+  "usage": "setMoverDrive(world, handle, linearVelocity, maxVelocityForce)",
+  "definition": "`setMoverDrive(world, handle, linearVelocity, maxVelocityForce)` updates the relative center velocity target (`m/s`) and independent per-axis force caps (`N`) on a 2-D `mover` joint and wakes both bodies.",
+  "details": [
+    "Requires a live `mover` joint (`joint.mover` present; throws `RangeError(\"mover drive requires a mover\")` otherwise).",
+    "Supply two finite velocity components and two non-negative force caps. Each cap limits the force along its world axis."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getLinearVelocity, setMoverDrive, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Update a 2-D `mover` joint to drive a body along `+X` with an independent per-axis force cap.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst carrier = addBody(world, { type: 'dynamic', mass: 2, inertia: [1] });\nconst j = addJoint(world, {\n  type: 'mover', bodyA: ground, bodyB: carrier, anchorA: [0, 0],\n  linearVelocity: [0, 0], maxVelocityForce: [100, 0]\n});\nsetMoverDrive(world, j, [3, 0], [100, 0]);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, carrier);\nassert.ok(Math.abs(v[0] - 3) < 1e-6);\nconsole.log(Number(v[0].toFixed(4)));",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Scope",
+      "description": "Zero force cap along an axis leaves that axis free under gravity while driving the horizontal axis.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst ground = addBody(world, { type: 'static' });\nconst carrier = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, {\n  type: 'mover', bodyA: ground, bodyB: carrier, anchorA: [0, 0],\n  linearVelocity: [0, 0], maxVelocityForce: [50, 0]\n});\nsetMoverDrive(world, j, [2, 0], [50, 0]);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, carrier);\nassert.ok(Math.abs(v[0] - 2) < 1e-6 && v[1] < -0.5);\nconsole.log(Number(v[0].toFixed(2)), v[1] < -0.5);",
+      "executed": true,
+      "output": "2 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting `linearVelocity` to `[0, 0]` brakes the carrier back to rest.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst carrier = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], linearVelocity: [4, 0] });\nconst j = addJoint(world, {\n  type: 'mover', bodyA: ground, bodyB: carrier, anchorA: [0, 0],\n  linearVelocity: [4, 0], maxVelocityForce: [100, 100]\n});\nsetMoverDrive(world, j, [0, 0], [100, 100]);\nstep(world, 0.1);\nconst v = getLinearVelocity(world, carrier);\nassert.ok(Math.abs(v[0]) < 1e-6);\nconsole.log(Number(v[0].toFixed(4)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-mover joint or negative `maxVelocityForce` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst m = addJoint(world, { type: 'mover', bodyA: a, bodyB: b, anchorA: [0, 0], linearVelocity: [0, 0], maxVelocityForce: [10, 10] });\nconst h = addJoint(world, { type: 'revolute', bodyA: a, bodyB: b, anchorA: [0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setMoverDrive(world, h, [0, 0], [10, 10]),\n  () => setMoverDrive(world, m, [0, 0], [-1, 0])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setMotorDrive`](setMotorDrive.md) for `motor` joints and [`addJoint`](addJoint.md) for creating `mover` joints.",
+  "seeAlso": [
+    "setMotorDrive",
+    "addJoint",
+    "getJointReaction"
+  ]
+}

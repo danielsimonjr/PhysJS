@@ -1,0 +1,46 @@
+{
+  "usage": "setJointAxisLimits(world, handle, axis, limits?)",
+  "definition": "`setJointAxisLimits(world, handle, axis, limits?)` sets or replaces the `[lower, upper]` stops on a single unlocked axis of a `generic` or `spherical` joint, or releases those stops when `limits` is omitted.",
+  "details": [
+    "Validates `axis` against `joint.type`, `world.dims`, and `lockedAxes`, and validates `[lower, upper]` (`lower <= upper`; angular axes in radians and strictly between `-pi` and `pi` except on a continuous axis, linear axes in metres). A spherical joint takes only angular axes, and a 2-D world only `AngZ` as an angular axis.",
+    "Preserves any existing `motor` configured on the same axis and wakes both connected bodies."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setJointAxisLimits } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set and then clear travel stops on `LinX` of a generic joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], lockedAxes: 0 });\nsetJointAxisLimits(world, j, 'LinX', [-0.5, 0.5]);\nconst set = getJoint(world, j).axisControls.LinX.limits;\nsetJointAxisLimits(world, j, 'LinX');\nconst cleared = getJoint(world, j).axisControls;\nassert.deepEqual(set, [-0.5, 0.5]);\nassert.equal(cleared, undefined);\nconsole.log(JSON.stringify(set), cleared);",
+      "executed": true,
+      "output": "[-0.5,0.5] undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Set angular limits (radians) on `AngZ` in a 2-D generic joint.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0], lockedAxes: 0 });\nsetJointAxisLimits(world, j, 'AngZ', [-0.4, 0.4]);\nassert.deepEqual(getJoint(world, j).axisControls.AngZ.limits, [-0.4, 0.4]);\nconsole.log(JSON.stringify(getJoint(world, j).axisControls.AngZ.limits));",
+      "executed": true,
+      "output": "[-0.4,0.4]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Clearing limits on an axis leaves an existing motor on that same axis intact.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], lockedAxes: 0,\n  axisControls: { LinX: { motor: { speed: 1, maxEffort: 10 }, limits: [-1, 1] } }\n});\nsetJointAxisLimits(world, j, 'LinX');\nconst ctrl = getJoint(world, j).axisControls.LinX;\nassert.equal(ctrl.limits, undefined);\nassert.equal(ctrl.motor.speed, 1);\nconsole.log(ctrl.limits, ctrl.motor.speed);",
+      "executed": true,
+      "output": "undefined 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Inverted bounds (`lower > upper`) or a 3-D axis in a 2-D world throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0], lockedAxes: 0 });\nconst errs = [];\nfor (const fn of [\n  () => setJointAxisLimits(world, j, 'LinX', [1, -1]),\n  () => setJointAxisLimits(world, j, 'LinZ', [-1, 1])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setJointAxisMotor`](setJointAxisMotor.md) and [`setJointLimits`](setJointLimits.md) for single-axis joints.",
+  "seeAlso": [
+    "setJointAxisMotor",
+    "setJointLimits",
+    "setJointLockedAxes",
+    "getJointAxisCoordinate"
+  ]
+}

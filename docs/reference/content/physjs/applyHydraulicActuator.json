@@ -1,0 +1,48 @@
+{
+  "usage": "applyHydraulicActuator(world, attachment, options, state, command, dt)",
+  "definition": "`applyHydraulicActuator(world, attachment, options, state, command, dt)` samples the actuator pins via `getHydraulicMotion`, steps the cylinder via `stepHydraulicActuator`, queues equal-and-opposite start-of-step pin forces on dynamic endpoints, and returns the step report with `stroke`, `speed`, `forceOnB`, and restart state `next`.",
+  "details": [
+    "Samples `pointA`, `pointB`, unit `axis`, `stroke`, and `speed` via `getHydraulicMotion(world, attachment)` and verifies both endpoint bodies are enabled (`RangeError('disabled hydraulic actuator body')`).",
+    "Calls `stepHydraulicActuator(options, state, { stroke, speed, command }, dt)` (`command` clamped silently to `[-1, 1]`), then queues `-force` at `pointA` on `bodyA` and `+force` (`axis * result.force`) at `pointB` on `bodyB` through `PendingLoads`, applying loads only to `'dynamic'` bodies.",
+    "Returns `{ ...result, stroke, speed, forceOnB }` where `forceOnB` is truncated to `world.dims` components (2 in 2-D, 3 in 3-D). Call once per mechanical step and retain `result.next` for the next call.",
+    "All validation (attachment fields, distinct enabled bodies, circuit options, spool range, `dt > 0`) runs before `loads.commit()`, so a rejected call leaves `world` unchanged."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyHydraulicActuator, checksum, createWorld, getHydraulicMotion, getLinearVelocity, setBodyEnabled, step, stepHydraulicActuator } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Queue equal-and-opposite pin forces between two 2 kg dynamic bodies and verify momentum conservation after one step.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodyA = addBody(w, { type: 'dynamic', position: [0, 0], mass: 2, inertia: [3] });\nconst bodyB = addBody(w, { type: 'dynamic', position: [0.5, 0], mass: 2, inertia: [3] });\nconst pins = { bodyA, bodyB, anchorA: [0, 0.2], anchorB: [0, 0.2], referenceLength: 0.5 };\nconst r = applyHydraulicActuator(w, pins, { supply: 12e6, tank: 1e5 }, { spool: 0, pressures: [3.3e6, 4.4e6] }, 0, 1e-5);\nstep(w, 1e-5);\nconst vA = getLinearVelocity(w, bodyA)[0];\nconst vB = getLinearVelocity(w, bodyB)[0];\nassert.ok(Math.abs(vB - (r.force * 1e-5) / 2) < 1e-9);\nassert.ok(Math.abs(vA + vB) < 1e-12);\nassert.equal(r.forceOnB.length, 2);\nconsole.log(r.force.toFixed(2), vB.toFixed(6), (vA + vB).toFixed(6));",
+      "executed": true,
+      "output": "-1295.91 -0.006480 0.000000"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, `forceOnB` has 3 components, and static endpoints remain stationary while dynamic endpoints receive the impulse.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(w, { type: 'static' });\nconst rod = addBody(w, { type: 'dynamic', position: [1, 0, 0], mass: 100, inertia: [50, 50, 50] });\nconst pins = { bodyA: base, bodyB: rod, anchorA: [0, 0.1, 0], anchorB: [0, 0.1, 0], referenceLength: 1 };\nconst r = applyHydraulicActuator(w, pins, { supply: 12e6, tank: 1e5 }, { spool: 0, pressures: [3.3e6, 4.4e6] }, 0.75, 1e-4);\nstep(w, 1e-4);\nconst vRod = getLinearVelocity(w, rod)[0];\nconst vBase = getLinearVelocity(w, base)[0];\nassert.equal(r.forceOnB.length, 3);\nassert.equal(vBase, 0);\nassert.ok(Math.abs(vRod - (r.force * 1e-4) / 100) < 1e-9);\nconsole.log(r.forceOnB.length, vBase, vRod.toFixed(6));",
+      "executed": true,
+      "output": "3 0 -0.001296"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`applyHydraulicActuator` matches `stepHydraulicActuator` on the motion sampled by `getHydraulicMotion` bit for bit.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodyA = addBody(w, { type: 'dynamic', position: [0, 0], mass: 2, inertia: [3] });\nconst bodyB = addBody(w, { type: 'dynamic', position: [0.5, 0], mass: 2, inertia: [3] });\nconst pins = { bodyA, bodyB, anchorA: [0, 0.2], anchorB: [0, 0.2], referenceLength: 0.5 };\nconst pump = { supply: 12e6, tank: 1e5 };\nconst st = { spool: 0, pressures: [3.3e6, 4.4e6] };\nconst m = getHydraulicMotion(w, pins);\nconst direct = stepHydraulicActuator(pump, st, { stroke: m.stroke, speed: m.speed, command: 0.4 }, 0.005);\nconst r = applyHydraulicActuator(w, pins, pump, st, 0.4, 0.005);\nassert.equal(r.force, direct.force);\nassert.equal(r.next.spool, direct.next.spool);\nassert.deepEqual(r.next.pressures, direct.next.pressures);\nconsole.log(r.force === direct.force, r.next.spool.toFixed(6));",
+      "executed": true,
+      "output": "true 0.209484"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A disabled endpoint throws before queuing any loads.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodyA = addBody(w, { type: 'dynamic', position: [0, 0], mass: 2, inertia: [3] });\nconst bodyB = addBody(w, { type: 'dynamic', position: [0.5, 0], mass: 2, inertia: [3] });\nconst pins = { bodyA, bodyB, anchorA: [0, 0.2], anchorB: [0, 0.2], referenceLength: 0.5 };\nsetBodyEnabled(w, bodyA, false);\nconst before = checksum(w);\nlet msg = '';\ntry {\n  applyHydraulicActuator(w, pins, { supply: 12e6, tank: 1e5 }, { spool: 0, pressures: [3.3e6, 4.4e6] }, 0, 1e-5);\n} catch (e) {\n  msg = e.name + ': ' + e.message;\n}\nassert.equal(msg, 'RangeError: disabled hydraulic actuator body');\nassert.equal(checksum(w), before);\nconsole.log(msg, '|', checksum(w) === before);",
+      "executed": true,
+      "output": "RangeError: disabled hydraulic actuator body | true"
+    }
+  ],
+  "seeAlsoText": "See [`getHydraulicMotion`](getHydraulicMotion.md) for pin kinematics, [`stepHydraulicActuator`](stepHydraulicActuator.md) and [`hydraulicResponse`](hydraulicResponse.md) for standalone cylinder stepping, and [`stepHydraulicWorld`](stepHydraulicWorld.md) for implicit coupled world stepping.",
+  "seeAlso": [
+    "getHydraulicMotion",
+    "stepHydraulicActuator",
+    "hydraulicResponse",
+    "stepHydraulicWorld"
+  ]
+}

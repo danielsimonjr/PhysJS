@@ -1,0 +1,46 @@
+{
+  "usage": "multibodyFromUrdf(robot)",
+  "definition": "`multibodyFromUrdf(robot)` converts an imported `UrdfRobot` from its authored home pose into a reduced-coordinate `Multibody` (supporting `hinge`, `prismatic`, `fixed` joints, mimic graphs, limits, and static or floating roots).",
+  "details": [
+    "Reads `robot.scenario` directly so it is independent of any subsequent motion of `robot.world`. Static roots anchor child links directly in world coordinates; dynamic roots become a `floatingBase`.",
+    "Preserves joint limits, initial home angles/offsets from mimic graphs, principal inertias, and world gravity.",
+    "Throws `RangeError(\"unsupported multibody URDF joint\")` if any imported joint is not `hinge`, `prismatic` or `fixed`. URDF `planar` and `floating` joints import as `generic` joints and are rejected."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { forwardKinematics, importUrdf, multibodyFromUrdf } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a fixed-base URDF arm into a reduced-coordinate `Multibody` and check its COM pose.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst urdfDoc = {\n  documentElement: el('robot', { name: 'arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'link1' },\n      el('inertial', {},\n        el('origin', { xyz: '0.5 0 0' }),\n        el('mass', { value: '2' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.5', iyz: '0', izz: '0.5' })\n      ),\n      el('collision', {}, el('geometry', {}, el('box', { size: '1 0.1 0.1' })))\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('origin', { xyz: '0 0 1' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'link1' }),\n      el('axis', { xyz: '0 1 0' }),\n      el('limit', { lower: '-1.5', upper: '1.5', effort: '20', velocity: '4' })\n    )\n  )\n};\nconst robot = importUrdf(urdfDoc);\nconst mb = multibodyFromUrdf(robot);\nconst [f] = forwardKinematics(mb);\nassert.equal(mb.links.length, 1);\nassert.equal(mb.links[0].id, 'link1');\nassert.deepEqual(f.position, [0.5, 0, 1]);\nconsole.log(mb.links[0].id, JSON.stringify(f.position));",
+      "executed": true,
+      "output": "link1 [0.5,0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "A floating-base URDF (`fixedBase: false`) creates a floating base with 7 position slots and 6 velocity DOFs.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst urdfDoc = {\n  documentElement: el('robot', { name: 'arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'link1' },\n      el('inertial', {},\n        el('origin', { xyz: '0.5 0 0' }),\n        el('mass', { value: '2' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.5', iyz: '0', izz: '0.5' })\n      ),\n      el('collision', {}, el('geometry', {}, el('box', { size: '1 0.1 0.1' })))\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('origin', { xyz: '0 0 1' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'link1' }),\n      el('axis', { xyz: '0 1 0' }),\n      el('limit', { lower: '-1.5', upper: '1.5', effort: '20', velocity: '4' })\n    )\n  )\n};\nconst floatDoc = {\n  documentElement: el('robot', { name: 'free' },\n    el('link', { name: 'base' },\n      el('inertial', {}, el('mass', { value: '3' }), el('inertia', { ixx: '1', ixy: '0', ixz: '0', iyy: '1', iyz: '0', izz: '1' }))\n    )\n  )\n};\nconst robot = importUrdf(floatDoc, { fixedBase: false });\nconst mb = multibodyFromUrdf(robot);\nassert.equal(mb.position.length, 7);\nassert.equal(mb.velocity.length, 6);\nconsole.log(mb.position.length, mb.velocity.length);",
+      "executed": true,
+      "output": "7 6"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Copies URDF `<limit lower upper>` bounds directly onto the reduced multibody link.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst urdfDoc = {\n  documentElement: el('robot', { name: 'arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'link1' },\n      el('inertial', {},\n        el('origin', { xyz: '0.5 0 0' }),\n        el('mass', { value: '2' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.5', iyz: '0', izz: '0.5' })\n      ),\n      el('collision', {}, el('geometry', {}, el('box', { size: '1 0.1 0.1' })))\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('origin', { xyz: '0 0 1' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'link1' }),\n      el('axis', { xyz: '0 1 0' }),\n      el('limit', { lower: '-1.5', upper: '1.5', effort: '20', velocity: '4' })\n    )\n  )\n};\nconst robot = importUrdf(urdfDoc);\nconst mb = multibodyFromUrdf(robot);\nassert.deepEqual(mb.links[0].limits, [-1.5, 1.5]);\nconsole.log(JSON.stringify(mb.links[0].limits));",
+      "executed": true,
+      "output": "[-1.5,1.5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "URDF joints outside `hinge`/`prismatic`/`fixed` (such as `planar` or `floating`) throw `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst urdfDoc = {\n  documentElement: el('robot', { name: 'arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'link1' },\n      el('inertial', {},\n        el('origin', { xyz: '0.5 0 0' }),\n        el('mass', { value: '2' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.5', iyz: '0', izz: '0.5' })\n      ),\n      el('collision', {}, el('geometry', {}, el('box', { size: '1 0.1 0.1' })))\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('origin', { xyz: '0 0 1' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'link1' }),\n      el('axis', { xyz: '0 1 0' }),\n      el('limit', { lower: '-1.5', upper: '1.5', effort: '20', velocity: '4' })\n    )\n  )\n};\nconst badDoc = {\n  documentElement: el('robot', { name: 'planar-bot' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'slider' },\n      el('inertial', {}, el('mass', { value: '1' }), el('inertia', { ixx: '0.1', ixy: '0', ixz: '0', iyy: '0.1', iyz: '0', izz: '0.1' }))\n    ),\n    el('joint', { name: 'p', type: 'planar' }, el('parent', { link: 'base' }), el('child', { link: 'slider' }))\n  )\n};\nconst robot = importUrdf(badDoc);\nlet errName = '';\ntry { multibodyFromUrdf(robot); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`createUrdfMultibodyScene`](createUrdfMultibodyScene.md) to build a collision-ready reduced URDF scene and [`importUrdf`](importUrdf.md).",
+  "seeAlso": [
+    "createUrdfMultibodyScene",
+    "importUrdf",
+    "createMultibody"
+  ]
+}

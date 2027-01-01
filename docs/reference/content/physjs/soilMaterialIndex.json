@@ -1,0 +1,47 @@
+{
+  "usage": "soilMaterialIndex(soil, x, z, depth?)",
+  "definition": "`soilMaterialIndex(soil, x, z, depth?)` returns the `soil.materials` palette index at cell `(x, z)` at non-negative `depth` (m) below the reference surface — defaulting to the cell's current deformed `sinkage` — or `undefined` outside the grid.",
+  "details": [
+    "Returns `0` for the base soil or `1..materials.length - 1` for palette overrides. When `layers` are configured, binary search selects the deepest layer with `layer.depth <= depth` (so a query exactly at an interface `depth === layer.depth` selects the lower layer).",
+    "When `depth` is omitted, uses `soil.sinkage[k]`. When provided, `depth` must be finite and `>= 0` (`RangeError` otherwise).",
+    "Non-finite `x` or `z` throws `RangeError`; coordinates outside the grid return `undefined`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, soilMaterialIndex, stepSoil } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Query a two-layer soil above, exactly at, and below its 0.05 m interface.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n  materials: [{ bekkerKphi: 1.5e6 }],\n  layers: [{ depth: 0.05, materialIndex: 1 }],\n});\nconst above = soilMaterialIndex(soil, 0.5, 0.5, 0.04);\nconst at = soilMaterialIndex(soil, 0.5, 0.5, 0.05);\nconst below = soilMaterialIndex(soil, 0.5, 0.5, 0.08);\nassert.equal(above, 0);\nassert.equal(at, 1);\nassert.equal(below, 1);\nconsole.log(above, at, below);",
+      "executed": true,
+      "output": "0 1 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `depth` tracks the current deformed surface as `stepSoil` depresses a cell past a layer boundary.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n  materials: [{ bekkerKphi: 1.5e6 }],\n  layers: [{ depth: 0.03, materialIndex: 1 }],\n});\nconst before = soilMaterialIndex(soil, 0.1, 0.1);\nstepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6 }], 0.01);\nconst after = soilMaterialIndex(soil, 0.1, 0.1);\nassert.equal(before, 0);\nassert.equal(after, 1);\nconsole.log(before, after);",
+      "executed": true,
+      "output": "0 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Horizontal `materialIndices` select per-cell surface materials when no deeper layer is reached, and out-of-bounds queries return `undefined`.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 1, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n  materials: [{ bekkerKphi: 9e5 }],\n  materialIndices: [0, 1],\n});\nassert.equal(soilMaterialIndex(soil, 0.5, 0.5), 0);\nassert.equal(soilMaterialIndex(soil, 1.5, 0.5), 1);\nassert.equal(soilMaterialIndex(soil, 3, 0.5), undefined);\nconsole.log(soilMaterialIndex(soil, 0.5, 0.5), soilMaterialIndex(soil, 1.5, 0.5), soilMaterialIndex(soil, 3, 0.5));",
+      "executed": true,
+      "output": "0 1 undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative `depth` throws `RangeError` even for out-of-bounds coordinates.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nlet msg = '';\ntry { soilMaterialIndex(soil, 10, 10, -0.01); } catch (e) { msg = e.name; }\nassert.equal(msg, 'RangeError');\nconsole.log(msg);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`soilSample`](soilSample.md) for full cell state, [`soilPressureAt`](soilPressureAt.md) for column pressure across layers, and [`createSoil`](createSoil.md) for configuring palettes and layers.",
+  "seeAlso": [
+    "soilSample",
+    "soilPressureAt",
+    "soilPressure",
+    "createSoil"
+  ]
+}

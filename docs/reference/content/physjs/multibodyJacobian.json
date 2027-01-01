@@ -1,0 +1,45 @@
+{
+  "usage": "multibodyJacobian(model, id, point?)",
+  "definition": "`multibodyJacobian(model, id, point?)` computes the `6 x dof` world-space geometric Jacobian `[J_linear; J_angular]` for link `id` at world `point` (defaulting to the link's COM).",
+  "details": [
+    "Rows `0..2` map generalized velocities `qdot` to the world linear velocity `[vx, vy, vz]` of `point`; rows `3..5` map `qdot` to the link's world angular velocity `[wx, wy, wz]`.",
+    "Throws `RangeError(\"unknown link <id>\")` if `id` is not in `model.links`, or `TypeError`/`RangeError` for an invalid 3-component `point`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, forwardKinematics, multibodyJacobian } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute the `6 x 1` Jacobian at the COM (`[1, 0, 0]`) of a `+Z` revolute link.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst J = multibodyJacobian(arm, 'link1');\nconst col = J.map((row) => row[0]);\nassert.equal(J.length, 6);\nassert.deepEqual(col, [0, 1, 0, 0, 0, 1]);\nconsole.log(JSON.stringify(col));",
+      "executed": true,
+      "output": "[0,1,0,0,0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass an explicit world `point` (such as the link tip at `[2, 0, 0]`) to evaluate the tip Jacobian.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst J = multibodyJacobian(arm, 'link1', [2, 0, 0]);\nconst col = J.map((row) => row[0]);\nassert.deepEqual(col, [0, 2, 0, 0, 0, 1]);\nconsole.log(JSON.stringify(col));",
+      "executed": true,
+      "output": "[0,2,0,0,0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`J * qdot` reproduces the link's spatial velocity `[v_com, omega]` from `forwardKinematics`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\narm.velocity[0] = 3;\nconst J = multibodyJacobian(arm, 'link1');\nconst v = J.slice(0, 3).map((r) => r[0] * arm.velocity[0]);\nconst w = J.slice(3, 6).map((r) => r[0] * arm.velocity[0]);\nassert.deepEqual(v, [0, 3, 0]);\nassert.deepEqual(w, [0, 0, 3]);\nconst [f] = forwardKinematics(arm);\nassert.deepEqual(v, f.linearVelocity);\nassert.deepEqual(w, f.angularVelocity);\nconsole.log(JSON.stringify(v), JSON.stringify(w));",
+      "executed": true,
+      "output": "[0,3,0] [0,0,3]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown link ID throws `RangeError`, and a non-3-vector `point` throws `TypeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const fn of [\n  () => multibodyJacobian(arm, 'missing'),\n  () => multibodyJacobian(arm, 'link1', [1, 2])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyGeneralizedForce`](multibodyGeneralizedForce.md), [`forwardKinematics`](forwardKinematics.md), and [`inverseKinematics`](inverseKinematics.md).",
+  "seeAlso": [
+    "multibodyGeneralizedForce",
+    "forwardKinematics",
+    "inverseKinematics"
+  ]
+}

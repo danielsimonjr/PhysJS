@@ -1,0 +1,44 @@
+{
+  "usage": "restoreMultibodyScenes(scenes, data, options?)",
+  "definition": "`restoreMultibodyScenes(scenes, data, options?)` validates a binary `\"PHYSJS-MULTIBODY\"` checkpoint (`ArrayBuffer` or `Uint8Array`) against the live rigid and reduced topology and atomically restores both `world` and every participating mechanism, joint, and shaft network.",
+  "details": [
+    "Verifies the `\"PHYSJS-MULTIBODY\"` magic tag, checks the reduced topology against the live scenes, checks the rigid topology on a trial world restored from the saved bytes, and validates non-negative `world.time` and `world.steps` before mutating any live state. The bytes must come from a trusted source.",
+    "Throws `RangeError` if the packet is invalid or topology does not match, leaving the world and mechanisms untouched."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createWorld, restoreMultibodyScenes, snapshotMultibodyScenes, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Restore a saved checkpoint after advancing and verify coordinates, velocities, and time revert cleanly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst snap = snapshotMultibodyScenes([sc1, sc2]);\nstepMultibodyScenes([sc1, sc2], 0.2);\nassert.ok(m1.position[0] > 1);\nrestoreMultibodyScenes([sc1, sc2], snap);\nassert.equal(m1.position[0], 0);\nassert.equal(m1.velocity[0], 10);\nassert.equal(world.time, 0);\nconsole.log(m1.position[0], m1.velocity[0], world.time);",
+      "executed": true,
+      "output": "0 10 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts either `ArrayBuffer` or `Uint8Array` views of the checkpoint bytes.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst snap = new Uint8Array(snapshotMultibodyScenes([sc1, sc2]));\nstepMultibodyScenes([sc1, sc2], 0.1);\nrestoreMultibodyScenes([sc1, sc2], snap);\nassert.equal(world.time, 0);\nconsole.log(world.time);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A restore that fails on a mismatched scene list leaves the live state untouched.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst snap = snapshotMultibodyScenes([sc1]);\nstepMultibodyScenes([sc1, sc2], 0.1);\nlet errName = '';\ntry { restoreMultibodyScenes([sc1, sc2], snap); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nassert.equal(world.time, 0.1);\nassert.equal(m1.time, 0.1);\nassert.ok(m1.position[0] > 0);\nconsole.log(errName, world.time);",
+      "executed": true,
+      "output": "RangeError 0.1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Bytes that are not a multibody checkpoint throw `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nlet errName = '';\ntry { restoreMultibodyScenes([sc1, sc2], new Uint8Array([1, 2, 3, 4])); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`snapshotMultibodyScenes`](snapshotMultibodyScenes.md) to capture checkpoints and [`stepMultibodyScenes`](stepMultibodyScenes.md).",
+  "seeAlso": [
+    "snapshotMultibodyScenes",
+    "stepMultibodyScenes"
+  ]
+}

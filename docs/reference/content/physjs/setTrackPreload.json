@@ -1,0 +1,47 @@
+{
+  "usage": "setTrackPreload(world, wheel, preload)",
+  "definition": "`setTrackPreload(world, wheel, preload)` updates the outward spring preload force (N) at zero travel for a spring-mounted `TrackWheel` (road wheel or idler with `roadSuspension` or `idlerTensioner`) without changing the wheel's current pose or velocity.",
+  "details": [
+    "Requires `wheel.axle` to be a live `wheel` joint attached to `wheel.body` with positive `stiffness` (`RangeError(\"expected a live spring-mounted track wheel\")` otherwise).",
+    "`preload` must be a finite non-negative number (`RangeError`; `TypeError` if not a number). Sets `restLength = preload / stiffness` and replaces the joint record under the same handle.",
+    "Does not apply to rigid-hinge wheels, walking-beam bogies (`setTrackBogiePreload`), torsion arms (`setTrackArmPreload`), or guided idler carriers (`setTrackIdlerPreload`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackSuspensionState, setTrackPreload } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Adjust the vertical preload on a spring-mounted road wheel and verify via `getTrackSuspensionState`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  roadSuspension: { stiffness: 15000, damping: 800, preload: 500, limits: [-0.08, 0.08] }\n});\nsetTrackPreload(world, track.roadWheels[0], 1200);\nconst st = getTrackSuspensionState(world, track.roadWheels[0]);\nassert.ok(Math.abs(st.preload - 1200) < 1e-9);\nassert.ok(Math.abs(st.travel) < 1e-12);\nconsole.log(Number(st.preload.toFixed(2)), Number(st.travel.toFixed(4)));",
+      "executed": true,
+      "output": "1200 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Also adjusts the horizontal tension preload on an idler configured with `idlerTensioner`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  idlerTensioner: { stiffness: 20000, damping: 1000, preload: 800, limits: [-0.05, 0.05] }\n});\nsetTrackPreload(world, track.idler, 1500);\nconst st = getTrackSuspensionState(world, track.idler);\nassert.ok(Math.abs(st.preload - 1500) < 1e-9);\nconsole.log(Number(st.preload.toFixed(2)));",
+      "executed": true,
+      "output": "1500"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting preload to `0` clears the static spring offset at zero travel.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 1,\n  roadSuspension: { stiffness: 10000, damping: 500, preload: 400, limits: [-0.08, 0.08] }\n});\nsetTrackPreload(world, track.roadWheels[0], 0);\nconst st = getTrackSuspensionState(world, track.roadWheels[0]);\nassert.equal(st.preload, 0);\nconsole.log(st.preload);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `setTrackPreload` on a rigid-hinge wheel (such as the sprocket or an unsprung idler) throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nlet errName = '';\ntry { setTrackPreload(world, track.sprocket, 500); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`getTrackSuspensionState`](getTrackSuspensionState.md) to read wheel suspension telemetry and [`setTrackBogiePreload`](setTrackBogiePreload.md) / [`setTrackArmPreload`](setTrackArmPreload.md) / [`setTrackIdlerPreload`](setTrackIdlerPreload.md) for other mounts.",
+  "seeAlso": [
+    "getTrackSuspensionState",
+    "setTrackBogiePreload",
+    "setTrackArmPreload",
+    "setTrackIdlerPreload"
+  ]
+}

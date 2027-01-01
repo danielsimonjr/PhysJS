@@ -1,0 +1,47 @@
+{
+  "usage": "previewSoilWheels(soil, wheels, dt)",
+  "definition": "`previewSoilWheels(soil, wheels, dt)` evaluates the soil contact forces, torques, areas, and sinkages for a batch of rigid cylindrical `SoilWheel` treads over `dt` seconds without modifying `soil`.",
+  "details": [
+    "Each `SoilWheel` specifies world hub `center` (`[x, y, z]`), nonzero axle direction `axis` (normalized internally), positive `radius` (m) and `width` (m), optional hub `velocity` (m/s), optional world `angularVelocity` (rad/s), optional `shear` (`SoilContactShear`), and optional read-only `covered(x, z) => boolean` mask.",
+    "Projects each oriented closed cylinder onto vertical probe rays (`soil.options.samplesPerAxis` per cell axis), evaluates Bekker normal pressure and SCM scalar-travel Janosi-Hanamoto shear traction (opposing instantaneous slip direction), and computes `torque` about the wheel hub `center`.",
+    "Because `commit = false`, `soil` buffers and `soil.time` remain completely unchanged. Throws `TypeError('Expected wheels')` if `wheels` is not an array."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, previewSoilWheels, stepSoilWheels } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Preview a 0.3 m radius, 0.2 m wide rigid wheel sunk 0.04 m into flat soil without advancing `soil.time`.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 20, rows: 20, cellSize: 0.1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst wheel = { center: [0, 0.26, 0], axis: [0, 0, 1], radius: 0.3, width: 0.2 };\nconst [c] = previewSoilWheels(soil, [wheel], 0.01);\nassert.ok(c.area > 0);\nassert.ok(c.normalForce > 0);\nassert.equal(soil.time, 0);\nassert.equal(soil.active.size, 0);\nconsole.log(c.area.toFixed(3), c.normalForce.toFixed(1), soil.time);",
+      "executed": true,
+      "output": "0.040 744.7 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Apply forward-drive spin (`angularVelocity = [0, 0, -5]` rad/s) to preview forward traction force (`+x`) and resisting hub torque.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 20, rows: 20, cellSize: 0.1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst wheel = { center: [0, 0.26, 0], axis: [0, 0, 1], radius: 0.3, width: 0.2, velocity: [0.5, 0, 0], angularVelocity: [0, 0, -5] };\nconst [c] = previewSoilWheels(soil, [wheel], 0.01);\nassert.ok(c.force[0] > 0);\nassert.ok(c.torque[2] > 0);\nassert.equal(soil.time, 0);\nconsole.log(c.force[0].toFixed(1), c.torque[2].toFixed(1));",
+      "executed": true,
+      "output": "140.7 36.6"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`previewSoilWheels` matches the contact returned by `stepSoilWheels` on the same initial soil state.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 20, rows: 20, cellSize: 0.1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst wheels = [{ center: [0, 0.26, 0], axis: [0, 0, 1], radius: 0.3, width: 0.2 }];\nconst [pre] = previewSoilWheels(soil, wheels, 0.01);\nconst [stepped] = stepSoilWheels(soil, wheels, 0.01);\nassert.deepEqual(pre.force, stepped.force);\nassert.deepEqual(pre.torque, stepped.torque);\nassert.equal(soil.time, 0.01);\nconsole.log(pre.normalForce === stepped.normalForce, soil.time);",
+      "executed": true,
+      "output": "true 0.01"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-array `wheels` argument, zero axle `axis`, or non-positive `radius` throws.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst errs = [];\nfor (const fn of [\n  () => previewSoilWheels(soil, null, 0.01),\n  () => previewSoilWheels(soil, [{ center: [0, 0.2, 0], axis: [0, 0, 0], radius: 0.3, width: 0.2 }], 0.01),\n  () => previewSoilWheels(soil, [{ center: [0, 0.2, 0], axis: [0, 0, 1], radius: 0, width: 0.2 }], 0.01),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepSoilWheels`](stepSoilWheels.md) to commit wheel soil deformation, [`previewSoil`](previewSoil.md) for body-local footprints, and [`createSoil`](createSoil.md) to configure `samplesPerAxis`.",
+  "seeAlso": [
+    "stepSoilWheels",
+    "previewSoil",
+    "createSoil",
+    "soilSample"
+  ]
+}

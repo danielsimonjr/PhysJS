@@ -1,0 +1,44 @@
+{
+  "usage": "setMultibodyShaftNetworkEngine(network, id, command)",
+  "definition": "`setMultibodyShaftNetworkEngine(network, id, command)` updates `throttle`, `ignition`, and/or `starter` controls on a named shaft engine inside a `MultibodyShaftNetwork` between steps.",
+  "details": [
+    "Validates `network` via `shaftBinding` (`TypeError`), looks up `id` in `devices.shaftEngines` (`RangeError(\"unknown shaft engine <id>\")`), and delegates to `adjustShaftEngine`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodyShaftNetwork, createWorld, multibodyShaftNetworkState, setMultibodyShaftNetworkEngine, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command throttle on a shaft engine inside a network and verify combustion torque after stepping.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { shaftEngines: [{ id: 'eng', ports: ['out', { fixed: true }], torqueCurve: [[0, 40], [100, 40]] }] }\n);\nsetMultibodyShaftNetworkEngine(net, 'eng', { throttle: 0.5 });\nstepMultibodyScenes([sc1, sc2], 0.1, { shaftNetwork: net });\nconst eng = multibodyShaftNetworkState(net).shaftEngines.get('eng');\nassert.ok(Math.abs(eng.combustionTorque - 20) < 1e-6);\nconsole.log(Number(eng.combustionTorque.toFixed(1)), eng.running);",
+      "executed": true,
+      "output": "20 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Disable `ignition` without overwriting `throttle`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { out: { scene: sc2, link: 'b' } },\n  { shaftEngines: [{ id: 'eng', ports: ['out', { fixed: true }], torqueCurve: [[0, 40], [100, 40]], throttle: 0.6 }] }\n);\nsetMultibodyShaftNetworkEngine(net, 'eng', { ignition: false });\nconst cmd = multibodyShaftNetworkState(net).shaftEngines.get('eng').command;\nassert.deepEqual(cmd, { throttle: 0.6, ignition: false, starter: false });\nconsole.log(JSON.stringify(cmd));",
+      "executed": true,
+      "output": "{\"throttle\":0.6,\"ignition\":false,\"starter\":false}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Leaves shaft velocities unchanged until `stepMultibodyScenes` runs.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { out: { scene: sc2, link: 'b' } },\n  { shaftEngines: [{ id: 'eng', ports: ['out', { fixed: true }], torqueCurve: [[0, 40], [100, 40]] }] }\n);\nsetMultibodyShaftNetworkEngine(net, 'eng', { throttle: 1 });\nassert.equal(m2.velocity[0], 0);\nconsole.log(m2.velocity[0]);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown engine ID or invalid network handle throws immediately.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { out: { scene: sc2, link: 'b' } },\n  { shaftEngines: [{ id: 'eng', ports: ['out', { fixed: true }], torqueCurve: [[0, 40], [100, 40]] }] }\n);\nconst errs = [];\nfor (const fn of [\n  () => setMultibodyShaftNetworkEngine(net, 'missing', { throttle: 0 }),\n  () => setMultibodyShaftNetworkEngine({}, 'eng', { throttle: 0 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md), [`multibodyShaftNetworkState`](multibodyShaftNetworkState.md), and [`setMultibodyShaftEngine`](setMultibodyShaftEngine.md).",
+  "seeAlso": [
+    "createMultibodyShaftNetwork",
+    "multibodyShaftNetworkState",
+    "setMultibodyShaftEngine"
+  ]
+}

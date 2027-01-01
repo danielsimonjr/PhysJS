@@ -1,0 +1,45 @@
+{
+  "usage": "setMultibodyTargets(world, model, bodies)",
+  "definition": "`setMultibodyTargets(world, model, bodies)` validates the link-to-body map and queues `setKinematicTarget` on each mapped `kinematic-position` proxy body from `forwardKinematics(model)` for the next `step(world, dt)`.",
+  "details": [
+    "Validates that every key in `bodies` is a known link ID in `model`, every `BodyHandle` is unique and of type `\"kinematic-position\"`, and in 2-D worlds every mapped pose lies in the XY plane (`|z| <= 1e-10` and rotation purely about `+Z`).",
+    "Useful for one-way or custom `postSolve` coupling (`multibodyContactFeedback`) when stepping `world` manually instead of calling `stepMultibodyScene`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createMultibody, createWorld, getPosition, setMultibodyTargets, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Queue a kinematic target from a multibody link and verify the proxy body moves after `step(world, dt)`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst proxy = addBody(world, { type: 'kinematic-position', position: [1, 0, 0] });\nconst m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'arm', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 1, inertia: [1, 1, 1], coordinate: Math.PI / 2 }]\n});\nsetMultibodyTargets(world, m, new Map([['arm', proxy]]));\nstep(world, 0.1);\nconst p = getPosition(world, proxy);\nassert.ok(Math.abs(p[0]) < 1e-12 && Math.abs(p[1] - 1) < 1e-12);\nconsole.log(p.map((x) => Number(x.toFixed(2))).join(','));",
+      "executed": true,
+      "output": "0,1,0"
+    },
+    {
+      "section": "Scope",
+      "description": "Projects 3-D planar XY multibody poses automatically when `world.dims === 2`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst proxy = addBody(world, { type: 'kinematic-position', position: [0, 0] });\nconst m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'arm', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 1, inertia: [1, 1, 1] }]\n});\nsetMultibodyTargets(world, m, new Map([['arm', proxy]]));\nstep(world, 0.1);\nconst p = getPosition(world, proxy);\nassert.deepEqual(p, [1, 0]);\nconsole.log(JSON.stringify(p));",
+      "executed": true,
+      "output": "[1,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Accepts a partial map covering only the links that need world proxy bodies.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst proxy = addBody(world, { type: 'kinematic-position' });\nconst m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', parent: 'a', type: 'hinge', axis: [0, 0, 1], origin: [1, 0, 0], mass: 1, inertia: [1, 1, 1] }\n  ]\n});\nsetMultibodyTargets(world, m, new Map([['b', proxy]]));\nstep(world, 0.1);\nassert.deepEqual(getPosition(world, proxy), [1, 0, 0]);\nconsole.log(JSON.stringify(getPosition(world, proxy)));",
+      "executed": true,
+      "output": "[1,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Mapping an unknown link, a dynamic body, or duplicate body handles throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst dyn = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst kin = addBody(world, { type: 'kinematic-position' });\nconst m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }\n  ]\n});\nconst errs = [];\nfor (const map of [new Map([['missing', kin]]), new Map([['a', dyn]]), new Map([['a', kin], ['b', kin]])]) {\n  try { setMultibodyTargets(world, m, map); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyContactFeedback`](multibodyContactFeedback.md) for manual two-way coupling and [`stepMultibodyScene`](stepMultibodyScene.md) for built-in coupled stepping.",
+  "seeAlso": [
+    "multibodyContactFeedback",
+    "stepMultibodyScene",
+    "createMultibodyScene"
+  ]
+}

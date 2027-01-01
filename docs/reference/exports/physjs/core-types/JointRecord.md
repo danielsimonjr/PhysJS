@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:174`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L174)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:199`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L199)
 
 **Usage**
 
@@ -82,6 +82,14 @@ interface JointRecord
 - `readonly collideConnected: boolean` — Whether the bodies collide with each other.
 <a id="member-enabled"></a>
 - `readonly enabled?: boolean` — Omitted when enabled; false while paused via setJointEnabled.
+<a id="member-forcethreshold"></a>
+- `readonly forceThreshold?: number` — Inclusive reaction force threshold in newtons (>= 0) for emitting `jointThreshold` events.
+<a id="member-torquethreshold"></a>
+- `readonly torqueThreshold?: number` — Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events.
+<a id="member-constrainthertz"></a>
+- `readonly constraintHertz?: number` — Soft constraint spring frequency in Hz (>= 0).
+<a id="member-constraintdampingratio"></a>
+- `readonly constraintDampingRatio?: number` — Soft constraint damping ratio (>= 0).
 <a id="member-springmodel"></a>
 - `readonly springModel?: "force" | "acceleration"` — Integration model for spring joints. Omitted for explicit force loads.
 <a id="member-stiffness"></a>
@@ -131,13 +139,13 @@ interface JointRecord
 
 ## See Also
 
-[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointHandle`](JointHandle.md)
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointConstraintTuning`](JointConstraintTuning.md) · [`JointDescriptor`](JointDescriptor.md) · [`JointEventThresholds`](JointEventThresholds.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L174`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L174)
+- Source [`core/src/types/joint.ts#L199`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L199)
 
 <!-- END GENERATED -->

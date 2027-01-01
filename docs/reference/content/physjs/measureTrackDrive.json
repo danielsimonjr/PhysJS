@@ -1,0 +1,47 @@
+{
+  "usage": "measureTrackDrive(world, drive, terrain, contacts, dt)",
+  "definition": "`measureTrackDrive(world, drive, terrain, contacts, dt)` aggregates post-solve shoe-to-terrain contact impulses (`SolvedContact[]`) from an ordinary `step(world, dt, { postSolve })` into per-track ground forces, moments, normal load, thrust, lateral force, contact center, and weighted slip alongside `drive` and chassis motion (`speed`, `lateralSpeed`, `yawRate`).",
+  "details": [
+    "Requires positive `dt` and an array of distinct enabled `terrain` body handles outside `drive` (`RangeError` if any handle is disabled, duplicated, or belongs to the drive).",
+    "Filters `contacts` for pairs between `terrain` and the left or right belt bodies (shoes, double-pin connectors, and band segments), converting impulses to average forces (`impulse / dt`), moments about the chassis COM (`moment / dt`), normal-impulse-weighted `center`, and longitudinal/lateral/total `slip`.",
+    "Designed for multi-vehicle worlds stepped once with a shared `postSolve` collector; for a single vehicle with optional drawbar load, use `stepTrackDrive`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyTrackDrive, createTrackDrive, createWorld, measureTrackDrive, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a tracked chassis on a static ground slab with a `postSolve` callback and measure ground forces via `measureTrackDrive`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, inertia: [400, 600, 400], position: [0, 0.7, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\napplyTrackDrive(world, drive, { torque: 200 });\nconst contacts = [];\nstep(world, 0.01, { postSolve: (r) => contacts.push(r) });\nconst m = measureTrackDrive(world, drive, [ground], contacts, 0.01);\nassert.equal(m.left.force.length, 3);\nassert.equal(m.right.force.length, 3);\nassert.ok(Number.isFinite(m.speed) && Number.isFinite(m.yawRate));\nconsole.log(m.left.force.length, Number.isFinite(m.speed), Number.isFinite(m.yawRate));",
+      "executed": true,
+      "output": "3 true true"
+    },
+    {
+      "section": "Scope",
+      "description": "With an empty `contacts` list, both tracks report `points: 0`, `load: 0`, and `center: undefined`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst m = measureTrackDrive(world, drive, [ground], [], 0.01);\nassert.equal(m.left.points, 0);\nassert.equal(m.left.load, 0);\nassert.equal(m.left.center, undefined);\nassert.equal(m.right.points, 0);\nassert.equal(m.right.load, 0);\nassert.equal(m.right.center, undefined);\nconsole.log(m.left.points, m.left.load, m.left.center);",
+      "executed": true,
+      "output": "0 0 undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Projects chassis linear velocity along forward (`+Z`) and right (`+X`) and angular velocity along up (`+Y`).",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, {\n  type: 'dynamic', mass: 800, inertia: [400, 600, 400],\n  position: [0, 1, 0], linearVelocity: [1, 0, 3], angularVelocity: [0, 0.5, 0]\n});\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst m = measureTrackDrive(world, drive, [ground], [], 0.01);\nassert.equal(m.speed, 3);\nassert.equal(m.lateralSpeed, 1);\nassert.equal(m.yawRate, 0.5);\nconsole.log(m.speed, m.lateralSpeed, m.yawRate);",
+      "executed": true,
+      "output": "3 1 0.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Including the chassis in `terrain`, duplicating a terrain handle, or passing `dt <= 0` throws `RangeError`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst errs = [];\nfor (const fn of [\n  () => measureTrackDrive(world, drive, [chassis], [], 0.01),\n  () => measureTrackDrive(world, drive, [ground, ground], [], 0.01),\n  () => measureTrackDrive(world, drive, [ground], [], 0)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepTrackDrive`](stepTrackDrive.md) for atomic stepping + measurement and [`getTrackDriveState`](getTrackDriveState.md) for shaft-only telemetry.",
+  "seeAlso": [
+    "stepTrackDrive",
+    "getTrackDriveState",
+    "applyTrackDrive",
+    "createTrackDrive"
+  ]
+}

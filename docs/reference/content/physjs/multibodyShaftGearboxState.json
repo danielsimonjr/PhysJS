@@ -1,0 +1,44 @@
+{
+  "usage": "multibodyShaftGearboxState(model, id)",
+  "definition": "`multibodyShaftGearboxState(model, id)` reads the live `ShaftGearboxState` (`enabled`, `selector`, `gear`, `ratio`, `target`, `phase`, `phaseTime`, `capacity`, `shiftCount`, `slipWork`, `slipSpeed`, `positions`, `speeds`, `impulses`, `torques`, plus `nominalCapacity` and `packs` when the gearbox has a thermal model) of a gearbox inside `model`.",
+  "details": [
+    "Looks up `id` in `model.shaftGearboxes` (`RangeError(\"unknown shaft gearbox <id>\")` otherwise) and samples live port coordinates from `model.position`/`model.velocity`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyShaftGearboxState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step an engaged 2:1 multibody shaft gearbox and verify locked speed ratio.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nstepMultibody(m, 0.2);\nconst st = multibodyShaftGearboxState(m, 'gb');\nassert.equal(st.phase, 'engaged');\nassert.ok(Math.abs(st.speeds[0] - 2 * st.speeds[1]) < 1e-6);\nconsole.log(st.phase, Number(st.speeds[0].toFixed(2)), Number(st.speeds[1].toFixed(2)));",
+      "executed": true,
+      "output": "engaged 8 4"
+    },
+    {
+      "section": "Scope",
+      "description": "Before stepping, `slipSpeed` reflects live speed mismatch while `slipWork` is `0`.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nconst st = multibodyShaftGearboxState(m, 'gb');\nassert.equal(st.slipSpeed, 10);\nassert.equal(st.slipWork, 0);\nconsole.log(st.slipSpeed, st.slipWork);",
+      "executed": true,
+      "output": "10 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Torques on `[input, output, case]` sum to zero.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyShaftGearboxState(m, 'gb');\nconst sum = st.torques[0] + st.torques[1] + st.torques[2];\nassert.ok(Math.abs(sum) < 1e-6);\nconsole.log(Number(sum.toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown gearbox ID throws `RangeError`.",
+      "input": "const m = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nlet errName = '';\ntry { multibodyShaftGearboxState(m, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setMultibodyShaftGearbox`](setMultibodyShaftGearbox.md) and [`getShaftGearboxState`](getShaftGearboxState.md).",
+  "seeAlso": [
+    "setMultibodyShaftGearbox",
+    "getShaftGearboxState",
+    "multibodyShaftNetworkState"
+  ]
+}

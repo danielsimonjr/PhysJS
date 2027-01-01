@@ -1,0 +1,46 @@
+{
+  "usage": "getTrackIdlerState(world, idler)",
+  "definition": "`getTrackIdlerState(world, idler)` reads the live guide `travel` (m), `speed` (m/s), idler `spinSpeed` (rad/s), guide reactions (`force`, `torque`, `stopForce`), wheel `bearing` reaction, and axial `tensioner` telemetry for a guided `TrackIdler` carrier.",
+  "details": [
+    "Validates live `guide`, `tensioner`, and `wheel.axle` joints via `connections(world, idler)`.",
+    "The `tensioner` sub-object reports `{ length, speed, ratio, preload, force, alongGuide, elasticEnergy, dampingPower, reaction }`, where `ratio` is the cosine of the angle between the tensioner line of action and the guide axis, and `alongGuide = ratio * force`.",
+    "Throws `RangeError` if any joint is detached or if the tensioner eyes coincide."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackIdlerState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read initial guide and tensioner telemetry on a guided idler carrier.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  idlerCarrier: {\n    center: [0, 0, -0.05],\n    guide: [0, 0, -0.05],\n    limits: [-0.06, 0.06],\n    mass: 10,\n    inertia: [0.2, 0.2, 0.2],\n    tensioner: { chassis: [0, 0, -0.35], carrier: [0, 0, -0.05], stiffness: 25000, damping: 1200, preload: 1000 }\n  }\n});\nconst st = getTrackIdlerState(world, track.idlerCarrier);\nassert.ok(Math.abs(st.travel) < 1e-12);\nassert.ok(Math.abs(st.tensioner.length - 0.3) < 1e-12);\nassert.ok(Math.abs(st.tensioner.preload - 1000) < 1e-9);\nassert.ok(Math.abs(st.tensioner.ratio - 1) < 1e-12);\nconsole.log(Number(st.tensioner.length.toFixed(2)), Number(st.tensioner.preload.toFixed(1)), Number(st.tensioner.ratio.toFixed(2)));",
+      "executed": true,
+      "output": "0.3 1000 1"
+    },
+    {
+      "section": "Scope",
+      "description": "With an inclined guide (`pitch`), `tensioner.ratio` reflects the cosine projection between tensioner line and guide axis.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  idlerCarrier: {\n    center: [0, 0, -0.05], guide: [0, 0, -0.05], pitch: 0.2,\n    limits: [-0.06, 0.06], mass: 10, inertia: [0.2, 0.2, 0.2],\n    tensioner: { chassis: [0, 0, -0.35], carrier: [0, 0, -0.05], stiffness: 25000, damping: 1200, preload: 1000 }\n  }\n});\nconst st = getTrackIdlerState(world, track.idlerCarrier);\nassert.ok(Math.abs(st.tensioner.ratio - Math.cos(0.2)) < 1e-12);\nassert.ok(Math.abs(st.tensioner.alongGuide - st.tensioner.ratio * st.tensioner.force) < 1e-9);\nconsole.log(Number(st.tensioner.ratio.toFixed(4)));",
+      "executed": true,
+      "output": "0.9801"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Exposes `bearing` force/torque on the idler axle separately from the `guide` reactions.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  idlerCarrier: {\n    center: [0, 0, -0.05],\n    guide: [0, 0, -0.05],\n    limits: [-0.06, 0.06],\n    mass: 10,\n    inertia: [0.2, 0.2, 0.2],\n    tensioner: { chassis: [0, 0, -0.35], carrier: [0, 0, -0.05], stiffness: 25000, damping: 1200, preload: 1000 }\n  }\n});\nconst st = getTrackIdlerState(world, track.idlerCarrier);\nassert.equal(st.force.length, 3);\nassert.equal(st.bearing.force.length, 3);\nconsole.log(st.force.length, st.bearing.force.length);",
+      "executed": true,
+      "output": "3 3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an idler carrier in the wrong world throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst w1 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(w1, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(w1, chassis, {\n  ...articOpts,\n  idlerCarrier: {\n    center: [0, 0, -0.05],\n    guide: [0, 0, -0.05],\n    limits: [-0.06, 0.06],\n    mass: 10,\n    inertia: [0.2, 0.2, 0.2],\n    tensioner: { chassis: [0, 0, -0.35], carrier: [0, 0, -0.05], stiffness: 25000, damping: 1200, preload: 1000 }\n  }\n});\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getTrackIdlerState(w2, track.idlerCarrier); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setTrackIdlerPreload`](setTrackIdlerPreload.md) to adjust tensioner preload and [`getTrackDistanceIdlerState`](getTrackDistanceIdlerState.md) for distance-actuated idlers.",
+  "seeAlso": [
+    "setTrackIdlerPreload",
+    "getTrackDistanceIdlerState",
+    "createArticulatedTrack"
+  ]
+}

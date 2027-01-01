@@ -1,0 +1,45 @@
+{
+  "usage": "setWheelSteeringLimits(world, handle, limits?)",
+  "definition": "`setWheelSteeringLimits(world, handle, limits?)` sets or replaces the `[min, max]` steering stops (rad) on a 3-D `wheel` joint independently of suspension travel and axle spin, or removes them when `limits` is omitted.",
+  "details": [
+    "Requires a live 3-D `wheel` joint (`joint.axle` present; throws `RangeError(\"steering requires a 3D wheel\")` otherwise).",
+    "Validates `[lower, upper]` in radians (`lower <= upper`, within `[-pi, pi]`) via `angularLimits` and wakes both connected bodies."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setWheelSteeringLimits } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set and then clear symmetric steering stops on a 3-D wheel joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0]\n});\nsetWheelSteeringLimits(world, j, [-0.6, 0.6]);\nconst set = getJoint(world, j).axle.steeringLimits;\nsetWheelSteeringLimits(world, j);\nconst cleared = getJoint(world, j).axle.steeringLimits;\nassert.deepEqual(set, [-0.6, 0.6]);\nassert.equal(cleared, undefined);\nconsole.log(JSON.stringify(set), cleared);",
+      "executed": true,
+      "output": "[-0.6,0.6] undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports asymmetric steering lock stops such as `[-0.4, 0.7]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0]\n});\nsetWheelSteeringLimits(world, j, [-0.4, 0.7]);\nassert.deepEqual(getJoint(world, j).axle.steeringLimits, [-0.4, 0.7]);\nconsole.log(JSON.stringify(getJoint(world, j).axle.steeringLimits));",
+      "executed": true,
+      "output": "[-0.4,0.7]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Leaves `steeringAngle` and suspension settings untouched.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0], steeringAngle: 0.15, suspensionHertz: 3\n});\nsetWheelSteeringLimits(world, j, [-0.5, 0.5]);\nassert.equal(getJoint(world, j).axle.steeringAngle, 0.15);\nassert.equal(getJoint(world, j).suspension.hertz, 3);\nconsole.log(getJoint(world, j).axle.steeringAngle);",
+      "executed": true,
+      "output": "0.15"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on a 2-D wheel or passing inverted bounds throws `RangeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst a2 = addBody(w2, { type: 'static' });\nconst b2 = addBody(w2, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j2 = addJoint(w2, { type: 'wheel', bodyA: a2, bodyB: b2, anchorA: [0, 0], axis: [0, 1] });\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a3 = addBody(w3, { type: 'static' });\nconst b3 = addBody(w3, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j3 = addJoint(w3, { type: 'wheel', bodyA: a3, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 1, 0], axle: [1, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setWheelSteeringLimits(w2, j2, [-0.5, 0.5]),\n  () => setWheelSteeringLimits(w3, j3, [0.5, -0.5])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setWheelSteering`](setWheelSteering.md) and [`getWheelState`](getWheelState.md) for 3-D wheel joints.",
+  "seeAlso": [
+    "setWheelSteering",
+    "getWheelState",
+    "setWheelSuspension"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "setWheelSuspension(world, handle, suspensionHertz, suspensionDampingRatio)",
+  "definition": "`setWheelSuspension(world, handle, suspensionHertz, suspensionDampingRatio)` switches a `wheel` joint's suspension to frequency-parameterized `suspensionHertz` (Hz) and `suspensionDampingRatio`, zeroing its absolute `stiffness` and `damping` fields and waking both bodies.",
+  "details": [
+    "Requires a live `wheel` joint (`RangeError(\"expected a wheel\")` otherwise), non-negative `suspensionHertz`, and non-negative `suspensionDampingRatio`.",
+    "Works for both 2-D and 3-D wheel joints."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setWheelSuspension } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Replace stiffness/damping on a 3-D wheel joint with a 4 Hz, 0.7 damping-ratio suspension.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 15, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0], stiffness: 5000, damping: 200\n});\nsetWheelSuspension(world, j, 4, 0.7);\nconst rec = getJoint(world, j);\nassert.equal(rec.stiffness, 0);\nassert.equal(rec.damping, 0);\nassert.equal(rec.suspension.hertz, 4);\nassert.equal(rec.suspension.dampingRatio, 0.7);\nconsole.log(rec.stiffness, rec.suspension.hertz, rec.suspension.dampingRatio);",
+      "executed": true,
+      "output": "0 4 0.7"
+    },
+    {
+      "section": "Scope",
+      "description": "Also applies to 2-D `wheel` joints.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst chassis = addBody(world, { type: 'static' });\nconst wheel = addBody(world, { type: 'dynamic', mass: 5, inertia: [0.5] });\nconst j = addJoint(world, { type: 'wheel', bodyA: chassis, bodyB: wheel, anchorA: [0, 0], axis: [0, 1] });\nsetWheelSuspension(world, j, 5, 0.6);\nassert.equal(getJoint(world, j).suspension.hertz, 5);\nassert.equal(getJoint(world, j).suspension.dampingRatio, 0.6);\nconsole.log(getJoint(world, j).suspension.hertz, getJoint(world, j).suspension.dampingRatio);",
+      "executed": true,
+      "output": "5 0.6"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Preserves 3-D wheel steering settings (`axle`) while updating suspension.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static' });\nconst hub = addBody(world, { type: 'dynamic', mass: 15, inertia: [1, 1, 1] });\nconst j = addJoint(world, {\n  type: 'wheel', bodyA: chassis, bodyB: hub, anchorA: [0, 0, 0],\n  axis: [0, 1, 0], axle: [1, 0, 0], steeringAngle: 0.2\n});\nsetWheelSuspension(world, j, 3, 0.8);\nassert.equal(getJoint(world, j).axle.steeringAngle, 0.2);\nassert.equal(getJoint(world, j).suspension.hertz, 3);\nconsole.log(getJoint(world, j).axle.steeringAngle, getJoint(world, j).suspension.hertz);",
+      "executed": true,
+      "output": "0.2 3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on a non-wheel joint or passing negative `suspensionHertz` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst w = addJoint(world, { type: 'wheel', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0], axle: [1, 0, 0] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setWheelSuspension(world, h, 4, 0.7),\n  () => setWheelSuspension(world, w, -1, 0.7)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getWheelState`](getWheelState.md), [`setWheelSteering`](setWheelSteering.md), and [`setWheelSteeringLimits`](setWheelSteeringLimits.md).",
+  "seeAlso": [
+    "getWheelState",
+    "setWheelSteering",
+    "setWheelSteeringLimits",
+    "addJoint"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "setTrackBogiePreload(world, bogie, input)",
+  "definition": "`setTrackBogiePreload(world, bogie, input)` adjusts the vertical heave preload `force` (N, downward) and/or pitch torsion preload `torque` (N m, about chassis `+X`) on a sprung walking-beam `TrackBogie` without moving the pivot.",
+  "details": [
+    "Accepts `input = { force?, torque? }` (rejecting unknown keys with `TypeError`, and requiring at least one of `force` or `torque`, else `RangeError(\"expected force or torque\")`).",
+    "Sets the passive `LinY` and/or `AngX` motor target on `bogie.pivot` to `load / stiffness`. `force` must be finite and non-negative; `torque` is finite and signed.",
+    "Throws `RangeError` if the requested spring axis (`LinY` for `force`, `AngX` for `torque`) is not installed on that bogie."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackBogieState, setTrackBogiePreload } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Update both heave `force` and pitch `torque` preloads on a sprung bogie and read them back.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nsetTrackBogiePreload(world, track.bogies[0], { force: 900, torque: -40 });\nconst st = getTrackBogieState(world, track.bogies[0]);\nassert.ok(Math.abs(st.suspension.preload - 900) < 1e-9);\nassert.ok(Math.abs(st.torsion.preload - (-40)) < 1e-9);\nconsole.log(Number(st.suspension.preload.toFixed(1)), Number(st.torsion.preload.toFixed(1)));",
+      "executed": true,
+      "output": "900 -40"
+    },
+    {
+      "section": "Scope",
+      "description": "Update only `force` while leaving the existing `torsion` preload untouched.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nsetTrackBogiePreload(world, track.bogies[0], { force: 1200 });\nconst st = getTrackBogieState(world, track.bogies[0]);\nassert.ok(Math.abs(st.suspension.preload - 1200) < 1e-9);\nassert.ok(Math.abs(st.torsion.preload - 25) < 1e-9);\nconsole.log(Number(st.suspension.preload.toFixed(1)), Number(st.torsion.preload.toFixed(1)));",
+      "executed": true,
+      "output": "1200 25"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Updating preload preserves the bogie's current zero angle and zero heave travel.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nsetTrackBogiePreload(world, track.bogies[0], { torque: 80 });\nconst st = getTrackBogieState(world, track.bogies[0]);\nassert.ok(Math.abs(st.torsion.preload - 80) < 1e-9);\nassert.ok(Math.abs(st.angle) < 1e-12 && Math.abs(st.suspension.travel) < 1e-12);\nconsole.log(Number(st.angle.toFixed(4)), Number(st.torsion.preload.toFixed(1)));",
+      "executed": true,
+      "output": "0 80"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an empty object, requesting `force` on an unsprung bogie, or passing unknown keys throws.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: { mass: 15, inertia: [0.5, 0.5, 0.5], limits: [-0.35, 0.35] }\n});\nconst errs = [];\nfor (const fn of [\n  () => setTrackBogiePreload(world, track.bogies[0], {}),\n  () => setTrackBogiePreload(world, track.bogies[0], { force: 100 }),\n  () => setTrackBogiePreload(world, track.bogies[0], { preload: 100 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getTrackBogieState`](getTrackBogieState.md) to read back preloads and [`trackBogieHydraulicAttachment`](trackBogieHydraulicAttachment.md) for hydraulic struts.",
+  "seeAlso": [
+    "getTrackBogieState",
+    "trackBogieHydraulicAttachment",
+    "setTrackPreload"
+  ]
+}

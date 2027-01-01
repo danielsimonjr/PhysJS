@@ -1,0 +1,47 @@
+{
+  "usage": "createMultibodyShaftNetwork(ports, devices)",
+  "definition": "`createMultibodyShaftNetwork(ports, devices)` binds named 1-DOF rotary links across one or more `MultibodyScene` mechanisms in a common `world` to massless shaft devices (`planetaries`, `clutches`, `torqueConverters`, `shaftEngines`, `shaftGearboxes`), returning a frozen `MultibodyShaftNetwork` for `stepMultibodyScenes`.",
+  "details": [
+    "`ports` maps non-empty port names to `{ scene, link }` where each `link` must be a unique 1-DOF rotary (`hinge`/`revolute`) link in a shared `world`.",
+    "`devices` accepts `planetaries`, `clutches`, `torqueConverters`, `shaftEngines`, and `shaftGearboxes` referencing those port names or `{ fixed: true }`. Assembly locks planetary tooth phases from current coordinates.",
+    "Throws `RangeError` for non-rotary links, duplicate bindings, cross-world scenes, unknown port names, or an empty device set, and `TypeError` for an empty port name or an invalid `scene`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodyShaftNetwork, createWorld, multibodyShaftNetworkState, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Couple two separate multibody scenes across a shared dry-friction clutch and synchronize their speeds.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { clutches: [{ id: 'c', ports: ['in', 'out'], torqueLimit: 40 }] }\n);\nstepMultibodyScenes([sc1, sc2], 0.2, { shaftNetwork: net });\nconst st = multibodyShaftNetworkState(net);\nassert.equal(st.clutches.get('c').status, 'locked');\nassert.ok(Math.abs(m1.velocity[0] - m2.velocity[0]) < 1e-6);\nconsole.log(st.clutches.get('c').status, Number(m1.velocity[0].toFixed(2)));",
+      "executed": true,
+      "output": "locked 5"
+    },
+    {
+      "section": "Scope",
+      "description": "Combine a shaft engine and a shaft gearbox in one network.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  {\n    shaftEngines: [{ id: 'eng', ports: ['in', { fixed: true }], torqueCurve: [[0, 30], [100, 30]], throttle: 0.5 }],\n    shaftGearboxes: [{ id: 'gb', ports: ['in', 'out', { fixed: true }], gears: [2, 1], torqueLimit: 60, synchronizerTorque: 20 }]\n  }\n);\nconst st = multibodyShaftNetworkState(net);\nassert.equal(st.shaftEngines.size, 1);\nassert.equal(st.shaftGearboxes.size, 1);\nconsole.log(st.shaftEngines.size, st.shaftGearboxes.size);",
+      "executed": true,
+      "output": "1 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The returned `MultibodyShaftNetwork` handle is frozen.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' } },\n  { clutches: [{ id: 'brk', ports: ['in', { fixed: true }], torqueLimit: 10 }] }\n);\nassert.equal(Object.isFrozen(net), true);\nconsole.log(Object.isFrozen(net));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Empty device set, duplicate link binding, or non-rotary link throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst mPris = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'p', type: 'prismatic', axis: [1, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst scPris = createMultibodyScene(world, mPris, new Map());\nconst errs = [];\nfor (const fn of [\n  () => createMultibodyShaftNetwork({ in: { scene: sc1, link: 'a' } }, {}),\n  () => createMultibodyShaftNetwork({ p1: { scene: sc1, link: 'a' }, p2: { scene: sc1, link: 'a' } }, { clutches: [{ id: 'c', ports: ['p1', 'p2'], torqueLimit: 10 }] }),\n  () => createMultibodyShaftNetwork({ p: { scene: scPris, link: 'p' } }, { clutches: [{ id: 'c', ports: ['p', { fixed: true }], torqueLimit: 10 }] })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyShaftNetworkState`](multibodyShaftNetworkState.md), [`setMultibodyShaftClutch`](setMultibodyShaftClutch.md), [`setMultibodyShaftNetworkEngine`](setMultibodyShaftNetworkEngine.md), and [`setMultibodyShaftNetworkGearbox`](setMultibodyShaftNetworkGearbox.md).",
+  "seeAlso": [
+    "multibodyShaftNetworkState",
+    "setMultibodyShaftClutch",
+    "setMultibodyShaftNetworkEngine",
+    "setMultibodyShaftNetworkGearbox"
+  ]
+}

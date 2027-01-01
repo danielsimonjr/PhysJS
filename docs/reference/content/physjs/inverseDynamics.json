@@ -1,0 +1,45 @@
+{
+  "usage": "inverseDynamics(model, accelerations)",
+  "definition": "`inverseDynamics(model, accelerations)` runs recursive Newton–Euler backward wrench accumulation (`subtreeEfforts(model, forwardKinematics(model, accelerations))`) to compute the generalized joint forces/torques (`Float64Array`) required to realize `accelerations`.",
+  "details": [
+    "Requires a finite `accelerations` vector matching `model.velocity.length` (`TypeError` on wrong length, `RangeError` on non-finite values).",
+    "Includes gravity, Coriolis/centrifugal forces, and all rigid inertial couplings across the entire tree (including payloads on fixed links). Does not include loop closure multipliers or joint stops."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, forwardDynamics, inverseDynamics } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute the static gravity-holding torque on a horizontal `2 kg` link with COM at `x = 1 m` under `g = -10 m/s^2`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst tau = inverseDynamics(arm, [0]);\nassert.ok(Math.abs(tau[0] - 20) < 1e-12);\nconsole.log(Number(tau[0].toFixed(2)));",
+      "executed": true,
+      "output": "20"
+    },
+    {
+      "section": "Scope",
+      "description": "With desired acceleration `qdd = 2 rad/s^2`, torque equals `m*g*L + (Izz + m*L^2)*qdd = 20 + 3*2 = 26 N m`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst tau = inverseDynamics(arm, [2]);\nassert.ok(Math.abs(tau[0] - 26) < 1e-12);\nconsole.log(Number(tau[0].toFixed(2)));",
+      "executed": true,
+      "output": "26"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a tree without loop, mimic or planetary constraints, `forwardDynamics(model, inverseDynamics(model, qdd))` recovers `qdd` to within rounding.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\narm.position[0] = 0.4;\narm.velocity[0] = 1.5;\nconst qdd = [2.5];\nconst tau = inverseDynamics(arm, qdd);\nconst back = forwardDynamics(arm, tau);\nassert.ok(Math.abs(back[0] - qdd[0]) < 1e-12);\nconsole.log(Number(back[0].toFixed(4)));",
+      "executed": true,
+      "output": "2.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong acceleration length throws `TypeError`, and non-finite acceleration throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const a of [[1, 2], [Infinity]]) {\n  try { inverseDynamics(arm, a); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`forwardDynamics`](forwardDynamics.md), [`multibodyMassMatrix`](multibodyMassMatrix.md), and [`forwardKinematics`](forwardKinematics.md).",
+  "seeAlso": [
+    "forwardDynamics",
+    "multibodyMassMatrix",
+    "forwardKinematics"
+  ]
+}

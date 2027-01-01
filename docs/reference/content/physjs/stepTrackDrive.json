@@ -1,0 +1,47 @@
+{
+  "usage": "stepTrackDrive(world, drive, input, dt, options)",
+  "definition": "`stepTrackDrive(world, drive, input, dt, options)` atomically applies `input` (and an optional chassis `drawbar` load), advances `world` by `dt` via `options.advance` (default `step`), collects `postSolve` ground contacts against `options.terrain`, commits the trial world only on success, and returns `TrackDriveMotion`.",
+  "details": [
+    "Accepts `options = { terrain, drawbar?, advance? }` (`terrain`: distinct enabled body handles outside `drive`; optional `drawbar = { force, point, attachment? }` in chassis-local `point` and world `force`, requiring a dynamic chassis; optional synchronous `advance` function, default `step`).",
+    "Runs on a `structuredClone` trial world first so any validation or solver error leaves the caller's `world` completely untouched.",
+    "Returns the same `TrackDriveMotion` telemetry (`drive`, `left`, `right`, `speed`, `lateralSpeed`, `yawRate`) produced by `measureTrackDrive`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createTrackDrive, createWorld, stepTrackDrive } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a dual-track drive over a flat ground slab and read combined drive and ground telemetry.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, inertia: [400, 600, 400], position: [0, 0.7, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst motion = stepTrackDrive(world, drive, { torque: 250 }, 0.01, { terrain: [ground] });\nassert.ok(motion.drive.left.speed > 0 && motion.drive.right.speed > 0);\nassert.equal(motion.left.force.length, 3);\nconsole.log(motion.drive.left.speed > 0, motion.left.force.length);",
+      "executed": true,
+      "output": "true 3"
+    },
+    {
+      "section": "Scope",
+      "description": "Attach a rearward `drawbar` pull load on a dynamic chassis to test drawbar pull performance.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, inertia: [400, 600, 400], position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst motion = stepTrackDrive(world, drive, { torque: 0 }, 0.01, {\n  terrain: [ground],\n  drawbar: { point: [0, 0, -1], force: [0, 0, -800] }\n});\nassert.ok(motion.speed < 0);\nconsole.log(motion.speed < 0);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A failed call (such as applying a drawbar to a static chassis) rolls back atomically and leaves `world.time` unchanged.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst t0 = world.time;\nlet errName = '';\ntry {\n  stepTrackDrive(world, drive, { torque: 0 }, 0.01, {\n    terrain: [ground],\n    drawbar: { point: [0, 0, -1], force: [0, 0, -100] }\n  });\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nassert.equal(world.time, t0);\nconsole.log(errName, world.time === t0);",
+      "executed": true,
+      "output": "RangeError true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-function `advance`, unknown options keys, or `drawbar.attachment === chassis` throws immediately.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, inertia: [400, 600, 400], position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst errs = [];\nfor (const opts of [\n  { terrain: [ground], advance: 'step' },\n  { terrain: [ground], unknown: 1 },\n  { terrain: [ground], drawbar: { point: [0, 0, 0], force: [0, 0, -10], attachment: chassis } }\n]) {\n  try { stepTrackDrive(world, drive, { torque: 0 }, 0.01, opts); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`measureTrackDrive`](measureTrackDrive.md) for multi-vehicle stepping and [`applyTrackDrive`](applyTrackDrive.md) / [`createTrackDrive`](createTrackDrive.md) for manual drive control.",
+  "seeAlso": [
+    "measureTrackDrive",
+    "applyTrackDrive",
+    "getTrackDriveState",
+    "createTrackDrive"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "setPowertrainState(powertrain, state)",
+  "definition": "`setPowertrainState(powertrain, state)` validates and atomically replaces the evolving `PowertrainState` of a `MappedPowertrain` (for example when restoring a checkpoint) without altering its configuration.",
+  "details": [
+    "Requires `gear` (integer in `[-1, gears.length]`), finite `shaftSpeed` and `engineTorque`, and `shiftRemaining` in `[0, automatic.shiftTime ?? 0]`.",
+    "In physical clutch mode (`clutchTorque !== undefined`), also requires finite `rotorSpeed` and non-negative `clutchHeat`; in massless mode, those keys are rejected with `TypeError`.",
+    "Enforces consistency invariants: in neutral (`gear === 0`), `shiftRemaining` must be `0`, and `shaftSpeed` must be `0` unless the controller is a non-physical CVT. A non-physical CVT rejects negative `shaftSpeed` in every gear and allows positive `shaftSpeed` in neutral. Violations throw `RangeError`.",
+    "Freezes a shallow copy of `state` onto `powertrain.state`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { advancePowertrain, createMappedPowertrain, setPowertrainState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Save a powertrain state snapshot, advance further, then restore the saved state identically.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nadvancePowertrain(pt, { speed: 12, throttle: 0.8, gear: 'auto' }, 0.05);\nconst saved = { ...pt.state };\nadvancePowertrain(pt, { speed: 40, throttle: 1, gear: 'auto' }, 0.05);\nsetPowertrainState(pt, saved);\nassert.deepEqual(pt.state, saved);\nassert.equal(Object.isFrozen(pt.state), true);\nassert.equal(Number(pt.state.shaftSpeed.toFixed(2)), 145.92);\nconsole.log(pt.state.gear, Number(pt.state.shaftSpeed.toFixed(2)), Object.isFrozen(pt.state));",
+      "executed": true,
+      "output": "1 145.92 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Restore physical clutch state including `rotorSpeed` and accumulated `clutchHeat`.",
+      "input": "const pt = createMappedPowertrain({\n  torqueCurve: [[800, 120], [5000, 200]],\n  gears: [3.0, 1.8],\n  reverseRatio: 3.2,\n  finalDrive: 3.5,\n  efficiency: 0.92,\n  drivetrainInertia: 0.25,\n  outputInertia: 2.5,\n  automatic: {\n    closedThrottle: [[800, -10], [5000, -40]],\n    shiftBands: [[1200, 3500], [1600, 4200]],\n    clutchTorque: 300\n  }\n});\nsetPowertrainState(pt, {\n  gear: 2,\n  shiftRemaining: 0,\n  shaftSpeed: 180,\n  engineTorque: 150,\n  rotorSpeed: 195,\n  clutchHeat: 42.5\n});\nassert.equal(pt.state.gear, 2);\nassert.equal(pt.state.rotorSpeed, 195);\nassert.equal(pt.state.clutchHeat, 42.5);\nconsole.log(pt.state.gear, pt.state.rotorSpeed, pt.state.clutchHeat);",
+      "executed": true,
+      "output": "2 195 42.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Restoring a checkpoint makes subsequent `advancePowertrain` calls deterministic and repeatable.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst snap = { gear: 1, shiftRemaining: 0, shaftSpeed: 200, engineTorque: 180 };\nsetPowertrainState(pt, snap);\nconst r1 = advancePowertrain(pt, { speed: 15, throttle: 0.6, gear: 'auto' }, 0.02);\nsetPowertrainState(pt, snap);\nconst r2 = advancePowertrain(pt, { speed: 15, throttle: 0.6, gear: 'auto' }, 0.02);\nassert.deepEqual(r1, r2);\nassert.equal(Number(r1.outputTorque.toFixed(2)), 2013.7);\nconsole.log(r1.gear, Number(r1.outputTorque.toFixed(2)), r1.outputTorque === r2.outputTorque);",
+      "executed": true,
+      "output": "1 2013.7 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range gear, `shiftRemaining > shiftTime`, nonzero `shaftSpeed` in neutral, or extra physical keys on a massless powertrain throw.",
+      "input": "const ptOpts = {\n  torqueCurve: [[800, 120], [3000, 220], [6000, 160]],\n  gears: [3.2, 1.9, 1.2],\n  reverseRatio: 3.5,\n  finalDrive: 3.8,\n  efficiency: 0.92,\n  automatic: {\n    closedThrottle: [[800, -10], [6000, -45]],\n    shiftBands: [[1200, 3500], [1600, 4200], [2000, 5000]],\n    shiftTime: 0.2\n  }\n};\nconst pt = createMappedPowertrain(ptOpts);\nconst errs = [];\nfor (const bad of [\n  { gear: 9, shiftRemaining: 0, shaftSpeed: 0, engineTorque: 0 },\n  { gear: 1, shiftRemaining: 0.5, shaftSpeed: 0, engineTorque: 0 },\n  { gear: 0, shiftRemaining: 0, shaftSpeed: 10, engineTorque: 0 },\n  { gear: 1, shiftRemaining: 0, shaftSpeed: 0, engineTorque: 0, rotorSpeed: 10, clutchHeat: 0 }\n]) {\n  try { setPowertrainState(pt, bad); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createMappedPowertrain`](createMappedPowertrain.md) to construct the controller and [`advancePowertrain`](advancePowertrain.md) to evolve its state.",
+  "seeAlso": [
+    "createMappedPowertrain",
+    "advancePowertrain",
+    "previewPowertrain",
+    "setVehicleState"
+  ]
+}

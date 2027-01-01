@@ -1,0 +1,45 @@
+{
+  "usage": "removeClutch(world, id)",
+  "definition": "`removeClutch(world, id)` removes the named clutch from `world` and wakes its connected shaft bodies when active.",
+  "details": [
+    "Deletes `id` from `world.joints.clutches` (cleaning up the map when empty) and wakes connected bodies if the clutch was active.",
+    "Throws `RangeError(\"unknown clutch <id>\")` if no clutch with `id` exists."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addClutch, addJoint, createWorld, getClutchState, removeClutch } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add and remove a clutch and verify subsequent lookup throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 30 });\nremoveClutch(world, 'c1');\nassert.equal(world.joints.clutches, undefined);\nlet errName = '';\ntry { getClutchState(world, 'c1'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(world.joints.clutches, errName);",
+      "executed": true,
+      "output": "undefined RangeError"
+    },
+    {
+      "section": "Scope",
+      "description": "Removing one clutch preserves other clutches in the same world.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, { fixed: true }], torqueLimit: 10 });\naddClutch(world, { id: 'c2', ports: [s2, { fixed: true }], torqueLimit: 20 });\nremoveClutch(world, 'c1');\nassert.equal(world.joints.clutches.size, 1);\nassert.equal(getClutchState(world, 'c2').limits[1], 20);\nconsole.log(world.joints.clutches.size, getClutchState(world, 'c2').limits[1]);",
+      "executed": true,
+      "output": "1 20"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Allows reusing the same clutch `id` after removal.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 10 });\nremoveClutch(world, 'c1');\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 50 });\nassert.equal(getClutchState(world, 'c1').limits[1], 50);\nconsole.log(getClutchState(world, 'c1').limits[1]);",
+      "executed": true,
+      "output": "50"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing an unknown clutch ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { removeClutch(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addClutch`](addClutch.md), [`setClutch`](setClutch.md), and [`getClutchState`](getClutchState.md).",
+  "seeAlso": [
+    "addClutch",
+    "setClutch",
+    "getClutchState"
+  ]
+}

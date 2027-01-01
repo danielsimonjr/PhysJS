@@ -1,0 +1,45 @@
+{
+  "usage": "getPogoState(world, handle)",
+  "definition": "`getPogoState(world, handle)` returns the live projected `{ length, velocity, impulse }` of a 2-D `pogo` joint (`length` in m along `bodyB`'s world axis, internal spring `velocity` in m/s, and last normal `impulse` in N s).",
+  "details": [
+    "Requires a live `pogo` joint (`RangeError(\"expected a pogo\")` otherwise).",
+    "Projects `(anchorB_world - anchorA_world)` onto `directionToWorld(bodyB, localAxisB)` and returns `{ length, velocity, impulse }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getPogoState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a compressed 2-D pogo joint before and after one step under gravity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0, 0.8] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0, 0.8],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1.0, hertz: 4, dampingRatio: 0.5\n});\nconst s0 = getPogoState(world, j);\nstep(world, 0.02);\nconst s1 = getPogoState(world, j);\nassert.ok(Math.abs(s0.length - 0.8) < 1e-12);\nassert.ok(s1.impulse > 0);\nconsole.log(Number(s0.length.toFixed(2)), s1.impulse > 0);",
+      "executed": true,
+      "output": "0.8 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Read the vertical projection of the anchor separation with a horizontal offset.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0.5, 1.2] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0.5, 1.2],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1.0, hertz: 4, dampingRatio: 0.5\n});\nconst st = getPogoState(world, j);\nassert.ok(Math.abs(st.length - 1.2) < 1e-12);\nassert.equal(st.impulse, 0);\nconsole.log(Number(st.length.toFixed(2)), st.impulse);",
+      "executed": true,
+      "output": "1.2 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With the default zero tension limit, an extended pogo produces zero impulse in this unloaded setup.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0, 1.5] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0, 1.5],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1.0, hertz: 4, dampingRatio: 0.5\n});\nstep(world, 0.02);\nconst st = getPogoState(world, j);\nassert.ok(Math.abs(st.length - 1.5) < 1e-12);\nassert.equal(Math.abs(st.impulse), 0);\nconsole.log(Number(st.length.toFixed(2)), Math.abs(st.impulse));",
+      "executed": true,
+      "output": "1.5 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-pogo joint throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst h = addJoint(world, { type: 'revolute', bodyA: a, bodyB: b, anchorA: [0, 0] });\nlet errName = '';\ntry { getPogoState(world, h); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setPogoSpring`](setPogoSpring.md) to retune the pogo and [`addJoint`](addJoint.md) to create it.",
+  "seeAlso": [
+    "setPogoSpring",
+    "addJoint",
+    "getJointReaction"
+  ]
+}

@@ -246,15 +246,17 @@ it('copies the transform and respects recentering, removal, handle reuse and ref
   removeBody(w, body);
   const replacement = addBody(w, { type: 'static' });
   addCollider(w, replacement, { shape: ball, density: 1 });
-  expect(() => cast(bound)).toThrow(/stale/);
-  expect(() => scene.bodyAt(body, { position: zero })).toThrow(/stale/);
-  expect(() => index.bodyAt(replacement, { position: zero })).toThrow(/stale/);
+  expect(() => cast(bound)).toThrow(/not a live body in this world/);
+  expect(() => scene.bodyAt(body, { position: zero })).toThrow(/not a live body in this world/);
+  expect(() => index.bodyAt(replacement, { position: zero })).toThrow(
+    /not a live body in this world/
+  );
   expect(cast(held)).toEqual(hit);
   index.refresh();
-  expect(() => cast(held)).toThrow(/stale/);
+  expect(() => cast(held)).toThrow(/not a live body in this world/);
   restore(w, state);
   expect(cast(bound)).toEqual(hit);
-  expect(() => cast(held)).toThrow(/stale/);
+  expect(() => cast(held)).toThrow(/not a live body in this world/);
   index.refresh();
   expect(cast(held)).toEqual(hit);
 });

@@ -38,6 +38,8 @@ export interface BodyStore {
   persistentLoads?: Map<BodyHandle, { force: number[]; torque: number[] }>;
   /** Mass added to collider-derived properties in the original body frame. */
   additionalMass?: Map<BodyHandle, number | ColliderMassProperties>;
+  /** Symmetrized row-major 3x3 inertia tensor (9 entries) as authored, preserved even when singular. */
+  rawInertia?: Map<BodyHandle, number[]>;
   /** Paused bodies retain their slots and component state. */
   disabled?: Map<BodyHandle, true>;
   /** Slots allocated in every column. */

@@ -453,6 +453,16 @@ describe('V-HACD limits and fill rules', () => {
     }
   });
 
+  it('does not replace overlapping bars with their hull when the volumes agree', () => {
+    // The bars have volume 2a and their hull has a^2 - (a - 1)^2 / 2, equal at a = 1 + sqrt(2).
+    const a = (1 + Math.SQRT2) / 2;
+    const cross = addBox(addBox(soup(), [-a, -0.5, 0], [a, 0.5, 1]), [-0.5, -a, 0], [0.5, a, 1]);
+    const parts = decomposeMesh(cross.vertices, cross.indices, { mode: 'vhacd', resolution: 32 });
+    expect(parts.length).toBeGreaterThan(1);
+    const { w } = buildWorld(parts);
+    expect(pointQuery(w, [0.75, 0.75, 0.5])).toHaveLength(0);
+  });
+
   it('fills a closed cavity behind walls thinner than a voxel', () => {
     const shell = addBox(addBox(soup(), [0, 0, 0], [16, 16, 16]), [0.4, 2, 2], [15.6, 14, 14]);
     const duplicate = [...shell.indices, ...shell.indices.slice(0, 3)];

@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Curved and orbiting point-shape casts detect return impacts after a separating initial overlap.
+- Curved casts detect return impacts after clearing an initial overlap, including casts of orbiting point shapes.
 - Character sweeps use face normals to order simultaneous slope hits.
 - Queued hydraulic actuators predict the final stroke from the initial piston speed when they update cavitation pressure. Cavitation integration rejects intervals below pressure resolution. Hydraulic thermal steps reject negative heat power.
 - `readGnssSignal` evaluates each satellite at the time it sent the signal, not at the reception time. The ranges change by tens of metres.

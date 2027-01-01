@@ -438,8 +438,10 @@ function sweepInterval(
       departing = slide && (i === 0 || leaving) && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
       leaving = true;
+      const acceleration = (a.curve?.acceleration ?? 0) + (b.curve?.acceleration ?? 0);
+      // A constant linear segment can cross each boundary of a convex pair only once.
       if (
-        (a.angle || b.angle || a.curve || b.curve) &&
+        (a.angle || b.angle || acceleration) &&
         (!a.angle || A.proxy.core === 'point') &&
         (!b.angle || B.proxy.core === 'point')
       ) {
@@ -447,7 +449,6 @@ function sweepInterval(
         if (remaining === 0) return undefined;
         const translationSpeed = length(v);
         const speed = translationSpeed + a.angle * a.radius + b.angle * b.radius;
-        const acceleration = (a.curve?.acceleration ?? 0) + (b.curve?.acceleration ?? 0);
         // Bound the relative travel before the next overlap sample. Near the
         // surface, allow a step across the contact tolerance to make progress.
         const travel = Math.max(-gap, 4 * tolerance);

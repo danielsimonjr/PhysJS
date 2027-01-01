@@ -162,8 +162,16 @@ export function inverseKinematics(
     }
     for (const loop of state.loops ?? []) {
       const { rows } = loopGeometry(state, frames, loop);
-      positionError = Math.max(positionError, Math.hypot(...rows.map((r) => r.error)));
-      for (const row of rows) constrain(row);
+      const linearErrors: number[] = [];
+      const angularErrors: number[] = [];
+      for (const row of rows) {
+        if (row.angular) angularErrors.push(row.error);
+        else linearErrors.push(row.error);
+        constrain(row);
+      }
+      if (linearErrors.length) positionError = Math.max(positionError, Math.hypot(...linearErrors));
+      if (angularErrors.length)
+        rotationError = Math.max(rotationError, Math.hypot(...angularErrors));
     }
     for (const p of state.planetaries ?? []) {
       if (!p.stabilization || p.mesh?.stiffness) continue;

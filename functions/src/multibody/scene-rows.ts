@@ -36,10 +36,11 @@ import {
 /** Input description of a scene joint. */
 export interface MultibodySceneJointDescriptor extends Omit<
   MultibodyLoop,
-  'type' | 'linkB' | 'length'
+  'type' | 'linkB' | 'length' | 'axis' | 'referenceRotation'
 > {
   readonly type:
-    | MultibodyLoop['type']
+    | 'point'
+    | 'distance'
     | 'angular'
     | 'fixed'
     | 'revolute'
@@ -192,9 +193,14 @@ export function compileRule(
     : undefined;
   const closure = compileClosure(
     {
-      ...d,
-      ...(d.maxLength !== undefined && { length: d.maxLength }),
+      id: d.id,
       type: radial ? 'distance' : 'point',
+      linkA: d.linkA,
+      linkB: d.linkB,
+      ...(d.anchorA !== undefined && { anchorA: d.anchorA }),
+      ...(d.anchorB !== undefined && { anchorB: d.anchorB }),
+      ...((d.maxLength ?? d.length) !== undefined && { length: d.maxLength ?? d.length }),
+      ...(d.stabilization !== undefined && { stabilization: d.stabilization }),
     },
     i,
     j,

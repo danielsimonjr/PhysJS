@@ -421,7 +421,7 @@ export function boxedChange(
     else if (Number.isFinite(lo) && Number.isFinite(hi)) change = 0.5 * (lo + hi);
     else change *= 2;
   }
-  return Number.isFinite(lo) && Number.isFinite(hi) ? 0.5 * (lo + hi) : change;
+  throw new RangeError('multibody contact response did not converge');
 }
 
 /** Solve one unilateral normal against the exact stop/servo response.

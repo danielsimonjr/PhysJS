@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/step.ts:678`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/step.ts#L678)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/step.ts:678`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/step.ts#L678)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function stepMultibody(m: Multibody, dt: number, efforts?: NumericInput, substep
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/step.ts#L678`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/step.ts#L678)
+- Source [`functions/src/multibody/step.ts#L678`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/step.ts#L678)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/decomposition.ts#L27)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:34`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L34)
 
 **Usage**
 
@@ -41,7 +41,7 @@ interface PolygonDecompositionOptions
 <a id="member-contributesmass"></a>
 - `readonly contributesMass?: boolean` — *Unverified: no doc comment*
 <a id="member-maxconvexhulls"></a>
-- `readonly maxConvexHulls?: number` — Fail instead of overfilling a gap when a partition needs more pieces.
+- `readonly maxConvexHulls?: number` — Fail instead of overfilling a gap when a partition needs more pieces (default 4096). In `'vhacd'` mode this is a budget: splitting stops at the budget, so a piece can keep more than `concavity`. A mesh with more separate components than the budget still fails.
 <a id="member-friction"></a>
 - `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
 <a id="member-rollingresistance"></a>
@@ -98,6 +98,6 @@ interface PolygonDecompositionOptions
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/decomposition.ts#L27)
+- Source [`functions/src/collision/decomposition.ts#L34`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decomposition.ts#L34)
 
 <!-- END GENERATED -->

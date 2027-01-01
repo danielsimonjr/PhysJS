@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/debug-render.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/debug-render.ts#L13)
+**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/debug-render.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/debug-render.ts#L13)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const DebugRenderMode: Readonly<{ readonly NONE: 0; readonly RIGID_BODY_AXES: nu
 - [Public API index](../../../API.md)
 - [Debug Rendering category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/debug-render.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/debug-render.ts#L13)
+- Source [`functions/src/debug-render.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/debug-render.ts#L13)
 
 <!-- END GENERATED -->

@@ -1,0 +1,50 @@
+{
+  "usage": "boxQueryFilter(filters, query)",
+  "definition": "`boxQueryFilter(filters, query)` builds a PhysJS `QueryFilter` whose `predicate` tests full-width 64-bit Box category and mask intersections (and retained `proxyCategoryBits` when present) without group overrides or custom filter callbacks.",
+  "details": [
+    "`filters` maps `ColliderHandle` to `BoxShapeFilter` (for example the `shapeFilters` map from `decodeBoxSnapshot` or `replayBoxRecording`). Any collider absent from `filters` falls back to `ordinary(collider)`, which derives `categoryBits` and `maskBits` from `collisionGroups.membership` and `collisionGroups.filter` (or full 64-bit `0xffffffffffffffffn` when `collisionGroups` is unset).",
+    "`query` provides `categoryBits` and `maskBits`, both unsigned 64-bit `bigint` values in `[0n, 0xffffffffffffffffn]`. Out-of-range or non-`bigint` values throw `RangeError: invalid Box query filter` when `boxQueryFilter` is called.",
+    "Returns `{ predicate }` with no 32-bit `groups` field. Unlike `boxContactFilter`, it does not honor signed `groupIndex` overrides and never invokes a host `custom` filter callback.",
+    "For each candidate `(handle, collider)`, `predicate` requires both `(shape.categoryBits & query.maskBits) !== 0n` and `(query.categoryBits & shape.maskBits) !== 0n`. A one-directional intersection returns `false`.",
+    "If the mapped `BoxShapeFilter` carries `proxyCategoryBits` (a Box3D leaf category retained across a non-regenerating edit), `predicate` additionally requires `(proxyCategoryBits & query.maskBits) !== 0n` before the current-category check."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, boxContactFilter, boxQueryFilter, createWorld, raycastAll } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Two spheres whose categories differ only above bit 32 are separated by the full-width 64-bit query predicate in `raycastAll`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(world, { type: 'static', position: [4, 0, 0] });\nconst right = addBody(world, { type: 'static', position: [8, 0, 0] });\nconst hLeft = addCollider(world, left, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst hRight = addCollider(world, right, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst filters = new Map([\n  [hLeft, { categoryBits: 1n << 15n, maskBits: 0xffffffffffffffffn, groupIndex: 0, enableCustomFiltering: false }],\n  [hRight, { categoryBits: 1n << 47n, maskBits: 0xffffffffffffffffn, groupIndex: 0, enableCustomFiltering: false }],\n]);\nconst filter = boxQueryFilter(filters, { categoryBits: 1n << 63n, maskBits: 1n << 47n });\nconst hits = raycastAll(world, [0, 0, 0], [1, 0, 0], 10, filter);\nassert.equal(filter.groups, undefined);\nassert.equal(hits.length, 1);\nassert.equal(hits[0].collider, hRight);\nassert.ok(Math.abs(hits[0].distance - 7) < 1e-12);\nconsole.log(hits.length, hits[0].distance);",
+      "executed": true,
+      "output": "1 7"
+    },
+    {
+      "section": "Scope",
+      "description": "A collider absent from `filters` falls back to its PhysJS `collisionGroups`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static', position: [3, 0, 0] });\nconst h = addCollider(world, body, {\n  shape: { type: 'sphere', radius: 1 },\n  density: 1,\n  collisionGroups: { membership: 2, filter: 4 },\n});\nconst filter = boxQueryFilter(new Map(), { categoryBits: 4n, maskBits: 2n });\nconst hits = raycastAll(world, [0, 0, 0], [1, 0, 0], 10, filter);\nassert.equal(hits.length, 1);\nassert.ok(Math.abs(hits[0].distance - 2) < 1e-12);\nconsole.log(hits.length, hits[0].distance);",
+      "executed": true,
+      "output": "1 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Queries ignore signed `groupIndex` overrides honored by `boxContactFilter`, and a retained `proxyCategoryBits` prunes queries whose mask omits the old leaf category.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'static' });\nconst hA = addCollider(world, a, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst hB = addCollider(world, b, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst groupFilters = new Map([\n  [hA, { categoryBits: 1n, maskBits: 2n, groupIndex: 7, enableCustomFiltering: false }],\n  [hB, { categoryBits: 4n, maskBits: 8n, groupIndex: 7, enableCustomFiltering: false }],\n]);\nconst contactOk = boxContactFilter(world, groupFilters)({ colliderA: hA, colliderB: hB });\nconst queryOk = boxQueryFilter(groupFilters, { categoryBits: 8n, maskBits: 1n }).predicate(hA, world.colliders.byHandle.get(hA));\nconst staleFilters = new Map([\n  [hA, { categoryBits: 2n, maskBits: 0xffffffffffffffffn, groupIndex: 0, enableCustomFiltering: false, proxyCategoryBits: 1n }],\n]);\nconst staleOk = boxQueryFilter(staleFilters, { categoryBits: 2n, maskBits: 2n }).predicate(hA, world.colliders.byHandle.get(hA));\nassert.equal(contactOk, true);\nassert.equal(queryOk, false);\nassert.equal(staleOk, false);\nconsole.log(contactOk, queryOk, staleOk);",
+      "executed": true,
+      "output": "true false false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Bits outside `[0n, 2n**64n - 1n]` throw `RangeError`, and one-directional mask overlap returns `false`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst h = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst filters = new Map([[h, { categoryBits: 1n, maskBits: 4n, groupIndex: 0, enableCustomFiltering: false }]]);\nconst oneWay = boxQueryFilter(filters, { categoryBits: 1n, maskBits: 1n }).predicate(h, world.colliders.byHandle.get(h));\nlet err = '';\ntry { boxQueryFilter(new Map(), { categoryBits: 0n, maskBits: -1n }); } catch (e) { err = e.name + ': ' + e.message; }\nassert.equal(oneWay, false);\nassert.equal(err, 'RangeError: invalid Box query filter');\nconsole.log(oneWay, err);",
+      "executed": true,
+      "output": "false RangeError: invalid Box query filter"
+    }
+  ],
+  "seeAlsoText": "See [`boxContactFilter`](boxContactFilter.md) for contact pair decisions with signed groups and custom callbacks, [`boxSceneQueries`](boxSceneQueries.md) and [`createBoxQueryIndex`](createBoxQueryIndex.md) for higher-level Box queries, [`decodeBoxSnapshot`](decodeBoxSnapshot.md), and [`replayBoxRecording`](replayBoxRecording.md).",
+  "seeAlso": [
+    "boxContactFilter",
+    "boxSceneQueries",
+    "createBoxQueryIndex",
+    "decodeBoxSnapshot",
+    "replayBoxRecording"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-spring.ts:188`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-spring.ts#L188)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-spring.ts:190`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-spring.ts#L190)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function ancfCableSpringForces(c: Cable): AncfCableSpringResult[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-spring.ts#L188`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-spring.ts#L188)
+- Source [`functions/src/continuum/ancf-spring.ts#L190`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-spring.ts#L190)
 
 <!-- END GENERATED -->

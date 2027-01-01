@@ -81,6 +81,7 @@ function validateJoints(world: World, hooks: StepHooks, controls: unknown) {
     if (
       !joint ||
       hooks.jointResponse?.has(handle) ||
+      joint.constraintHertz !== undefined ||
       joint.pinBushing ||
       joint.linearSpring ||
       joint.linearDrive ||

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L62)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-step.ts#L62)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { stepHydraulicWorld } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function stepHydraulicWorld(world: World, drives: readonly HydraulicDrive[], dt: number, options?: HydraulicSolveOptions): { rail: any; results: { stroke: number; speed: number; terminalSpeed: number; forceOnB: number[]; linkInflows: number[]; next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }[]; links: HydraulicLinkReport[]; machines: any; torqueResidual: number; iterations: number; evaluations: number; residual: number; }
+function stepHydraulicWorld(world: World, drives: readonly HydraulicDrive[], dt: number, options?: HydraulicSolveOptions): { rail: HydraulicRailReport; results: { stroke: number; speed: number; terminalSpeed: number; forceOnB: number[]; linkInflows: number[]; next: { spool: number; pressures: number[]; }; cavitating: boolean[]; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }[]; links: HydraulicLinkReport[]; machines: { appliedTorque: number; torqueOnB: number[]; terminalSpeed: number; speed: number; displacement: number; pressureDrop: number; flow: number; leakageFlow: number; torque: number; shaftPower: number; hydraulicPower: number; leakagePower: number; dragPower: number; }[]; torqueResidual: number; iterations: number; evaluations: number; residual: number; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function stepHydraulicWorld(world: World, drives: readonly HydraulicDrive[], dt:
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-step.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-step.ts#L62)
+- Source [`functions/src/hydraulic-step.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-step.ts#L62)
 
 <!-- END GENERATED -->

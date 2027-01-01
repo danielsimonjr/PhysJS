@@ -1,0 +1,48 @@
+{
+  "usage": "ros2Definition(type)",
+  "definition": "`ros2Definition(type)` returns the self-contained ROS 2 `.msg` schema definition string for `type` with all transitive nested message definitions appended after `===...===` `MSG:` separators, suitable for MCAP schema records and Foxglove WebSocket advertisements.",
+  "details": [
+    "`type` accepts any supported `Ros2Type` string (such as `'sensor_msgs/msg/Imu'`, `'tf2_msgs/msg/TFMessage'`, `'nav_msgs/msg/Odometry'`, `'geometry_msgs/msg/Twist'`, or `'chrono_ros_interfaces/msg/Body'`). Internally strips `'/msg/'` to `'/'` before looking up the canonical definition table.",
+    "Throws a `RangeError` (`'unsupported ROS 2 type'`) if `type` is not in the built-in ROS 2 message definition table.",
+    "Traverses nested message field types breadth-first, appending each transitive dependency at most once using the standard 80-character `'='` delimiter line followed by `'MSG: <pkg>/<Name>'` and its field lines.",
+    "Quaternion fields in emitted schemas follow the ROS 2 `geometry_msgs/Quaternion` layout (`float64 x`, `float64 y`, `float64 z`, `float64 w`), distinct from PhysJS's internal `[w, x, y, z]` order."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2Definition } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Retrieve the self-contained ROS 2 schema for `rosgraph_msgs/msg/Clock`, including its transitive `builtin_interfaces/Time` definition.",
+      "input": "const def = ros2Definition('rosgraph_msgs/msg/Clock');\nconst sep = '='.repeat(80);\nassert.ok(def.startsWith('builtin_interfaces/Time clock\\n'));\nassert.ok(def.includes(sep + '\\nMSG: builtin_interfaces/Time\\nint32 sec\\nuint32 nanosec\\n'));\nconst sections = def.split(sep).length;\nassert.equal(sections, 2);\nconsole.log(sections, def.includes('MSG: builtin_interfaces/Time'));",
+      "executed": true,
+      "output": "2 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect transitive dependencies of `nav_msgs/msg/Odometry`, verifying `geometry_msgs/Quaternion` declares `x`, `y`, `z`, `w` order.",
+      "input": "const def = ros2Definition('nav_msgs/msg/Odometry');\nassert.ok(def.includes('MSG: std_msgs/Header'));\nassert.ok(def.includes('MSG: geometry_msgs/Quaternion\\nfloat64 x\\nfloat64 y\\nfloat64 z\\nfloat64 w'));\nassert.ok(def.includes('MSG: builtin_interfaces/Time'));\nconst msgCount = (def.match(/^MSG: /gm) ?? []).length;\nassert.equal(msgCount, 9);\nconsole.log(msgCount, def.includes('MSG: geometry_msgs/Quaternion'));",
+      "executed": true,
+      "output": "9 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each nested dependency appears at most once even when referenced by multiple fields (such as `geometry_msgs/Vector3` inside `geometry_msgs/Twist`).",
+      "input": "const def = ros2Definition('geometry_msgs/msg/Twist');\nconst matches = def.match(/MSG: geometry_msgs\\/Vector3/g) ?? [];\nassert.equal(matches.length, 1);\nconsole.log(matches.length);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Requesting an unsupported or misspelled ROS 2 message type throws a `RangeError`.",
+      "input": "let threw = false;\ntry {\n  ros2Definition('std_msgs/msg/NonExistent');\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`streamRos2Mcap`](streamRos2Mcap.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), [`createRos2Bridge`](createRos2Bridge.md), and [`validateRos2Topic`](validateRos2Topic.md).",
+  "seeAlso": [
+    "streamRos2Mcap",
+    "encodeRos2Mcap",
+    "createRos2Bridge",
+    "validateRos2Topic"
+  ]
+}

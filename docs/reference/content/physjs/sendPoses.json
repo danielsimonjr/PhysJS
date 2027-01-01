@@ -1,0 +1,48 @@
+{
+  "usage": "sendPoses(channel, sequence, poses, budget?)",
+  "definition": "`sendPoses(channel, sequence, poses, budget?)` serializes a validated `PoseBuffer` into a little-endian `PJS1` binary frame and sends it on `channel` when open and within `budget`, returning `true` if sent or `false` if dropped.",
+  "details": [
+    "`sequence` must be a non-negative safe integer (`RangeError: Invalid frame sequence` otherwise). `budget` defaults to `16384` bytes and must be a non-negative safe integer (`RangeError: Invalid byte budget` otherwise).",
+    "Frame size is `16 + poses.byteLength` bytes (`16 + 32 * count`). If `channel.readyState !== 'open'` or `channel.bufferedAmount + size > budget`, `sendPoses` returns `false` without calling `channel.send` or validating `poses`.",
+    "When open and within budget, `sendPoses` validates `poses` (length divisible by `8`, all entries finite, every 4th position element `=== 1`, and every packed `[qx, qy, qz, qw]` quaternion norm within `1e-6` of `1`), throwing `RangeError: Invalid pose data` or `RangeError: Invalid pose or rotation` on invalid input.",
+    "The binary wire layout (little-endian) is: uint32 magic `0x31534a50` (`'PJS1'`) at byte `0`, uint32 pose count (`poses.length / 8`) at byte `4`, float64 `sequence` at byte `8`, followed by `poses.length` float32 elements starting at byte `16`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, packPoses, receivePoses, sendPoses } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Send a packed 2-body frame on an open `PoseChannel` and verify the `16 + 64 = 80`-byte `PJS1` packet.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [1, 2, 3] });\nconst b = addBody(world, { type: 'static', position: [4, 5, 6] });\nconst poses = packPoses(world, [a, b]);\nconst sent = [];\nconst channel = { readyState: 'open', bufferedAmount: 0, send: (buf) => sent.push(buf) };\nconst ok = sendPoses(channel, 42, poses);\nassert.equal(ok, true);\nassert.equal(sent.length, 1);\nassert.equal(sent[0].byteLength, 80);\nconst view = new DataView(sent[0]);\nassert.equal(view.getUint32(0, true), 0x31534a50);\nassert.equal(view.getUint32(4, true), 2);\nassert.equal(view.getFloat64(8, true), 42);\nconsole.log(ok, sent[0].byteLength, view.getUint32(4, true), view.getFloat64(8, true));",
+      "executed": true,
+      "output": "true 80 2 42"
+    },
+    {
+      "section": "Scope",
+      "description": "Back-pressure or a non-open channel drops the frame cleanly and returns `false`.",
+      "input": "const poses = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nlet count = 0;\nconst closed = { readyState: 'closed', bufferedAmount: 0, send: () => { count++; } };\nconst congested = { readyState: 'open', bufferedAmount: 40, send: () => { count++; } };\nconst r1 = sendPoses(closed, 0, poses);\nconst r2 = sendPoses(congested, 1, poses, 64);\nassert.equal(r1, false);\nassert.equal(r2, false);\nassert.equal(count, 0);\nconsole.log(r1, r2, count);",
+      "executed": true,
+      "output": "false false 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Frames emitted by `sendPoses` round-trip losslessly through `receivePoses`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, { type: 'static', position: [2, -1, 0.5], rotation: [0, 0, 0, 1] });\nconst poses = packPoses(world, [b]);\nlet packet = null;\nconst channel = { readyState: 'open', bufferedAmount: 0, send: (buf) => { packet = buf; } };\nconst ok = sendPoses(channel, 7, poses);\nconst decoded = receivePoses(packet, 1, 6);\nassert.equal(ok, true);\nassert.equal(decoded.sequence, 7);\nassert.deepEqual(Array.from(decoded.poses), Array.from(poses));\nconsole.log(decoded.sequence, Array.from(decoded.poses));",
+      "executed": true,
+      "output": "7 [2,-1,0.5,1,0,0,1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative sequence numbers, negative budgets, and non-unit packed quaternions throw `RangeError`.",
+      "input": "const open = { readyState: 'open', bufferedAmount: 0, send: () => {} };\nconst good = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nconst badQuat = new Float32Array([0, 0, 0, 1, 0, 0, 0, 2]);\nconst errOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf(() => sendPoses(open, -1, good));\nconst e2 = errOf(() => sendPoses(open, 0, good, -1));\nconst e3 = errOf(() => sendPoses(open, 0, badQuat));\nassert.equal(e1, 'RangeError: Invalid frame sequence');\nassert.equal(e2, 'RangeError: Invalid byte budget');\nassert.equal(e3, 'RangeError: Invalid pose or rotation');\nconsole.log(e1, '|', e2, '|', e3);",
+      "executed": true,
+      "output": "RangeError: Invalid frame sequence | RangeError: Invalid byte budget | RangeError: Invalid pose or rotation"
+    }
+  ],
+  "seeAlsoText": "See [`receivePoses`](receivePoses.md) to decode and validate incoming frames, [`packPoses`](packPoses.md) to pack body poses, and [`PoseChannel`](PoseChannel.md).",
+  "seeAlso": [
+    "receivePoses",
+    "packPoses",
+    "PoseChannel",
+    "PoseBuffer"
+  ]
+}

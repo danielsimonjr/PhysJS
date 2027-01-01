@@ -1,9 +1,9 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: bb85edeb38647e925f465c3caf85916799778a55 -->
+<!-- source-ref: 72095b66a3dab1e6a152000e201644c4bb0faec0 -->
 
-Public API reference for **@danielsimonjr/physjs** (2097 exports across 32 categories; 1766 documented, 331 unverified).
+Public API reference for **@danielsimonjr/physjs** (2118 exports across 32 categories; 1794 documented, 324 unverified).
 
 ## Install
 
@@ -21,8 +21,8 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Acquisition](physjs/acquisition/index.md) | 9 |
 | [Box2D Compatibility](physjs/box2d-compatibility/index.md) | 69 |
 | [chrono](physjs/chrono/index.md) | 7 |
-| [Collision](physjs/collision/index.md) | 140 |
-| [Continuum](physjs/continuum/index.md) | 781 |
+| [Collision](physjs/collision/index.md) | 141 |
+| [Continuum](physjs/continuum/index.md) | 782 |
 | [Core](physjs/core/index.md) | 2 |
 | [Core Catalog](physjs/core-catalog/index.md) | 24 |
 | [Core Configuration](physjs/core-configuration/index.md) | 6 |
@@ -31,7 +31,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Diagnostics](physjs/diagnostics/index.md) | 14 |
 | [Dynamics](physjs/dynamics/index.md) | 78 |
 | [FMI](physjs/fmi/index.md) | 75 |
-| [Hydraulics](physjs/hydraulics/index.md) | 33 |
+| [Hydraulics](physjs/hydraulics/index.md) | 41 |
 | [Instruments & Sensors](physjs/instruments-sensors/index.md) | 17 |
 | [Joints](physjs/joints/index.md) | 88 |
 | [Multibody](physjs/multibody/index.md) | 75 |
@@ -46,7 +46,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 | [Tensors](physjs/tensors/index.md) | 5 |
 | [Tires](physjs/tires/index.md) | 51 |
 | [Tracked Vehicles](physjs/tracked-vehicles/index.md) | 71 |
-| [URDF](physjs/urdf/index.md) | 28 |
+| [URDF](physjs/urdf/index.md) | 39 |
 | [Vehicles](physjs/vehicles/index.md) | 119 |
 | [WebAssembly](physjs/webassembly/index.md) | 3 |
 | [World](physjs/world/index.md) | 157 |

@@ -1,0 +1,48 @@
+{
+  "usage": "createRos2Bridge(socket, options)",
+  "definition": "`createRos2Bridge(socket, options)` attaches a Foxglove WebSocket (`foxglove.websocket.v1` / `foxglove.sdk.v1`) CDR pub/sub and service client to an application-owned `Ros2Socket`, returning a bridge handle with `ready`, `connected`, `subscriptionCount`, `publish`, `hasService`, `callService`, and `dispose`.",
+  "details": [
+    "Validates `options.publish` and `options.subscribe` topics with `validateRos2Topic` and `ros2Definition` (rejecting duplicate topics with `RangeError('duplicate ROS topic')`), requires `options.onError` (`TypeError`), requires `options.onMessage` when `subscribe` is non-empty (`TypeError`), validates `maxBufferedBytes` (default `16 MiB`, safe integer `>= 5`, `RangeError`), and rejects a closing/closed socket (`socket.readyState > 1`, `Error`).",
+    "Sets `socket.binaryType = 'arraybuffer'` and attaches `message`, `close`, and `error` listeners. On the first `serverInfo` JSON frame over a valid Foxglove subprotocol (`ROS2_BRIDGE_PROTOCOLS`), advertises all `publish` channels with `encoding: 'cdr'` and `schemaEncoding: 'ros2msg'` and resolves `ready`.",
+    "`publish({ topic, message })` writes binary opcode `1` + 4-byte little-endian channel ID + encapsulated CDR payload; returns `false` without queuing when `socket.bufferedAmount + length > maxBufferedBytes` (backpressure), and throws if disconnected or if `topic`/`message.type` was not declared in `options.publish`.",
+    "`dispose()` unsubscribes active subscriptions, unadvertises published channels, detaches listeners, and rejects pending service calls without closing the caller's socket."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createRos2Bridge, ros2Clock } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach `createRos2Bridge` to a mock `Ros2Socket`, complete the `serverInfo` handshake, publish a `/clock` message, and dispose cleanly.",
+      "input": "const sent = [];\nconst listeners = { message: [], close: [], error: [] };\nconst socket = {\n  binaryType: '',\n  protocol: 'foxglove.websocket.v1',\n  readyState: 1,\n  bufferedAmount: 0,\n  send: (d) => sent.push(d),\n  addEventListener: (k, fn) => listeners[k].push(fn),\n  removeEventListener: (k, fn) => { listeners[k] = listeners[k].filter((f) => f !== fn); },\n};\nconst bridge = createRos2Bridge(socket, {\n  publish: [{ topic: '/clock', type: 'rosgraph_msgs/msg/Clock' }],\n  onError: (err) => { throw err; },\n});\nassert.equal(socket.binaryType, 'arraybuffer');\nassert.equal(bridge.connected, false);\nlisteners.message[0]({ data: JSON.stringify({ op: 'serverInfo', capabilities: ['clientPublish'], supportedEncodings: ['cdr'] }) });\nawait bridge.ready;\nconst ok = bridge.publish({ topic: '/clock', message: ros2Clock(1.5) });\nassert.equal(bridge.connected, true);\nassert.equal(ok, true);\nassert.equal(JSON.parse(sent[0]).op, 'advertise');\nassert.equal(sent[1][0], 1);\nbridge.dispose();\nassert.equal(bridge.connected, false);\nassert.equal(sent.length, 3);\nconsole.log(ok, sent.length, bridge.connected);",
+      "executed": true,
+      "output": "true 3 false"
+    },
+    {
+      "section": "Scope",
+      "description": "Subscribe to a server-advertised topic and receive a binary opcode-1 CDR delivery via `onMessage`.",
+      "input": "import { readRos2Twist, ros2Twist } from '@danielsimonjr/physjs';\nconst sent = [];\nconst delivered = [];\nconst listeners = { message: [], close: [], error: [] };\nconst socket = {\n  binaryType: '',\n  protocol: 'foxglove.sdk.v1',\n  readyState: 1,\n  bufferedAmount: 0,\n  send: (d) => sent.push(d),\n  addEventListener: (k, fn) => listeners[k].push(fn),\n  removeEventListener: (k, fn) => { listeners[k] = listeners[k].filter((f) => f !== fn); },\n};\nconst bridge = createRos2Bridge(socket, {\n  subscribe: [{ topic: '/cmd_vel', type: 'geometry_msgs/msg/Twist' }],\n  onMessage: (m) => delivered.push(m),\n  onError: (err) => { throw err; },\n});\nlisteners.message[0]({ data: JSON.stringify({ op: 'serverInfo', capabilities: [], supportedEncodings: ['cdr'] }) });\nawait bridge.ready;\nlisteners.message[0]({ data: JSON.stringify({ op: 'advertise', channels: [{ id: 7, topic: '/cmd_vel', encoding: 'cdr', schemaName: 'geometry_msgs/msg/Twist' }] }) });\nassert.equal(bridge.subscriptionCount, 1);\nconst twistPayload = ros2Twist(0, [2, 0, 0], [0, 0, 0.5]).data;\nconst frame = new Uint8Array(13 + twistPayload.byteLength);\nconst dv = new DataView(frame.buffer);\ndv.setUint8(0, 1);\ndv.setUint32(1, 1, true);\ndv.setBigUint64(5, 1000n, true);\nframe.set(twistPayload, 13);\nlisteners.message[0]({ data: frame.buffer });\nassert.equal(delivered.length, 1);\nassert.equal(delivered[0].logTime, 1000n);\nassert.deepEqual(readRos2Twist(delivered[0].data).linear, [2, 0, 0]);\nbridge.dispose();\nconsole.log(delivered.length, delivered[0].logTime, readRos2Twist(delivered[0].data).linear);",
+      "executed": true,
+      "output": "1 1000n [2,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When `socket.bufferedAmount` plus the outgoing frame exceeds `maxBufferedBytes`, `publish` returns `false` without invoking `socket.send`.",
+      "input": "const sent = [];\nconst listeners = { message: [], close: [], error: [] };\nconst socket = {\n  binaryType: '',\n  protocol: 'foxglove.websocket.v1',\n  readyState: 1,\n  bufferedAmount: 100,\n  send: (d) => sent.push(d),\n  addEventListener: (k, fn) => listeners[k].push(fn),\n  removeEventListener: (k, fn) => { listeners[k] = listeners[k].filter((f) => f !== fn); },\n};\nconst bridge = createRos2Bridge(socket, {\n  publish: [{ topic: '/clock', type: 'rosgraph_msgs/msg/Clock' }],\n  maxBufferedBytes: 110,\n  onError: (err) => { throw err; },\n});\nlisteners.message[0]({ data: JSON.stringify({ op: 'serverInfo', capabilities: ['clientPublish'], supportedEncodings: ['cdr'] }) });\nawait bridge.ready;\nconst before = sent.length;\nconst accepted = bridge.publish({ topic: '/clock', message: ros2Clock(0) });\nassert.equal(accepted, false);\nconst unsent = sent.length === before;\nassert.equal(unsent, true);\nbridge.dispose();\nconsole.log(accepted, unsent);",
+      "executed": true,
+      "output": "false true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Omitting `onMessage` when `subscribe` is non-empty, or passing a closed socket (`readyState > 1`), throws immediately.",
+      "input": "const sock = {\n  binaryType: '',\n  protocol: 'foxglove.websocket.v1',\n  readyState: 1,\n  bufferedAmount: 0,\n  send: () => {},\n  addEventListener: () => {},\n  removeEventListener: () => {},\n};\nlet missingOnMsg = false;\nlet closedSock = false;\ntry {\n  createRos2Bridge(sock, {\n    subscribe: [{ topic: '/clock', type: 'rosgraph_msgs/msg/Clock' }],\n    onError: () => {},\n  });\n} catch (err) {\n  missingOnMsg = err instanceof TypeError;\n}\ntry {\n  createRos2Bridge({ ...sock, readyState: 3 }, { onError: () => {} });\n} catch (err) {\n  closedSock = err.message === 'ROS socket closed';\n}\nassert.equal(missingOnMsg, true);\nassert.equal(closedSock, true);\nconsole.log(missingOnMsg, closedSock);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2Definition`](ros2Definition.md), [`validateRos2Topic`](validateRos2Topic.md), [`encodeRos2Mcap`](encodeRos2Mcap.md), and [`createRos2VelocityController`](createRos2VelocityController.md).",
+  "seeAlso": [
+    "ros2Definition",
+    "validateRos2Topic",
+    "encodeRos2Mcap",
+    "createRos2VelocityController"
+  ]
+}

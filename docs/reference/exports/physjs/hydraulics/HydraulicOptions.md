@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L61)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:78`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L78)
 
 **Usage**
 
@@ -66,6 +66,8 @@ interface HydraulicOptions
 - `readonly relief?: { readonly piston?: HydraulicReliefValve; readonly rod?: HydraulicReliefValve; }` — Optional independent relief valves on the two cylinder chambers.
 <a id="member-throttle"></a>
 - `readonly throttle?: { readonly volume: number; readonly diameter?: number; readonly density?: number; readonly discharge?: number; readonly transition?: number; }` — Optional third pressure on the piston delivery line.
+<a id="member-cavitation"></a>
+- `readonly cavitation?: HydraulicCavitationOptions` — Optional cavitation and entrained-air bulk-modulus model.
 
 ## See Also
 
@@ -76,6 +78,6 @@ interface HydraulicOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulics.ts#L61)
+- Source [`functions/src/hydraulics.ts#L78`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L78)
 
 <!-- END GENERATED -->

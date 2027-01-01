@@ -2,7 +2,14 @@
  * Validation and principal-axis diagonalization for manual mass and full 3x3
  * symmetric positive-semidefinite (including rank-deficient/singular) inertia tensors.
  */
-import { eigSym3, mat3ToQuat, quaternionNormalize } from '@danielsimonjr/mathts-functions';
+import {
+  eigSym3,
+  mat3ToQuat,
+  quaternionConjugate,
+  quaternionNormalize,
+  quaternionToRotationMatrix,
+  rotateTensor,
+} from '@danielsimonjr/mathts-functions';
 import type { NumericInput, World } from '@danielsimonjr/physjs-core';
 
 function readNumberList(label: string, value: unknown): ArrayLike<unknown> {
@@ -52,6 +59,28 @@ function diagonalEntry(label: string, value: number): number {
     throw new RangeError(`${label} entries must be non-negative or Infinity`);
   if (value === 0 || value === Infinity || !Number.isFinite(1 / value)) return Infinity;
   return value;
+}
+
+/**
+ * Express a raw tensor given along the principal axes in body coordinates.
+ * An infinite moment about a turned axis has no finite matrix form, so that
+ * tensor is dropped.
+ */
+export function rawTensorInBody(
+  tensor: readonly number[] | undefined,
+  frame: readonly number[] | undefined
+): readonly number[] | undefined {
+  if (!tensor || !frame || (frame[1] === 0 && frame[2] === 0 && frame[3] === 0)) return tensor;
+  if (!tensor.every(Number.isFinite)) return undefined;
+  const out = new Array<number>(9);
+  rotateTensor(out, quaternionToRotationMatrix(quaternionConjugate([...frame])).flat(), [
+    ...tensor,
+  ]);
+  // Remove rotation roundoff from the mirrored entries.
+  out[3] = out[1]!;
+  out[6] = out[2]!;
+  out[7] = out[5]!;
+  return out;
 }
 
 /**

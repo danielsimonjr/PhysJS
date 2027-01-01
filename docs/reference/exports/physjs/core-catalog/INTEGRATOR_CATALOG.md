@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/integrators.ts#L25)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L25)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { INTEGRATOR_CATALOG } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; readonly order: 1; readonly symplectic: true; readonly evaluations: 1; }, { readonly name: "angular-momentum"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }, { ...; }]
+const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; readonly order: 1; readonly symplectic: true; readonly evaluations: 1; }, { readonly name: "angular-momentum"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }, { readonly name: "gyroscopic-euler"; readonly order: 1; readonly symplectic: false; readonly evaluations: 1; }]
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; read
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/integrators.ts#L25)
+- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/catalog/integrators.ts#L25)
 
 <!-- END GENERATED -->

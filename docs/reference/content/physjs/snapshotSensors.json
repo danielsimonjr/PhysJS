@@ -1,0 +1,49 @@
+{
+  "usage": "snapshotSensors(manager)",
+  "definition": "`snapshotSensors(manager)` serializes the acquisition clock, stream descriptors, IMU difference state, noise drift, pending packet queues, and drop counts into a binary `ArrayBuffer` checkpoint.",
+  "details": [
+    "The encoded envelope records `magic: 'PHYSJS-SENSORS'`, `version: 1`, `epoch`, `time`, `worldChecksum` (from `checksum(manager.world)`), and per-stream `descriptor`, `history`, `queue`, and `dropped` state.",
+    "The physics world itself is not embedded; save the matching world separately with `snapshot(world)` so `restoreSensors` can verify `worldChecksum` on reload.",
+    "Throws a `RangeError` if `manager.world.time` is non-finite or earlier than `manager.time`.",
+    "Does not drain or mutate `manager`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createSensorManager, createWorld, drainSensorPackets, restore, restoreSensors, snapshot, snapshotSensors, step, updateSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Snapshot a sensor manager with a queued packet into an `ArrayBuffer`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [0, 0, 50] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst buf = snapshotSensors(manager);\nassert.equal(buf instanceof ArrayBuffer, true);\nassert.ok(buf.byteLength > 0);\nconsole.log(buf instanceof ArrayBuffer, buf.byteLength > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Checkpoint a world and a sensor manager that has random-walk noise and an in-transit delayed packet, then receive that packet from the restored pair.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'imu', type: 'imu', mount: { body }, rateHz: 10, lag: 0.1, accelerometerNoise: { randomWalk: 0.1 }, seed: 7 },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst wSnap = snapshot(world);\nconst sSnap = snapshotSensors(manager);\nconst w2 = createWorld({ dims: 3, gravity: [0, -10, 0] });\nrestore(w2, wSnap);\nconst m2 = restoreSensors(w2, sSnap);\nstep(w2, 0.1);\nconst packets = drainSensorPackets(m2);\nassert.equal(packets.length, 1);\nassert.equal(packets[0].sequence, 1);\nconsole.log(packets.length, packets[0].sequence);",
+      "executed": true,
+      "output": "1 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Repeated calls to `snapshotSensors` at the same state produce byte-identical buffers.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [1, 2, 3] },\n]);\nconst a = new Uint8Array(snapshotSensors(manager));\nconst b = new Uint8Array(snapshotSensors(manager));\nconst equal = a.length === b.length && a.every((v, i) => v === b[i]);\nassert.equal(equal, true);\nconsole.log(equal);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `snapshotSensors` when `world.time` has moved backwards below `manager.time` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [1, 0, 0] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nworld.time = 0;\nlet message = '';\ntry {\n  snapshotSensors(manager);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: world time moved backwards, restore the sensor checkpoint');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: world time moved backwards, restore the sensor checkpoint"
+    }
+  ],
+  "seeAlsoText": "See [`restoreSensors`](restoreSensors.md) to reload the checkpoint against a matching world, [`snapshot`](../world/snapshot.md) to save the physics world, and [`checksum`](../world/checksum.md).",
+  "seeAlso": [
+    "restoreSensors",
+    "snapshot",
+    "checksum",
+    "createSensorManager",
+    "updateSensors"
+  ]
+}

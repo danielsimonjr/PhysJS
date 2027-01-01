@@ -1,0 +1,48 @@
+{
+  "usage": "ros2MagneticField(frameId, sample)",
+  "definition": "`ros2MagneticField(frameId, sample)` encodes a 3-component magnetic field measurement (`{ time, magneticField }`, in tesla) into a `sensor_msgs/msg/MagneticField` `Ros2Message` stamped with `frameId` and `sample.time`.",
+  "details": [
+    "Writes `sample.magneticField` as three little-endian `float64` values `[bx, by, bz]` followed by nine zero `float64` `magnetic_field_covariance` entries (representing unknown covariance in ROS 2).",
+    "Accepts samples returned directly by `readMagnetometer` or `readGeomagneticField`, or any object with `{ time, magneticField }` where `magneticField` is a 3-element finite `ArrayLike<number>`.",
+    "Validates `frameId` (non-empty, no leading `'/'`, no whitespace), `sample.time` (finite, non-negative, `seconds <= 0x7fffffff`), and `magneticField` (length `3`, finite elements), throwing a `RangeError` on any violation.",
+    "Used internally by `ros2SensorRecord` when encoding `'magnetometer'` packets."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, readMagnetometer, ros2MagneticField } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a magnetometer sample on a 3-D body and encode it as a `sensor_msgs/msg/MagneticField` message.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst sample = readMagnetometer(world, { body }, [2e-5, 0, -4e-5]);\nconst msg = ros2MagneticField('mag_link', sample);\nassert.equal(msg.type, 'sensor_msgs/msg/MagneticField');\nassert.equal(msg.stamp, 0n);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 12 * 8;\nconst field = [0, 1, 2].map((i) => v.getFloat64(start + i * 8, true));\nassert.deepEqual(field, [2e-5, 0, -4e-5]);\nconsole.log(msg.type, field);",
+      "executed": true,
+      "output": "sensor_msgs/msg/MagneticField [0.00002,0,-0.00004]"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode a synthetic reading with a `Float64Array` field vector and verify all 9 covariance entries are `0`.",
+      "input": "const msg = ros2MagneticField('mag', {\n  time: 3.25,\n  magneticField: new Float64Array([1.5e-5, -0.5e-5, -4.2e-5]),\n});\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 12 * 8;\nconst cov = Array.from({ length: 9 }, (_, i) => v.getFloat64(start + (3 + i) * 8, true));\nassert.equal(msg.stamp, 3250000000n);\nassert.equal(cov.every((x) => x === 0), true);\nassert.equal(v.getFloat64(start, true), 1.5e-5);\nconsole.log(msg.stamp, cov.length, v.getFloat64(start, true));",
+      "executed": true,
+      "output": "3250000000n 9 0.000015"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded message packages cleanly with `encodeRos2Mcap` using the built-in `sensor_msgs/msg/MagneticField` schema.",
+      "input": "import { encodeRos2Mcap } from '@danielsimonjr/physjs';\nconst msg = ros2MagneticField('mag', { time: 1, magneticField: [0, 2e-5, -4e-5] });\nconst mcap = encodeRos2Mcap([{ topic: '/imu/mag', message: msg }]);\nassert.ok(mcap.byteLength > msg.data.byteLength);\nassert.equal(msg.stamp, 1000000000n);\nconsole.log(mcap.byteLength > msg.data.byteLength, msg.stamp);",
+      "executed": true,
+      "output": "true 1000000000n"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-3-element `magneticField` array or an empty `frameId` throws a `RangeError`.",
+      "input": "let badVec = false;\nlet badFrame = false;\ntry {\n  ros2MagneticField('mag', { time: 0, magneticField: [1e-5, 2e-5] });\n} catch (err) {\n  badVec = err instanceof RangeError;\n}\ntry {\n  ros2MagneticField('', { time: 0, magneticField: [0, 0, 0] });\n} catch (err) {\n  badFrame = err instanceof RangeError;\n}\nassert.equal(badVec, true);\nassert.equal(badFrame, true);\nconsole.log(badVec, badFrame);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readMagnetometer`](../navigation-geomagnetics/readMagnetometer.md), [`readGeomagneticField`](../navigation-geomagnetics/readGeomagneticField.md), [`ros2SensorRecord`](ros2SensorRecord.md), and [`ros2Imu`](ros2Imu.md).",
+  "seeAlso": [
+    "readMagnetometer",
+    "readGeomagneticField",
+    "ros2SensorRecord",
+    "ros2Imu"
+  ]
+}

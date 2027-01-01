@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:705`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L705)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:705`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L705)
 
 **Usage**
 
 ```ts
-stepSparseSolid(s, dt, options)
+stepSparseSolid(s, dt, options?)
 ```
 
 Advance a sparse solid by one time step.
@@ -39,6 +39,6 @@ function stepSparseSolid(s: SparseSolid, dt: number, options?: SparseSolidSolver
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L705`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L705)
+- Source [`functions/src/continuum/solid.ts#L705`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L705)
 
 <!-- END GENERATED -->

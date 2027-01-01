@@ -1,0 +1,48 @@
+{
+  "usage": "getHydraulicMotion(world, attachment)",
+  "definition": "`getHydraulicMotion(world, attachment)` samples the world-space pin positions, unit bore axis from pin A to pin B, signed stroke (m) relative to `referenceLength`, and axial extension speed (m/s) of a pinned hydraulic actuator with no side effects.",
+  "details": [
+    "Transforms `anchorA` and `anchorB` (2 components in 2-D, 3 in 3-D) from each body's local frame into 3-D world coordinates via `pointToWorld(bodyPose(world, body), anchor)` (`z = 0` in 2-D). `axis = (pointB - pointA) / |pointB - pointA|`, and `stroke = |pointB - pointA| - referenceLength` (positive for extension, negative for compression).",
+    "`speed = dot(axis, velocityAtPoint(world, bodyB, pointB) - velocityAtPoint(world, bodyA, pointA))` in m/s (positive when separating). Only the component of relative pin velocity along `axis` counts; transverse pin velocity contributes zero to `speed`.",
+    "Pure query: does not check whether bodies are enabled (`applyHydraulicActuator` and `stepHydraulicWorld` enforce enabled bodies) and queues no loads.",
+    "Validation errors: unknown fields on `attachment` throw `TypeError`; wrong anchor length throws `TypeError`; `bodyA === bodyB` throws `RangeError('hydraulic actuator needs two distinct bodies')`; coincident pins throw `RangeError('hydraulic actuator length must be a finite number > 0; got 0')`; non-positive `referenceLength` throws `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyHydraulicActuator, createWorld, getHydraulicMotion, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample a 2-D actuator pinned between a static base and a dynamic ram translating at 0.25 m/s along `+x`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ram = addBody(world, { type: 'dynamic', mass: 100, inertia: [50], position: [1, 0], linearVelocity: [0.25, 0] });\nconst m = getHydraulicMotion(world, { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 1 });\nassert.deepEqual(m.pointA, [0, 0, 0]);\nassert.deepEqual(m.pointB, [1, 0, 0]);\nassert.deepEqual(m.axis, [1, 0, 0]);\nassert.equal(m.stroke, 0);\nassert.equal(m.speed, 0.25);\nconsole.log(JSON.stringify(m.axis), m.stroke, m.speed);",
+      "executed": true,
+      "output": "[1,0,0] 0 0.25"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, anchors accept 3-component typed arrays, `axis` is normalized, and `stroke` is signed against `referenceLength`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ram = addBody(world, { type: 'dynamic', mass: 100, inertia: [50, 50, 50], position: [3, 4, 0], linearVelocity: [0.3, 0.4, 0] });\nconst m = getHydraulicMotion(world, { bodyA: base, bodyB: ram, anchorA: [0, 0, 0], anchorB: new Float64Array([0, 0, 0]), referenceLength: 2 });\nassert.ok(Math.abs(m.axis[0] - 0.6) < 1e-12 && Math.abs(m.axis[1] - 0.8) < 1e-12);\nassert.ok(Math.abs(m.stroke - 3) < 1e-12);\nassert.ok(Math.abs(m.speed - 0.5) < 1e-12);\nconsole.log(m.axis[0].toFixed(1), m.axis[1].toFixed(1), m.stroke, m.speed);",
+      "executed": true,
+      "output": "0.6 0.8 3 0.5000000000000001"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "One constant-velocity step advances `stroke` by `speed * dt`, and `applyHydraulicActuator` reports identical `stroke` and `speed`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ram = addBody(world, { type: 'dynamic', mass: 100, inertia: [50], position: [0.5, 0], linearVelocity: [0.3, 0] });\nconst att = { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 0.5 };\nconst m0 = getHydraulicMotion(world, att);\nstep(world, 0.01);\nconst m1 = getHydraulicMotion(world, att);\nconst out = applyHydraulicActuator(world, att, { supply: 12e6, tank: 1e5 }, { spool: 0, pressures: [6e6, 3e6] }, 0, 0.001);\nassert.ok(Math.abs((m1.stroke - m0.stroke) - 0.003) < 1e-12);\nassert.equal(out.stroke, m1.stroke);\nassert.equal(out.speed, m1.speed);\nconsole.log((m1.stroke - m0.stroke).toFixed(4), out.speed);",
+      "executed": true,
+      "output": "0.0030 0.3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Identical body handles, coincident pins, non-positive `referenceLength`, and unknown attachment keys throw.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ram = addBody(world, { type: 'dynamic', mass: 100, inertia: [50], position: [0.5, 0] });\nconst errs = [];\nfor (const att of [\n  { bodyA: base, bodyB: base, anchorA: [0, 0], anchorB: [1, 0], referenceLength: 1 },\n  { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [-0.5, 0], referenceLength: 0.5 },\n  { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0.5, 0], referenceLength: 0 },\n  { bodyA: base, bodyB: ram, anchorA: [0, 0], anchorB: [0.5, 0], referenceLength: 0.5, extra: 1 },\n]) {\n  try { getHydraulicMotion(world, att); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`applyHydraulicActuator`](applyHydraulicActuator.md) and [`stepHydraulicWorld`](stepHydraulicWorld.md) for consumers of this motion, [`velocityAtPoint`](velocityAtPoint.md) for point-velocity sampling, and [`trackBogieHydraulicAttachment`](trackBogieHydraulicAttachment.md) for tracked-bogie attachments.",
+  "seeAlso": [
+    "applyHydraulicActuator",
+    "stepHydraulicWorld",
+    "velocityAtPoint",
+    "trackBogieHydraulicAttachment"
+  ]
+}

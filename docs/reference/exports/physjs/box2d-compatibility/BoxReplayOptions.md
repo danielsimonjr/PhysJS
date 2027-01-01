@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-recording.ts:196`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-recording.ts#L196)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-recording.ts:196`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-recording.ts#L196)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface BoxReplayOptions
 <a id="member-wheelreplay"></a>
 - `readonly wheelReplay?: "box3d-0.1.0" | "physical"` — 'physical' applies the cached motor impulse once. Ordered Box3D replay can reproduce 0.1.0's extra impulse, which can exceed the motor torque cap.
 <a id="member-distancereplay"></a>
-- `readonly distanceReplay?: "physical" | "box2d-3.2.0"` — Reproduce Box2D 3.2.0's retained warm impulses after switching off a loaded distance spring or limit. The default clears inactive channels.
+- `readonly distanceReplay?: "box2d-3.2.0" | "physical"` — Reproduce Box2D 3.2.0's retained warm impulses after switching off a loaded distance spring or limit. The default clears inactive channels.
 <a id="member-reportjointreactions"></a>
 - `readonly reportJointReactions?: boolean` — Include native getter vectors and available planar separation and drive gauges in ordered replay joint checkpoints.
 <a id="member-reportcontactimpulses"></a>
@@ -73,7 +73,7 @@ interface BoxReplayOptions
 <a id="member-toirefinement"></a>
 - `readonly toiRefinement?: "box" | "conservative"` — Refine fast-body stops within the native tolerance band in deferred replay. In Box2D subtract the unused fraction of gravity after clipping.
 <a id="member-sensortiming"></a>
-- `readonly sensorTiming?: "box" | "frame-end" | "detection"` — Report at detection (default), frame-end or in native sensor order with deferred sweeps.
+- `readonly sensorTiming?: "box" | "detection" | "frame-end"` — Report at detection (default), frame-end or in native sensor order with deferred sweeps.
 <a id="member-sensorcallbacks"></a>
 - `readonly sensorCallbacks?: "box" | "pairs"` — 'box' evaluates frame-end overlaps independently for each sensor, including planar float witnesses, spatial leaf bounds and Box3D's 64-point limit on visiting hulls. Requires sensorTiming 'box'. The default 'pairs' mirrors both directions using full geometry.
 <a id="member-sensormissreplay"></a>
@@ -89,7 +89,7 @@ interface BoxReplayOptions
 <a id="member-sensorstate"></a>
 - `readonly sensorState?: BoxSensorState` — Native directional visitors and proxy order retained by sensorTiming 'box'.
 <a id="member-contactsubscriptions"></a>
-- `readonly contactSubscriptions?: "detection" | "creation"` — Sample solid event switches at each detection (default) or once per native contact lifetime.
+- `readonly contactSubscriptions?: "creation" | "detection"` — Sample solid event switches at each detection (default) or once per native contact lifetime.
 <a id="member-contactcallbacks"></a>
 - `readonly contactCallbacks?: "box" | "detection"` — 'box' samples the custom filter and discrete preSolve subscriptions once when allocating a solid contact. Sweeps retain the current switches. With Box contact recycling, translating ball pairs can keep empty manifolds across a short approach. Retained ball and supported chain pairs skip preSolve until a full clip. Box2D mixes those pairs at allocation and on fresh clips. Chains require box2d corners. Box3D samples material before preSolve and skips fresh round gaps. Its discrete mesh and height-field contacts mix per retained point and bypass preSolve. Use detection mode to keep a per-triangle veto. Requires ordered constraints and creation-time contact subscriptions.
 <a id="member-contactrecycling"></a>
@@ -156,6 +156,6 @@ interface BoxReplayOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-recording.ts#L196`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-recording.ts#L196)
+- Source [`functions/src/box-recording.ts#L196`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-recording.ts#L196)
 
 <!-- END GENERATED -->

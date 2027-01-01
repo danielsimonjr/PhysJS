@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:56`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/loads.ts#L56)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:56`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/loads.ts#L56)
 
 **Usage**
 
@@ -196,6 +196,6 @@ See [`applyForce`](applyForce.md) for a force at the centre of mass, [`applyForc
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/loads.ts#L56`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/loads.ts#L56)
+- Source [`functions/src/dynamics/loads.ts#L56`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/loads.ts#L56)
 
 <!-- END GENERATED -->

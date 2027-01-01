@@ -1,0 +1,47 @@
+{
+  "usage": "ros2JointState(frameId, sample)",
+  "definition": "`ros2JointState(frameId, sample)` encodes a `Ros2JointSample` (`{ time, names, position?, velocity?, effort? }`) into an encapsulated XCDR1 `sensor_msgs/msg/JointState` `Ros2Message` stamped with `frameId` and `sample.time`.",
+  "details": [
+    "`frameId` must be a valid non-empty ROS frame ID without leading `'/'` or whitespace (`RangeError('invalid ROS frame ID')`).",
+    "`sample.names` must contain distinct non-empty joint name strings; duplicate or empty names throw `RangeError('expected distinct joint names')`.",
+    "`position`, `velocity`, and `effort` are each optional `ArrayLike<number>` sequences. When omitted, an empty sequence (`length = 0`) is written; when provided, its length must equal `sample.names.length` (otherwise `RangeError('joint value count mismatch')`) and all elements must be finite `float64` values (rotary angles in radians and angular speeds in rad/s by ROS 2 convention).",
+    "Returns `{ type: 'sensor_msgs/msg/JointState', stamp, data }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2JointState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode positions, velocities, and efforts for two named joints into a `sensor_msgs/msg/JointState` message.",
+      "input": "const msg = ros2JointState('base_link', {\n  time: 1.5,\n  names: ['shoulder', 'elbow'],\n  position: [0.5, -0.25],\n  velocity: [0.1, -0.2],\n  effort: [12, 6],\n});\nassert.equal(msg.type, 'sensor_msgs/msg/JointState');\nassert.equal(msg.stamp, 1500000000n);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst lastEffort = v.getFloat64(msg.data.byteLength - 8, true);\nassert.equal(lastEffort, 6);\nconsole.log(msg.type, msg.stamp, lastEffort);",
+      "executed": true,
+      "output": "sensor_msgs/msg/JointState 1500000000n 6"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitted `velocity` and `effort` arrays are encoded as zero-length CDR sequences, and typed arrays are accepted for `position`.",
+      "input": "const msg = ros2JointState('arm', {\n  time: 0.2,\n  names: ['j1'],\n  position: new Float64Array([1.25]),\n});\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst effortLen = v.getUint32(msg.data.byteLength - 4, true);\nconst velLen = v.getUint32(msg.data.byteLength - 8, true);\nconst posVal = v.getFloat64(msg.data.byteLength - 16, true);\nassert.equal(posVal, 1.25);\nassert.equal(velLen, 0);\nassert.equal(effortLen, 0);\nconsole.log(posVal, velLen, effortLen);",
+      "executed": true,
+      "output": "1.25 0 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An empty joint list encodes four consecutive zero-length sequences (`name`, `position`, `velocity`, `effort`).",
+      "input": "const msg = ros2JointState('base', { time: 0, names: [] });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst tail = msg.data.byteLength - 16;\nconst counts = [0, 4, 8, 12].map((o) => v.getUint32(tail + o, true));\nassert.deepEqual(counts, [0, 0, 0, 0]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[0,0,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Duplicate joint names or mismatched array lengths throw a `RangeError`.",
+      "input": "let dup = false;\nlet mismatch = false;\ntry {\n  ros2JointState('base', { time: 0, names: ['j1', 'j1'] });\n} catch (err) {\n  dup = err instanceof RangeError;\n}\ntry {\n  ros2JointState('base', { time: 0, names: ['j1', 'j2'], position: [0] });\n} catch (err) {\n  mismatch = err instanceof RangeError;\n}\nassert.equal(dup, true);\nassert.equal(mismatch, true);\nconsole.log(dup, mismatch);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2Transforms`](ros2Transforms.md), [`ros2ActuatorState`](ros2ActuatorState.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "ros2Transforms",
+    "ros2ActuatorState",
+    "encodeRos2Mcap"
+  ]
+}

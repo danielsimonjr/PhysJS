@@ -8,44 +8,44 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`applyArticulatedTrackSoil`](applyArticulatedTrackSoil.md) | function | Queue the soil wrench on each actual shoe before step(). Submit all tracks on the same grid together, including any shoes detached by a brok |
-| [`applyTrackDrive`](applyTrackDrive.md) | function | Queue torque for one world step and set held pack commands. Validate the whole command first. |
-| [`applyTrackedVehicle`](applyTrackedVehicle.md) | function | Advance the belts and add loads to the rigid world once before each matching step. |
+| [`applyArticulatedTrackSoil`](applyArticulatedTrackSoil.md) | function | `applyArticulatedTrackSoil(world, soil, tracks, dt)` submits every shoe (and any band web segment) of one or more `ArticulatedTrack` instanc |
+| [`applyTrackDrive`](applyTrackDrive.md) | function | `applyTrackDrive(world, drive, input)` validates and queues one-step input drive `torque` (N m) on the carrier (or conical pinion) with equa |
+| [`applyTrackedVehicle`](applyTrackedVehicle.md) | function | `applyTrackedVehicle(world, vehicle, input, dt, soil?)` evaluates lower-run track contacts against rigid road colliders (and optional deform |
 | [`ArticulatedTrack`](ArticulatedTrack.md) | interface | Bodies and connections of an articulated track. |
 | [`ArticulatedTrackOptions`](ArticulatedTrackOptions.md) | interface | One track, mounted in the chassis frame with +Y up and +Z forward. |
 | [`ArticulatedTrackSoilReaction`](ArticulatedTrackSoilReaction.md) | interface | Soil reaction on an articulated track. |
 | [`ArticulatedTrackState`](ArticulatedTrackState.md) | interface | Measured state of an articulated track. |
-| [`createArticulatedTrack`](createArticulatedTrack.md) | function | Construct a closed chain around the driven rear sprocket and free idler. Use setJointMotor(world, track.sprocket.axle, speed, torque) to dri |
-| [`createTrackDrive`](createTrackDrive.md) | function | Build two belts, a freely rotating input and three friction packs atomically. The differential constrains twice the carrier speed to the sum |
-| [`createTrackedVehicle`](createTrackedVehicle.md) | function | Create two independent sprocket states and a detached suspension configuration. |
+| [`createArticulatedTrack`](createArticulatedTrack.md) | function | `createArticulatedTrack(world, chassis, options)` constructs a physical articulated chain of rigid shoe bodies, pin hinges (single-pin, doub |
+| [`createTrackDrive`](createTrackDrive.md) | function | `createTrackDrive(world, chassis, options)` atomically builds a pair of left and right `ArticulatedTrack` belts separated by `gauge` togethe |
+| [`createTrackedVehicle`](createTrackedVehicle.md) | function | `createTrackedVehicle(world, chassis, options)` constructs a detached continuous-belt tracked vehicle controller (`TrackedVehicle`) bound to |
 | [`DoublePinTrackOptions`](DoublePinTrackOptions.md) | interface | Double-pin track with a spanning connector or two independent outboard links. |
-| [`getArticulatedTrackState`](getArticulatedTrackState.md) | function | Read the actual motion and pin reactions. No separate track stepping is needed. |
-| [`getTrackArmState`](getTrackArmState.md) | function | Inspect the suspended wheel carrier and its optional off-axis shock. |
-| [`getTrackBogieState`](getTrackBogieState.md) | function | Motion relative to the chassis and the previous pivot reaction on the beam in world axes. |
-| [`getTrackDistanceIdlerState`](getTrackDistanceIdlerState.md) | function | Read the geometry and world reactions of the prescribed idler linkage. |
-| [`getTrackDriveState`](getTrackDriveState.md) | function | Sample live shaft speeds and signed reactions from the last completed solve. |
-| [`getTrackIdlerState`](getTrackIdlerState.md) | function | Read the independent guide, wheel bearing and spring-damper loads. |
-| [`getTrackSuspensionState`](getTrackSuspensionState.md) | function | Read the suspension joint for a wheel in the world. |
-| [`measureTrackDrive`](measureTrackDrive.md) | function | Measure one drive from the postSolve records of an ordinary world step. Call once per drive after advancing a world which contains multiple  |
+| [`getArticulatedTrackState`](getArticulatedTrackState.md) | function | `getArticulatedTrackState(world, track)` reads live sprocket `angularVelocity` (rad/s), `driveTorque` (N m), mean belt `speed` (m/s), per-pi |
+| [`getTrackArmState`](getTrackArmState.md) | function | `getTrackArmState(world, arm)` reads the relative rotation `angle` (rad), angular `speed` (rad/s), world pivot `force`/`torque`, torsion-bar |
+| [`getTrackBogieState`](getTrackBogieState.md) | function | `getTrackBogieState(world, bogie)` reads the relative pitch `angle` (rad), pitch `speed` (rad/s), world pivot `force`/`torque`, and optional |
+| [`getTrackDistanceIdlerState`](getTrackDistanceIdlerState.md) | function | `getTrackDistanceIdlerState(world, idler)` reads the live carrier pitch `angle` (rad), pitch `speed` (rad/s), idler `spinSpeed` (rad/s), wor |
+| [`getTrackDriveState`](getTrackDriveState.md) | function | `getTrackDriveState(world, drive)` reads live planetary `differential` state, optional `conical` gearset speeds/torques/housing reaction, `l |
+| [`getTrackIdlerState`](getTrackIdlerState.md) | function | `getTrackIdlerState(world, idler)` reads the live guide `travel` (m), `speed` (m/s), idler `spinSpeed` (rad/s), guide reactions (`force`, `t |
+| [`getTrackSuspensionState`](getTrackSuspensionState.md) | function | `getTrackSuspensionState(world, wheel)` reads the live suspension travel (m), travel speed (m/s), wheel `spinSpeed` (rad/s), `preload` (N),  |
+| [`measureTrackDrive`](measureTrackDrive.md) | function | `measureTrackDrive(world, drive, terrain, contacts, dt)` aggregates post-solve shoe-to-terrain contact impulses (`SolvedContact[]`) from an  |
 | [`RoutedTrackDriveOptions`](RoutedTrackDriveOptions.md) | interface | Separate measured pin routes, roller stations and wheel mass properties for each belt. Track centre now locates the midpoint of the two spro |
 | [`RoutedTrackOptions`](RoutedTrackOptions.md) | type | *Unverified: no doc comment* |
-| [`setTrackArmPreload`](setTrackArmPreload.md) | function | Change the torsion-bar preload without moving the carrier or changing its speed. |
-| [`setTrackBogiePreload`](setTrackBogiePreload.md) | function | Adjust the spring loads at the assembled pose without moving the pivot. Force acts downward (N), signed torque about chassis +X (N m). |
-| [`setTrackIdlerDistance`](setTrackIdlerDistance.md) | function | Begin a constant-rate motion from the actual separation, then hold the final length. |
-| [`setTrackIdlerPreload`](setTrackIdlerPreload.md) | function | Set the signed axial spring force at the assembled length, preserving the current motion. |
-| [`setTrackPreload`](setTrackPreload.md) | function | Set the outward spring force at zero travel (N), preserving the current pose and velocity. |
-| [`stepTrackDrive`](stepTrackDrive.md) | function | Queue torque, modulate brakes, load the drawbar and advance the whole world once. Commit the trial only after all contact telemetry has been |
+| [`setTrackArmPreload`](setTrackArmPreload.md) | function | `setTrackArmPreload(world, arm, torque)` updates the torsion-bar preload torque (N m) at the assembled angle on an independent road-wheel `T |
+| [`setTrackBogiePreload`](setTrackBogiePreload.md) | function | `setTrackBogiePreload(world, bogie, input)` adjusts the vertical heave preload `force` (N, downward) and/or pitch torsion preload `torque` ( |
+| [`setTrackIdlerDistance`](setTrackIdlerDistance.md) | function | `setTrackIdlerDistance(world, idler, distance, duration)` commands a constant-rate ramp on a `TrackDistanceIdler` actuator from its current  |
+| [`setTrackIdlerPreload`](setTrackIdlerPreload.md) | function | `setTrackIdlerPreload(world, idler, preload)` updates the signed axial spring preload force (N) at the assembled tensioner length on a guide |
+| [`setTrackPreload`](setTrackPreload.md) | function | `setTrackPreload(world, wheel, preload)` updates the outward spring preload force (N) at zero travel for a spring-mounted `TrackWheel` (road |
+| [`stepTrackDrive`](stepTrackDrive.md) | function | `stepTrackDrive(world, drive, input, dt, options)` atomically applies `input` (and an optional chassis `drawbar` load), advances `world` by  |
 | [`TrackArm`](TrackArm.md) | interface | *Unverified: no doc comment* |
 | [`TrackArmOptions`](TrackArmOptions.md) | interface | All offsets are from the assembled road wheel centre, in chassis axes. |
 | [`TrackArmState`](TrackArmState.md) | interface | *Unverified: no doc comment* |
 | [`TrackBand`](TrackBand.md) | interface | Web bodies follow each shoe in belt order, including the closing web. |
 | [`TrackBandOptions`](TrackBandOptions.md) | interface | Compliant belt between neighboring tread bodies, sharing their backing thickness. |
 | [`TrackBogie`](TrackBogie.md) | interface | Pivoting support for a pair of track wheels. |
-| [`trackBogieHydraulicAttachment`](trackBogieHydraulicAttachment.md) | function | Fit a vertical hydraulic strut to a sprung walking beam. The fixed pin is referenceLength metres above the unloaded pivot. The moving pin is |
+| [`trackBogieHydraulicAttachment`](trackBogieHydraulicAttachment.md) | function | `trackBogieHydraulicAttachment(world, bogie, referenceLength)` builds a `HydraulicAttachment` connecting a sprung walking-beam `TrackBogie`  |
 | [`TrackBogieOptions`](TrackBogieOptions.md) | interface | A walking beam connects two consecutive road wheels to a shared chassis pivot. |
 | [`TrackBogieState`](TrackBogieState.md) | interface | Measured pivot motion and the last reaction on the beam. |
 | [`TrackContact`](TrackContact.md) | interface | Contact of a track with the terrain. |
-| [`trackDifferential`](trackDifferential.md) | function | Compute one analytical limited-slip split with no history or implied brake. |
+| [`trackDifferential`](trackDifferential.md) | function | `trackDifferential(input)` evaluates one analytical speed-sensitive limited-slip torque split and skid-steering modulation across left and r |
 | [`TrackDifferentialInput`](TrackDifferentialInput.md) | interface | *Unverified: no doc comment* |
 | [`TrackDifferentialTelemetry`](TrackDifferentialTelemetry.md) | interface | *Unverified: no doc comment* |
 | [`TrackDistanceIdler`](TrackDistanceIdler.md) | interface | *Unverified: no doc comment* |
@@ -71,7 +71,7 @@
 | [`TrackPinState`](TrackPinState.md) | interface | State of a joint between track links. |
 | [`TrackRoute`](TrackRoute.md) | interface | Coordinates are [Y,Z] in metres from the sprocket centre in chassis axes. |
 | [`TrackShoePose`](TrackShoePose.md) | interface | Pose of an individual track shoe. |
-| [`trackShoePoses`](trackShoePoses.md) | function | Labelled shoe centres along two straight runs and two semicircular wraps. |
+| [`trackShoePoses`](trackShoePoses.md) | function | `trackShoePoses(vehicle, side)` computes the chassis-local unloaded `{ index, position, tangent, normal }` of every shoe (`0 .. shoeCount -  |
 | [`TrackSide`](TrackSide.md) | type | Side of a tracked vehicle. |
 | [`TrackSprocketState`](TrackSprocketState.md) | interface | *Unverified: no doc comment* |
 | [`TrackState`](TrackState.md) | interface | State of one track. |

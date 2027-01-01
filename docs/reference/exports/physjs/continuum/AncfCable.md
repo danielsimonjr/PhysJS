@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:158`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable.ts#L158)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:177`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-cable.ts#L177)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface AncfCable
 ```
 
-Cubic cable with consistent inertia. State vectors have six entries per node, ordered position xyz then slope xyz.
+Cubic cable with consistent inertia. State vectors have six entries per node (position xyz, slope xyz), or seven (plus twist angle) when torsion is enabled.
 
 ## Import
 
@@ -34,6 +34,8 @@ interface AncfCable
 
 <a id="member-type"></a>
 - `readonly type: "ancf-cable"` — *Unverified: no doc comment*
+<a id="member-dofspernode"></a>
+- `readonly dofsPerNode: 6 | 7` — Number of coordinates per node: 6 (centerline only) or 7 (with nodal twist).
 <a id="member-springs"></a>
 - `readonly springs?: readonly CableSpringData[]` — *Unverified: no doc comment*
 <a id="member-hinges"></a>
@@ -53,7 +55,7 @@ interface AncfCable
 <a id="member-initialbalance"></a>
 - `readonly initialBalance?: { readonly force: Float64Array; readonly energy: number; }` — Initial force and energy of elements using the Chrono 10 reference.
 <a id="member-massmatrix"></a>
-- `readonly massMatrix: CsrMatrix` — Full generalized inertia when massModel is consistent, including constrained rows and curvature coupling.
+- `readonly massMatrix: CsrMatrix` — *Unverified: no doc comment*
 <a id="member-mass"></a>
 - `readonly mass: Float64Array<ArrayBufferLike>` — Diagonal of the consistent matrix. Includes both positions and slopes.
 <a id="member-totalmass"></a>
@@ -62,32 +64,32 @@ interface AncfCable
 - `readonly previousLoad: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-prescribed"></a>
 - `readonly prescribed: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
-<a id="member-velocity"></a>
-- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-free"></a>
 - `readonly free: readonly number[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping: number` — *Unverified: no doc comment*
-<a id="member-time"></a>
-- `time: number` — *Unverified: no doc comment*
 <a id="member-rest"></a>
 - `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-load"></a>
 - `readonly load: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-displacement"></a>
 - `readonly displacement: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-velocity"></a>
+- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-reaction"></a>
 - `readonly reaction: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-time"></a>
+- `time: number` — *Unverified: no doc comment*
 
 ## See Also
 
-[`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`AncfCableReference`](AncfCableReference.md) · [`ancfCableResponse`](ancfCableResponse.md)
+[`AncfCableElement`](AncfCableElement.md) · [`AncfCableNode`](AncfCableNode.md) · [`AncfCableOptions`](AncfCableOptions.md) · [`ancfCablePointLoad`](ancfCablePointLoad.md) · [`ancfCablePointTorque`](ancfCablePointTorque.md) · [`AncfCableReference`](AncfCableReference.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable.ts#L158`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-cable.ts#L158)
+- Source [`functions/src/continuum/ancf-cable.ts#L177`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-cable.ts#L177)
 
 <!-- END GENERATED -->

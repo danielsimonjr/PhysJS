@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L35)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/body-types.ts#L35)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 type BodyTypeName
 ```
 
-A body type name: one of {@link BODY_TYPES}.
+A body type name: one of BODY_TYPES.
 
 ## Import
 
@@ -39,6 +39,6 @@ type BodyTypeName = (typeof BODY_TYPES)[number]['name'];
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-types.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L35)
+- Source [`core/src/catalog/body-types.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/catalog/body-types.ts#L35)
 
 <!-- END GENERATED -->

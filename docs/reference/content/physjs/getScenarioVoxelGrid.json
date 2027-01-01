@@ -1,0 +1,48 @@
+{
+  "usage": "getScenarioVoxelGrid(scene, instance, id)",
+  "definition": "`getScenarioVoxelGrid(scene, instance, id)` resolves the live `VoxelGridHandle` for a named voxel grid `id` declared on `instance` in `scene`, throwing a `RangeError` if the instance, grid name, or live grid binding is missing or stale.",
+  "details": [
+    "Looks up `instance` in `scene.bodies` and then `id` in `scene.voxelGrids.get(instance)`. Throws a `RangeError` if the instance is unknown (`unknown instance reference`) or has no voxel grid named `id` (`unknown voxel grid`).",
+    "Verifies that `scene.world.colliders.voxels?.byHandle.get(handle)?.body` still matches the instance's `BodyHandle`; if the voxel grid was removed from `scene.world` (for example with `removeVoxelGrid`), throws a `RangeError` (`stale voxel grid`).",
+    "The returned `VoxelGridHandle` remains valid across cell, neighbor, and material edits (`setVoxel`, `setVoxels`, `setVoxelGridSettings`, `combineVoxelStates`) and can be passed to `getVoxelGrid`.",
+    "Named voxel grids are instantiated per instance from `asset.voxelGrids` in `createScenario` and `loadScenario`, so separate instances of the same asset own distinct handles."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getScenarioVoxelGrid, getVoxelGrid, removeVoxelGrid, setVoxel } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Resolve a named voxel grid from a 2-D scenario and inspect its live cell count.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{\n    id: 'block',\n    body: { type: 'static' },\n    voxelGrids: [{ id: 'tiles', voxelSize: [1, 1], cells: [[0, 0], [1, 0], [2, 0]] }],\n  }],\n  instances: [{ id: 'platform', asset: 'block', position: [0, 0] }],\n});\nconst handle = getScenarioVoxelGrid(scene, 'platform', 'tiles');\nconst grid = getVoxelGrid(scene.world, handle);\nassert.equal(grid.cells.length, 3);\nconsole.log(grid.cells.length);",
+      "executed": true,
+      "output": "3"
+    },
+    {
+      "section": "Scope",
+      "description": "The handle remains valid after editing cells in place with `setVoxel`, and separate instances own independent grids.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, -9.81, 0] },\n  assets: [{\n    id: 'crate',\n    body: { type: 'static' },\n    voxelGrids: [{ id: 'core', voxelSize: [0.5, 0.5, 0.5], cells: [[0, 0, 0], [1, 0, 0]] }],\n  }],\n  instances: [\n    { id: 'a', asset: 'crate', position: [0, 0, 0] },\n    { id: 'b', asset: 'crate', position: [4, 0, 0] },\n  ],\n});\nconst ha = getScenarioVoxelGrid(scene, 'a', 'core');\nconst hb = getScenarioVoxelGrid(scene, 'b', 'core');\nassert.notEqual(ha, hb);\nsetVoxel(scene.world, ha, [0, 1, 0], true);\nconst countA = getVoxelGrid(scene.world, getScenarioVoxelGrid(scene, 'a', 'core')).cells.length;\nconst countB = getVoxelGrid(scene.world, hb).cells.length;\nassert.equal(countA, 3);\nassert.equal(countB, 2);\nconsole.log(countA, countB);",
+      "executed": true,
+      "output": "3 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "While live, `getScenarioVoxelGrid(scene, instance, id)` returns the exact handle stored in `scene.voxelGrids.get(instance).get(id)`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{\n    id: 'tile',\n    body: { type: 'static' },\n    voxelGrids: [{ id: 'g', voxelSize: [1, 1], cells: [[0, 0]] }],\n  }],\n  instances: [{ id: 't1', asset: 'tile' }],\n});\nconst h = getScenarioVoxelGrid(scene, 't1', 'g');\nconst raw = scene.voxelGrids.get('t1').get('g');\nassert.equal(h, raw);\nconsole.log(h === raw);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing the voxel grid from `scene.world` causes `getScenarioVoxelGrid` to throw a `RangeError` for the stale handle.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{\n    id: 'tile',\n    body: { type: 'static' },\n    voxelGrids: [{ id: 'g', voxelSize: [1, 1], cells: [[0, 0]] }],\n  }],\n  instances: [{ id: 't1', asset: 'tile' }],\n});\nconst h = getScenarioVoxelGrid(scene, 't1', 'g');\nremoveVoxelGrid(scene.world, h);\nlet stale = false;\ntry {\n  getScenarioVoxelGrid(scene, 't1', 'g');\n} catch (err) {\n  stale = err instanceof RangeError;\n}\nassert.equal(stale, true);\nconsole.log(stale);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`createScenario`](createScenario.md), [`getScenarioChain`](getScenarioChain.md), [`addVoxelGrid`](../world/addVoxelGrid.md), and [`getVoxelGrid`](../world/getVoxelGrid.md).",
+  "seeAlso": [
+    "createScenario",
+    "getScenarioChain",
+    "addVoxelGrid",
+    "getVoxelGrid"
+  ]
+}

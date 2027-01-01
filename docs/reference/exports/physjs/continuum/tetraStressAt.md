@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:693`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/structure.ts#L693)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:693`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/structure.ts#L693)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { tetraStressAt } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function tetraStressAt(s: Structure | SparseStructure, index: number, coordinates: readonly number[]): { vonMises: number; enhancement: HexaStrainResult; type: "tetra"; strain: number[][]; stress: number[][]; }
+function tetraStressAt(s: Structure | SparseStructure, index: number, coordinates: readonly number[]): { type: "tetra"; strain: number[][]; stress: number[][]; enhancement?: HexaStrainResult; vonMises: number; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function tetraStressAt(s: Structure | SparseStructure, index: number, coordinate
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/structure.ts#L693`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/structure.ts#L693)
+- Source [`functions/src/continuum/structure.ts#L693`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/structure.ts#L693)
 
 <!-- END GENERATED -->

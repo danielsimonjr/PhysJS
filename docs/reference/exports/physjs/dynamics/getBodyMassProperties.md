@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/mass-properties.ts#L49)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/mass-properties.ts#L52)
 
 **Usage**
 
@@ -29,7 +29,10 @@ import { getBodyMassProperties } from '@danielsimonjr/physjs';
 - `effectiveInverseMass` has one entry for each world axis. A locked translation axis gives 0.
 - `effectiveWorldInverseInertia` is `R I^-1 R^T` as rows of a symmetric matrix, with zero rows and columns for locked rotation axes. In 2-D it is a 1 x 1 matrix.
 - `effectiveAngularInertia` is the pseudoinverse of that matrix, in kg m^2. A direction without response gives 0, not `Infinity`.
-- `rawInertiaTensor` is the authored 3 x 3 tensor in body coordinates, made symmetric, as rows. It is there only in 3-D, after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. In all other cases the property is absent.
+- In 3-D, `rawInertiaTensor` is the optional symmetric tensor in body coordinates, given as rows. An authored full tensor or a moment vector with a zero or infinite moment can supply this property.
+- When you supply three principal moments to `setMassProperties`, the existing mass-frame orientation stays. The moments use its axes.
+- If the mass frame is turned and a moment is `Infinity`, there is no finite matrix in body coordinates. The `rawInertiaTensor` property is absent. With aligned frames, the raw diagonal can include `Infinity`.
+- When Box replay applies a recorded mass command, the command clears the earlier `rawInertiaTensor`.
 - `setBodyType` with a new type, `removeBody` and each mass computation from the colliders clear `rawInertiaTensor`. A later `setMassProperties` replaces or clears it.
 - The record is a copy of the current state. The function does not change the world. Contacts and joints are not included.
 - A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`.
@@ -233,6 +236,6 @@ See [`BodyMassProperties`](BodyMassProperties.md) for the record, [`effectiveMas
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/mass-properties.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/mass-properties.ts#L49)
+- Source [`functions/src/dynamics/mass-properties.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/mass-properties.ts#L52)
 
 <!-- END GENERATED -->

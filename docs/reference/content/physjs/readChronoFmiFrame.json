@@ -1,0 +1,49 @@
+{
+  "usage": "readChronoFmiFrame(session, name)",
+  "definition": "`readChronoFmiFrame(session, name)` reads the 7 scalar pose variables of a Chrono `ChFrame` or `ChCoordsys` port from `session` and returns `{ position, rotation }` with the quaternion sign preserved.",
+  "details": [
+    "Reads strictly through `session.real(key)` in order: `<name>.pos.x`, `.y`, `.z` (m) followed by `<name>.rot.e0`, `.e1`, `.e2`, `.e3` (dimensionless scalar-first unit quaternion `[w, x, y, z]`, `[cos(theta/2), sin(theta/2) * axis]` in radians). Any object implementing `{ real(name: string): number }` works, including sessions from `startFmi3`, `startFmi2`, and `startFmi3ModelExchange`.",
+    "Ignores any `.pos_dt` or `.rot_dt` keys; use `readChronoFmiMovingFrame` when linear and angular velocities are also needed.",
+    "The read quaternion is checked for length 4, finiteness, and norm within `1e-6` of `1` (`RangeError('expected a unit FMI frame rotation')` otherwise), then normalized via `quaternionNormalize` while keeping the reported sign (`[-1, 0, 0, 0]` stays `[-1, 0, 0, 0]`).",
+    "Validation order: `TypeError('invalid FMI field name')` for an invalid `name` before reading; `RangeError('non-finite FMI frame component')` if `position` or `rotation` contains a non-finite number (position is read and checked before rotation). An FMI session's `real` throws first for an unknown variable (`RangeError('unknown FMI variable <name>')`) or a non-finite value (`RangeError('non-finite FMI output <name>')`), so the frame error applies to custom readers."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFmiFrameValues, readChronoFmiFrame, readChronoFmiMovingFrame } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read back a packed pose and verify that the negative quaternion sign is preserved.",
+      "input": "const values = chronoFmiFrameValues('hub', { position: [1, 2, 3], rotation: [-1, 0, 0, 0] });\nconst frame = readChronoFmiFrame({ real: (key) => values[key] }, 'hub');\nassert.deepEqual(frame.position, [1, 2, 3]);\nassert.deepEqual(frame.rotation, [-1, 0, 0, 0]);\nconsole.log(JSON.stringify(frame));",
+      "executed": true,
+      "output": "{\"position\":[1,2,3],\"rotation\":[-1,0,0,0]}"
+    },
+    {
+      "section": "Scope",
+      "description": "Reading a moving frame's record consumes only the 7 pose keys and leaves velocity keys untouched.",
+      "input": "const values = chronoFmiFrameValues('hub', {\n  position: [1, 2, 3],\n  rotation: [0.5, 0.5, 0.5, 0.5],\n  linearVelocity: [4, 5, 6],\n  angularVelocity: [0, 0, 7],\n});\nconst seen = [];\nconst frame = readChronoFmiFrame({ real: (key) => { seen.push(key); return values[key]; } }, 'hub');\nassert.equal(seen.length, 7);\nassert.deepEqual(frame.position, [1, 2, 3]);\nassert.deepEqual(frame.rotation, [0.5, 0.5, 0.5, 0.5]);\nconsole.log(seen.length, JSON.stringify(frame.rotation));",
+      "executed": true,
+      "output": "7 [0.5,0.5,0.5,0.5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The pose returned by `readChronoFmiFrame` matches the `{ position, rotation }` portion of `readChronoFmiMovingFrame`.",
+      "input": "const values = chronoFmiFrameValues('hub', {\n  position: [1, 2, 3],\n  rotation: [1, 0, 0, 0],\n  linearVelocity: [0, 0, 0],\n  angularVelocity: [0, 0, 4],\n});\nconst reader = { real: (key) => values[key] };\nconst pose = readChronoFmiFrame(reader, 'hub');\nconst moving = readChronoFmiMovingFrame(reader, 'hub');\nassert.deepEqual(pose, { position: moving.position, rotation: moving.rotation });\nassert.deepEqual(moving.angularVelocity, [0, 0, 4]);\nconsole.log(JSON.stringify(pose.position), JSON.stringify(moving.angularVelocity));",
+      "executed": true,
+      "output": "[1,2,3] [0,0,4]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-unit quaternions, non-finite scalars, and blank port names throw descriptive errors.",
+      "input": "const errs = [];\nconst cases = [\n  () => readChronoFmiFrame({ real: (k) => (k === 'a.rot.e0' ? 2 : 0) }, 'a'),\n  () => readChronoFmiFrame({ real: () => NaN }, 'a'),\n  () => readChronoFmiFrame({ real: () => 0 }, '   '),\n];\nfor (const fn of cases) {\n  try {\n    fn();\n  } catch (err) {\n    errs.push(err.name + ': ' + err.message);\n  }\n}\nassert.deepEqual(errs, [\n  'RangeError: expected a unit FMI frame rotation',\n  'RangeError: non-finite FMI frame component',\n  'TypeError: invalid FMI field name',\n]);\nconsole.log(errs.length, errs[0]);",
+      "executed": true,
+      "output": "3 RangeError: expected a unit FMI frame rotation"
+    }
+  ],
+  "seeAlsoText": "See [`chronoFmiFrameValues`](chronoFmiFrameValues.md) for the inverse packer, [`readChronoFmiMovingFrame`](readChronoFmiMovingFrame.md) to also read linear and angular velocities, and [`fmiBodyFrame`](fmiBodyFrame.md) to sample a world body.",
+  "seeAlso": [
+    "chronoFmiFrameValues",
+    "readChronoFmiMovingFrame",
+    "fmiBodyFrame",
+    "chronoFmiVector",
+    "chronoFmiQuaternion"
+  ]
+}

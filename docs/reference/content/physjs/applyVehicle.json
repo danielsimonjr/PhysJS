@@ -1,0 +1,48 @@
+{
+  "usage": "applyVehicle(world, vehicle, input, dt, soil?)",
+  "definition": "`applyVehicle(world, vehicle, input, dt, soil?)` evaluates suspension contact, tire forces, steering, braking, and powertrain/driveline loads for one fixed timestep `dt`, queues the resulting body loads onto the world before `step(world, dt)`, and returns `VehicleTelemetry`.",
+  "details": [
+    "Requires an enabled dynamic 3-D chassis and intact, enabled physical carriers when `vehicle.struts` or `vehicle.rockerBogie` is present. Supplying `soil` requires physical suspension or rocker-bogie carriers.",
+    "`input` accepts `throttle` in `[0, 1]`, `brake` in `[0, 1]`, `steering` in `[-1, 1]` (positive steers toward chassis `+X`), `gear` (`\"auto\"` when a mapped powertrain or shaft drive exists, or integer in `[-1, gears.length]`), and optional `steeringMode`. Other keys are accepted only when the configuration uses them: `clutch` (mapped powertrain, or a shaft-drive converter with lockup), `starter`/`ignition` (`shaftDrive`), `differentialLocks` (`shaftDrive` with a driveline), and `nextSteering` (`spinTransport` without a physical rack).",
+    "Raycasts or evaluates physical carrier / tire contact against road colliders (and/or deformable `soil`), updates inertial wheel speeds/angles and powertrain/driveline state, and queues equal-and-opposite contact/reaction loads atomically.",
+    "Throws `RangeError` for out-of-range controls (`throttle`/`brake` outside `[0, 1]`, `|steering| > 1`, unavailable gear, `\"auto\"` without powertrain/shaftDrive, non-positive `dt`, or disabled chassis/carriers) and `TypeError` for unknown input keys."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyVehicle, createVehicle, createWorld, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Place a vehicle over a flat static road. Call `applyVehicle` before `step` and verify that all four wheels contact the road and the chassis moves forward.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 0.72, 0] });\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nconst tel = applyVehicle(world, vehicle, { throttle: 0.6, brake: 0, steering: 0, gear: 1 }, 0.02);\nstep(world, 0.02);\nconst vz = getLinearVelocity(world, chassis)[2];\nconst contacts = tel.wheels.filter((wheel) => wheel.contact !== undefined).length;\nassert.equal(contacts, 4);\nassert.ok(vz > 0);\nconsole.log(contacts, vz > 0);",
+      "executed": true,
+      "output": "4 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Steer right (`steering: 0.5`) and apply braking (`brake: 0.5`) while reading Ackermann front wheel steer angles from telemetry.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, {\n  type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600],\n  position: [0, 0.72, 0], linearVelocity: [0, 0, 10]\n});\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nconst tel = applyVehicle(world, vehicle, { throttle: 0, brake: 0.5, steering: 0.5, gear: 1 }, 0.02);\nstep(world, 0.02);\nconst vz = getLinearVelocity(world, chassis)[2];\nassert.ok(tel.wheels[0].steering > 0 && tel.wheels[1].steering > tel.wheels[0].steering);\nassert.ok(vz < 10);\nconsole.log(tel.wheels[1].steering > tel.wheels[0].steering, vz < 10);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Select neutral (`gear: 0`) on a vehicle with the default driveline. Verify a zero drive ratio, zero drive torque at each wheel, and no forward motion.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 0.72, 0] });\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nconst tel = applyVehicle(world, vehicle, { throttle: 1, brake: 0, steering: 0, gear: 0 }, 0.02);\nstep(world, 0.02);\nconst vz = getLinearVelocity(world, chassis)[2];\nassert.equal(tel.ratio, 0);\nfor (const wheel of tel.wheels) assert.equal(wheel.driveTorque, 0);\nassert.ok(Math.abs(vz) < 1e-12);\nconsole.log(tel.ratio, Math.abs(vz) < 1e-12);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Requesting `gear: \"auto\"` without a mapped powertrain or shaft drive, steering outside `[-1, 1]`, or passing unknown keys throws.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nconst errs = [];\nfor (const inp of [\n  { throttle: 0, brake: 0, steering: 0, gear: 'auto' },\n  { throttle: 0, brake: 0, steering: 1.5, gear: 1 },\n  { throttle: 0, brake: 0, steering: 0, gear: 1, turbo: true }\n]) {\n  try { applyVehicle(world, vehicle, inp, 0.02); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createVehicle`](createVehicle.md) to construct the vehicle, [`getVehicleState`](getVehicleState.md) to read inertial wheel states, and [`getVehicleSuspensionState`](getVehicleSuspensionState.md) for physical suspension readback.",
+  "seeAlso": [
+    "createVehicle",
+    "getVehicleState",
+    "getVehicleSuspensionState",
+    "getVehicleSteeringState"
+  ]
+}

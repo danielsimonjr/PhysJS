@@ -37,6 +37,7 @@ export interface BoxHitEvent extends BoxContactEndpoints {
 function priority(c: ColliderRecord, filter?: BoxShapeFilter) {
   if (filter?.compound) return 5;
   switch (c.shape.type) {
+    case 'segment':
     case 'segment2d':
     case 'triangle':
       return 4;

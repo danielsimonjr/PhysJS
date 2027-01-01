@@ -23,6 +23,7 @@
     "tools:deps": "bun run docs:map",
     "tools:deps:full": "bun run tools:deps",
     "docs:site": "bun scripts/generate-site.mjs",
+    "docs:api": "repo-tools api .",
     "test": "bun run check:wasm && turbo run test && bun run test:types && vitest run",
     "test:types": "tsc -p tests/tsconfig.consumer.json && tsc -p tests/tsconfig.consumer.json --module preserve --moduleResolution bundler",
     "typecheck": "turbo run typecheck",
@@ -34,7 +35,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
-    "@danielsimonjr/repo-tools": "2.17.0",
+    "@danielsimonjr/repo-tools": "2.18.1",
     "@types/bun": "^1.4.2",
     "@types/node": "^26.4.0",
     "assemblyscript": "0.28.21",
@@ -43,6 +44,7 @@
     "tsdown": "^0.23.0",
     "turbo": "^2.10.12",
     "typescript": "^7.0.2",
+    "typescript-api": "npm:typescript@7.1.2",
     "vitest": "^5.0.0"
   },
   "repository": {

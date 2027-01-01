@@ -1,0 +1,47 @@
+{
+  "usage": "stepMultibodyScenes(scenes, dt, options?)",
+  "definition": "`stepMultibodyScenes(scenes, dt, options?)` advances one or more `MultibodySceneEntry` mechanisms sharing a common `world` together in one atomic step, supporting cross-mechanism `joints`, a shared `shaftNetwork`, `continuous` swept impacts, and `coupleRigidBodies`, returning `MultibodySceneContact[]`.",
+  "details": [
+    "Requires a non-empty array `scenes` (`TypeError` otherwise). All entries must share one `world` (`RangeError` otherwise). Each entry can carry its own `efforts` and `selfCollision`.",
+    "`options` supports `iterations`, `rigidStepper`, `joints` (`MultibodySceneJoint[]`), `shaftNetwork` (`MultibodyShaftNetwork`), `coupleRigidBodies`, and `continuous`.",
+    "Returned `MultibodySceneContact` records add `sceneA` and `sceneB` indices to disambiguate link IDs across mechanisms (`undefined` for ordinary rigid bodies)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createWorld, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance two independent multibody mechanisms in one shared world with per-scene generalized efforts. The second hinge has inertia 1.25 kg·m² about its axis, including the contribution from its 0.5 m COM offset.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst contacts = stepMultibodyScenes([\n  { ...sc1, efforts: [2] },\n  { ...sc2, efforts: [-3] }\n], 0.1);\nassert.equal(contacts.length, 0);\nassert.equal(m1.time, 0.1);\nassert.equal(m2.time, 0.1);\nassert.ok(Math.abs(m2.velocity[0] - (-0.24)) < 1e-9);\nconsole.log(m1.time, m2.time, Number(m2.velocity[0].toFixed(2)));",
+      "executed": true,
+      "output": "0.1 0.1 -0.24"
+    },
+    {
+      "section": "Scope",
+      "description": "Set the shared solver's iteration count in the options.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst contacts = stepMultibodyScenes([sc1, sc2], 0.05, { iterations: 8 });\nassert.equal(contacts.length, 0);\nassert.equal(world.time, 0.05);\nconsole.log(contacts.length, world.time);",
+      "executed": true,
+      "output": "0 0.05"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Advances all mechanisms and the shared world to the exact same `time`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nstepMultibodyScenes([sc1, sc2], 0.04);\nassert.equal(world.time, 0.04);\nassert.equal(m1.time, world.time);\nassert.equal(m2.time, world.time);\nconsole.log(m1.time, m2.time, world.time);",
+      "executed": true,
+      "output": "0.04 0.04 0.04"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty `scenes` array or unknown option key throws `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst errs = [];\nfor (const fn of [\n  () => stepMultibodyScenes([], 0.05),\n  () => stepMultibodyScenes([sc1], 0.05, { bogus: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodySceneJoint`](createMultibodySceneJoint.md), [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md), and [`snapshotMultibodyScenes`](snapshotMultibodyScenes.md).",
+  "seeAlso": [
+    "createMultibodySceneJoint",
+    "createMultibodyShaftNetwork",
+    "snapshotMultibodyScenes",
+    "stepMultibodyScene"
+  ]
+}

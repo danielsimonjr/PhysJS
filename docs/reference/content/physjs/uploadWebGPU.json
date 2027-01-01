@@ -1,0 +1,47 @@
+{
+  "usage": "uploadWebGPU(queue, buffer, poses)",
+  "definition": "`uploadWebGPU(queue, buffer, poses)` writes a packed `PoseBuffer` into a WebGPU destination buffer at byte offset `0` via `queue.writeBuffer(buffer, 0, poses)`.",
+  "details": [
+    "`queue` is any object providing `writeBuffer(buffer, offset, data)` (such as `GPUQueue`), and `buffer` is the destination buffer handle (such as `GPUBuffer`, generic type `T`).",
+    "`poses` is a `PoseBuffer` (`Float32Array<ArrayBuffer>`) produced by `packPoses` or `receivePoses` (8 float32 values per body: `[px, py, pz, 1, qx, qy, qz, qw]`).",
+    "The destination `GPUBuffer` must be created with `GPUBufferUsage.COPY_DST` and at least `poses.byteLength` bytes of capacity.",
+    "`uploadWebGPU` is a thin pass-through that does not validate `poses` or return a value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, packPoses, uploadWebGPU } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Write a packed single-body pose buffer to a mock WebGPU queue and verify buffer identity, offset `0`, and 32-byte payload.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b = addBody(world, { type: 'static', position: [1, 2, 3] });\nconst poses = packPoses(world, [b]);\nconst gpuBuffer = { label: 'poses', size: 64 };\nconst calls = [];\nconst queue = {\n  writeBuffer: (buffer, offset, data) => calls.push({ buffer, offset, bytes: data.byteLength, data }),\n};\nuploadWebGPU(queue, gpuBuffer, poses);\nassert.equal(calls.length, 1);\nassert.equal(calls[0].buffer, gpuBuffer);\nassert.equal(calls[0].offset, 0);\nassert.equal(calls[0].bytes, 32);\nassert.equal(calls[0].data, poses);\nconsole.log(calls[0].buffer.label, calls[0].offset, calls[0].bytes);",
+      "executed": true,
+      "output": "poses 0 32"
+    },
+    {
+      "section": "Scope",
+      "description": "Upload 3 packed bodies (96 bytes) into a generic buffer handle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst bodies = [0, 1, 2].map((x) => addBody(world, { type: 'static', position: [x, 0, 0] }));\nconst poses = packPoses(world, bodies);\nlet bytes = 0;\nconst queue = { writeBuffer: (_buf, _off, data) => { bytes = data.byteLength; } };\nuploadWebGPU(queue, { id: 1 }, poses);\nassert.equal(bytes, 96);\nconsole.log(bytes);",
+      "executed": true,
+      "output": "96"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`uploadWebGPU` forwards `buffer` and `poses` directly without cloning and returns `undefined`.",
+      "input": "const poses = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]);\nconst target = { id: 7 };\nlet seenBuf = null;\nlet seenData = null;\nconst ret = uploadWebGPU({ writeBuffer: (b, _o, d) => { seenBuf = b; seenData = d; } }, target, poses);\nassert.equal(seenBuf, target);\nassert.equal(seenData, poses);\nassert.equal(ret, undefined);\nconsole.log(seenBuf === target, seenData === poses, String(ret));",
+      "executed": true,
+      "output": "true true undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An exception thrown by the supplied `writeBuffer` (here a mock that rejects an undersized destination) propagates to the caller.",
+      "input": "const poses = new Float32Array(16);\nconst queue = {\n  writeBuffer: (buf, _o, d) => {\n    if (d.byteLength > buf.size) throw new RangeError('destination too small');\n  },\n};\nlet err = '';\ntry { uploadWebGPU(queue, { size: 32 }, poses); } catch (e) { err = e.name + ': ' + e.message; }\nassert.equal(err, 'RangeError: destination too small');\nconsole.log(err);",
+      "executed": true,
+      "output": "RangeError: destination too small"
+    }
+  ],
+  "seeAlsoText": "See [`packPoses`](packPoses.md) to build `PoseBuffer` instances, [`uploadWebGL`](uploadWebGL.md) for the WebGL counterpart, and [`PoseBuffer`](PoseBuffer.md).",
+  "seeAlso": [
+    "packPoses",
+    "uploadWebGL",
+    "PoseBuffer"
+  ]
+}

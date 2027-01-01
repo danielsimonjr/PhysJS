@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:130`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-load.ts#L130)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:130`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L130)
 
 **Usage**
 
 ```ts
-applySoftClusterForce(cluster, force, point)
+applySoftClusterForce(cluster, force, point?)
 ```
 
 Queue a world force in N for the next step, optionally at a world point.
@@ -39,6 +39,6 @@ function applySoftClusterForce(cluster: SoftCluster, force: NumericInput, point?
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-load.ts#L130`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-cluster-load.ts#L130)
+- Source [`functions/src/continuum/soft-cluster-load.ts#L130`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L130)
 
 <!-- END GENERATED -->

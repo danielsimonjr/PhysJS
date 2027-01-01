@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1262`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L1262)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1270`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/colliders.ts#L1270)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { setColliderMass } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function setColliderMass(world: World, handle: ColliderHandle, value: NonNullable<ColliderDescriptor["massOverride"]>): void
+function setColliderMass(world: World, handle: ColliderHandle, value: NonNullable<ColliderDescriptor['massOverride']>): void
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function setColliderMass(world: World, handle: ColliderHandle, value: NonNullabl
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1262`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L1262)
+- Source [`functions/src/world/colliders.ts#L1270`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/colliders.ts#L1270)
 
 <!-- END GENERATED -->

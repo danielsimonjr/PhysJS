@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:34`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-surface.ts#L34)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:34`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-surface.ts#L34)
 
 **Usage**
 
@@ -47,11 +47,11 @@ interface SoftRecoveryOptions
 <a id="member-overlapsplit"></a>
 - `readonly overlapSplit?: number` — Number of bins along each tangent axis. Default 3.
 <a id="member-pairresponse"></a>
-- `readonly pairResponse?: "rapier-normal" | "rapier-gradient" | "balanced"` — Closed soft pairs only. Rapier modes distribute a clipped patch to its vertices and can impart a net impulse. Default balanced.
+- `readonly pairResponse?: "balanced" | "rapier-gradient" | "rapier-normal"` — Closed soft pairs only. Rapier modes distribute a clipped patch to its vertices and can impart a net impulse. Default balanced.
 <a id="member-rigidresponse"></a>
-- `readonly rigidResponse?: "rapier-normal" | "rapier-gradient" | "balanced"` — Patch response for half-spaces, balls, capsules, cylinders, cones and convex polytopes. Default balanced.
+- `readonly rigidResponse?: "balanced" | "rapier-gradient" | "rapier-normal"` — Patch response for half-spaces, balls, capsules, cylinders, cones and convex polytopes. Default balanced.
 <a id="member-patchconstraints"></a>
-- `readonly patchConstraints?: "keep" | "stand-down" | "along-normal"` — Handle local contact rows that oppose a rigid pressure patch. The default suppresses those rows. Balanced recovery is unaffected.
+- `readonly patchConstraints?: "along-normal" | "keep" | "stand-down"` — Handle local contact rows that oppose a rigid pressure patch. The default suppresses those rows. Balanced recovery is unaffected.
 <a id="member-overlapconstraintpace"></a>
 - `readonly overlapConstraintPace?: number` — Scale pace for the pressure bias in keep mode. Default 1.
 <a id="member-maxpatchspeed"></a>
@@ -74,6 +74,6 @@ interface SoftRecoveryOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-surface.ts#L34`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-surface.ts#L34)
+- Source [`functions/src/continuum/soft-surface.ts#L34`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-surface.ts#L34)
 
 <!-- END GENERATED -->

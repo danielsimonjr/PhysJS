@@ -63,6 +63,7 @@ import {
   type Vec,
 } from '../collision/vector';
 import { requireSlot } from '../world/handles';
+import type { JointThresholdSample } from '../world/events';
 import { getJointCoordinate, removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
 import {
@@ -1021,13 +1022,15 @@ function enteringDamping(
 export function prepareJointRows(
   world: World,
   dt: number,
-  nsc?: NscContactOptions
+  nsc?: NscContactOptions,
+  skipJoints?: ReadonlySet<JointHandle>
 ): JointRowBuilder {
   let sampled: Map<JointHandle, PinSample> | undefined;
   for (const [handle, joint] of world.joints.byHandle) {
     const linearized = joint.pinBushing?.integration === 'linearized';
     if (
       joint.enabled === false ||
+      skipJoints?.has(handle) ||
       (!joint.servo?.sampled && !linearized) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -1062,6 +1065,7 @@ export function prepareJointRows(
       );
   }
   if (
+    !skipJoints?.size &&
     !nsc?.joints?.size &&
     !world.joints.torqueConverters?.size &&
     !slips &&
@@ -1108,7 +1112,8 @@ export function prepareJointRows(
       engines,
       gearboxes,
       sampled,
-      nsc
+      nsc,
+      skipJoints
     );
 }
 
@@ -1125,13 +1130,15 @@ function jointRows(
   engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
   gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>,
   sampled?: ReadonlyMap<JointHandle, PinSample>,
-  nsc?: NscContactOptions
+  nsc?: NscContactOptions,
+  skipJoints?: ReadonlySet<JointHandle>
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
   const broken: JointHandle[] = [];
+  const thresholdSamples: JointThresholdSample[] = [];
   const correction = deferCorrection
     ? 0
     : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
@@ -1159,6 +1166,7 @@ function jointRows(
   for (const [handle, joint] of world.joints.byHandle) {
     if (
       joint.enabled === false ||
+      skipJoints?.has(handle) ||
       !joint.mimic ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -1348,15 +1356,19 @@ function jointRows(
   for (const [handle, joint] of world.joints.byHandle) {
     if (
       joint.enabled === false ||
+      skipJoints?.has(handle) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )
       continue;
     const modes = MODES.get(joint.type)!;
     if (modes.linear === 'spring' && !joint.springModel) continue;
-    const tuning: (WeldResponse & OrderedResponse) | undefined = response?.get(handle);
+    const tuning: (WeldResponse & OrderedResponse) | undefined =
+      response?.get(handle) ??
+      (joint.constraintHertz !== undefined
+        ? { hertz: joint.constraintHertz, dampingRatio: joint.constraintDampingRatio ?? 2 }
+        : undefined);
     const ordered = tuning?.[orderedJoint];
-    if (joint.type === 'filter' && !ordered) continue;
     const a = bodyOf(joint.bodyA);
     const b = bodyOf(joint.bodyB);
     if (!takesImpulse(a) && !takesImpulse(b) && !reactions.has(handle)) {
@@ -1364,7 +1376,20 @@ function jointRows(
       continue;
     }
     if (joint.type === 'filter') {
-      ordered!.addPassive(handle, a, b);
+      if (ordered) ordered.addPassive(handle, a, b);
+      else if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
+        finish.push(() => {
+          thresholdSamples.push({
+            joint: handle,
+            bodyA: joint.bodyA,
+            bodyB: joint.bodyB,
+            ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+            ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+            force: 0,
+            torque: 0,
+          });
+        });
+      }
       continue;
     }
     const weld = tuning?.[weldPass];
@@ -1704,6 +1729,17 @@ function jointRows(
                 ) / dt,
             }
           : parts;
+      if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
+        thresholdSamples.push({
+          joint: handle,
+          bodyA: joint.bodyA,
+          bodyB: joint.bodyB,
+          ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+          ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+          force: length(totalForce),
+          torque: length(totalTorque),
+        });
+      }
       reaction(world, handle, state, totalForce, totalTorque, components, broken);
     });
   }
@@ -1711,6 +1747,7 @@ function jointRows(
   rows.push(...couplings);
   return {
     rows,
+    thresholdSamples,
     // Preserve the positional solve impulse for reaction reports. The
     // second projection removes its bias from the outgoing velocities.
     ...((relaxed.length || welds) && {
@@ -1733,12 +1770,17 @@ function jointRows(
  * torque accumulators: `F = (k (l - rest) + c dl/dt)` along the anchor line,
  * pulling the anchors together when stretched.
  */
-export function applySpringLoads(world: World): void {
+export function applySpringLoads(
+  world: World,
+  skipJoints?: ReadonlySet<JointHandle>
+): JointThresholdSample[] {
   const { fields } = world.bodies;
   const LINEAR = BODY_FIELDS.force.components;
+  const thresholdSamples: JointThresholdSample[] = [];
   for (const [handle, joint] of world.joints.byHandle) {
     if (
       joint.enabled === false ||
+      skipJoints?.has(handle) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )
@@ -1785,7 +1827,19 @@ export function applySpringLoads(world: World): void {
     const b = body(slotB);
     const [pA, pB] = anchors(joint, a, b);
     const n = unit(sub(pB, pA));
-    if (n === undefined || (!responds(world, slotA) && !responds(world, slotB))) {
+    const active = responds(world, slotA) || responds(world, slotB);
+    if (n === undefined || !active) {
+      if (active && (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined)) {
+        thresholdSamples.push({
+          joint: handle,
+          bodyA: joint.bodyA,
+          bodyB: joint.bodyB,
+          ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+          ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+          force: 0,
+          torque: 0,
+        });
+      }
       reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
@@ -1795,6 +1849,17 @@ export function applySpringLoads(world: World): void {
     const magnitude =
       joint.stiffness * (length(sub(pB, pA)) - joint.restLength) + joint.damping * speed;
     const force = scale(n, magnitude);
+    if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
+      thresholdSamples.push({
+        joint: handle,
+        bodyA: joint.bodyA,
+        bodyB: joint.bodyB,
+        ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+        ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+        force: Math.abs(magnitude),
+        torque: 0,
+      });
+    }
     reaction(world, handle, joint, neg(force), [0, 0, 0]);
     for (const [slot, f, r] of [
       [slotA, force, rA],
@@ -1808,6 +1873,7 @@ export function applySpringLoads(world: World): void {
       }
     }
   }
+  return thresholdSamples;
 }
 
 /** Joint links as body pairs, for waking: a moving body wakes the bodies jointed to it. */

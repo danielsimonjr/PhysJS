@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/step.ts#L95)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:101`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/step.ts#L101)
 
 **Usage**
 
@@ -224,6 +224,6 @@ See [`stepContinuous`](stepContinuous.md) for fast bodies, [`stepWithReports`](s
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/step.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/step.ts#L95)
+- Source [`functions/src/world/step.ts#L101`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/step.ts#L101)
 
 <!-- END GENERATED -->

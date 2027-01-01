@@ -1,0 +1,45 @@
+{
+  "usage": "stepMultibodyScene(scene, dt, options?)",
+  "definition": "`stepMultibodyScene(scene, dt, options?)` advances a single `MultibodyScene` and its surrounding rigid `world` together by `dt` seconds with impulse-level contact coupling, returning `MultibodyContact[]`.",
+  "details": [
+    "Accepts `options = { efforts?, iterations?, rigidStepper?, selfCollision?, coupleRigidBodies?, continuous? }` (rejecting unknown keys with `TypeError`).",
+    "Synchronizes proxy bodies, resolves contacts between multibody links and rigid/static bodies (plus link self-collisions, where `selfCollision` defaults to `\"nonAdjacent\"`, and coupled dynamic rigid stacks when `coupleRigidBodies` is `true`), advances both `scene.multibody` and `scene.world` atomically, and returns solved link contacts."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createMultibody, createMultibodyScene, createWorld, stepMultibodyScene } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Rest a floating-base multibody sphere on a static floor under gravity and verify ground contact.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst floor = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, floor, { shape: { type: 'box', halfExtents: [5, 0.5, 5] }, density: 1 });\nconst mb = createMultibody({\n  gravity: [0, -10, 0],\n  floatingBase: { id: 'ball', mass: 1, inertia: [0.1, 0.1, 0.1], position: [0, 0.25, 0], rotation: [1, 0, 0, 0] },\n  links: []\n});\nconst scene = createMultibodyScene(world, mb, new Map([['ball', [{ shape: { type: 'sphere', radius: 0.25 }, density: 1 }]]]));\nconst contacts = stepMultibodyScene(scene, 0.02);\nassert.ok(contacts.length > 0);\nassert.equal(mb.time, 0.02);\nassert.equal(world.time, 0.02);\nconsole.log(contacts.length > 0, mb.time, world.time);",
+      "executed": true,
+      "output": "true 0.02 0.02"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass external generalized `efforts` to drive the mechanism during the coupled step.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'arm', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }]\n});\nconst scene = createMultibodyScene(world, mb, new Map());\nconst contacts = stepMultibodyScene(scene, 0.1, { efforts: [5] });\nassert.equal(contacts.length, 0);\nassert.ok(Math.abs(mb.velocity[0] - 0.5) < 1e-12);\nconsole.log(contacts.length, Number(mb.velocity[0].toFixed(2)));",
+      "executed": true,
+      "output": "0 0.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Advances `scene.multibody.time` and `scene.world.time` in lockstep.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst scene = createMultibodyScene(world, mb, new Map());\nstepMultibodyScene(scene, 0.05);\nassert.equal(mb.time, world.time);\nconsole.log(mb.time, world.time);",
+      "executed": true,
+      "output": "0.05 0.05"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown option keys throw `TypeError`, and non-positive `dt` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mb = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] });\nconst scene = createMultibodyScene(world, mb, new Map());\nconst errs = [];\nfor (const fn of [\n  () => stepMultibodyScene(scene, 0.05, { extra: true }),\n  () => stepMultibodyScene(scene, 0)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepMultibodyScenes`](stepMultibodyScenes.md) for multiple coupled mechanisms and [`createMultibodyScene`](createMultibodyScene.md).",
+  "seeAlso": [
+    "stepMultibodyScenes",
+    "createMultibodyScene",
+    "stepMultibody"
+  ]
+}

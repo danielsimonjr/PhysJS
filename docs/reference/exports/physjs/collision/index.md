@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-140 public exports in category **Collision**.
+142 public exports in category **Collision**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -49,7 +49,7 @@
 | [`createDynamicTree`](createDynamicTree.md) | function | `createDynamicTree(padding?)` creates an incremental, height-balanced AABB tree (`DynamicTree`) that indexes changing world-frame bounds in  |
 | [`createQueryIndex`](createQueryIndex.md) | function | `createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answe |
 | [`createSimplexCache`](createSimplexCache.md) | function | `createSimplexCache()` allocates an empty warm-start cache for one convex pair: a frozen object that `shapeDistance`, `timeOfImpact`, `shape |
-| [`decomposeMesh`](decomposeMesh.md) | function | `decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source fram |
+| [`decomposeMesh`](decomposeMesh.md) | function | Convert an indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame. Each part has its own mass centre. Use the part |
 | [`decomposePolygon`](decomposePolygon.md) | function | `decomposePolygon(vertices, options?)` splits one simple polygon, with optional holes, into convex `ColliderDescriptor` pieces in the source |
 | [`DecompositionOptions`](DecompositionOptions.md) | interface | Shared controls for convex decomposition. |
 | [`DecompositionVertices`](DecompositionVertices.md) | type | Vertex data accepted by the decomposition routines. |
@@ -72,8 +72,8 @@
 | [`MotionTangents`](MotionTangents.md) | interface | Derivatives at the start and end with respect to the normalized sweep fraction. Omitted channels follow the constant-rate path. |
 | [`MotionTrajectory`](MotionTrajectory.md) | interface | Add a prescribed offset to either or both constant-rate channels. |
 | [`MotionWaypoint`](MotionWaypoint.md) | interface | A knot of a piecewise linear pivot or rotation-vector offset. Fraction zero is implicit with zero offset. Include the endpoint at one. |
-| [`MoverCastOptions`](MoverCastOptions.md) | interface | Options for {@link castMover}. |
-| [`MoverCastResult`](MoverCastResult.md) | interface | Result of {@link castMover}. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. |
+| [`MoverCastOptions`](MoverCastOptions.md) | interface | Options for castMover. |
+| [`MoverCastResult`](MoverCastResult.md) | interface | Result of castMover. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. |
 | [`MoverOptions`](MoverOptions.md) | interface | Initial orientation and query settings for a moving shape. |
 | [`MoverPlane`](MoverPlane.md) | interface | Collision plane with the body and collider that constrain motion. |
 | [`overlap`](overlap.md) | function | Colliders that overlap or touch `shape` placed at `position` with `rotation` (a `[w, x, y, z]` quaternion, normalized), in handle order. |
@@ -86,6 +86,7 @@
 | [`PointProjection`](PointProjection.md) | interface | Closest point returned by a projection. |
 | [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascend |
 | [`PolygonDecompositionOptions`](PolygonDecompositionOptions.md) | interface | Controls for splitting a polygon into convex pieces. |
+| [`polyline3d`](polyline3d.md) | function | Build zero-thickness 3-D segment collider descriptors from points in body coordinates. |
 | [`ProjectionOptions`](ProjectionOptions.md) | interface | Point projection filter and treatment of interior points. |
 | [`projectPoint`](projectPoint.md) | function | `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with |
 | [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point  |
@@ -143,6 +144,7 @@
 | [`TriangleMeshBinding`](TriangleMeshBinding.md) | interface | Fixed index triples and face handles of an attached triangle mesh. |
 | [`TriangleMeshOptions`](TriangleMeshOptions.md) | interface | Settings for an indexed 3D triangle mesh. |
 | [`validateShape`](validateShape.md) | function | `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row,  |
+| [`VhacdFillMode`](VhacdFillMode.md) | type | Select which voxels V-HACD uses when it fits convex hulls. |
 | [`visitAabb`](visitAabb.md) | function | `visitAabb(world, min, max, visitor, filter?)` calls `visitor` for each collider whose bounding box overlaps the box from `min` to `max`, un |
 | [`visitOverlaps`](visitOverlaps.md) | function | `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a |
 | [`visitPointHits`](visitPointHits.md) | function | `visitPointHits(world, point, visitor, filter?)` calls `visitor` for each collider that contains a world point, until the visitor returns `f |

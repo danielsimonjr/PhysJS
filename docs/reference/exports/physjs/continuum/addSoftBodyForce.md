@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-particle-loads.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-particle-loads.ts#L119)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-particle-loads.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-particle-loads.ts#L119)
 
 **Usage**
 
 ```ts
-addSoftBodyForce(s, force, distribution)
+addSoftBodyForce(s, force, distribution?)
 ```
 
 Add a persistent force in N, either total over mobile mass or per mobile particle.
@@ -27,7 +27,7 @@ import { addSoftBodyForce } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function addSoftBodyForce(s: SoftBody, force: NumericInput, distribution?: "total" | "per-particle"): void
+function addSoftBodyForce(s: SoftBody, force: NumericInput, distribution?: 'total' | 'per-particle'): void
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function addSoftBodyForce(s: SoftBody, force: NumericInput, distribution?: "tota
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-particle-loads.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/soft-particle-loads.ts#L119)
+- Source [`functions/src/continuum/soft-particle-loads.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-particle-loads.ts#L119)
 
 <!-- END GENERATED -->

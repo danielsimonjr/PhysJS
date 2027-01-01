@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:208`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L208)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:208`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L208)
 
 **Usage**
 
@@ -34,12 +34,12 @@ interface SparseSolidResponse
 
 <a id="member-tangent"></a>
 - `tangent: CsrMatrix` — Full Cartesian tangent in N/m, including supported axes.
-<a id="member-elements"></a>
-- `elements: SolidElementResponse[]` — *Unverified: no doc comment*
-<a id="member-internal"></a>
-- `internal: Float64Array<ArrayBufferLike>` — Internal forces in N. The energy gradient except in the Chrono cell-frame convention.
 <a id="member-elastic"></a>
 - `elastic: number` — Elastic energy in J. A diagnostic for the Chrono cell frame.
+<a id="member-internal"></a>
+- `internal: Float64Array<ArrayBufferLike>` — Internal forces in N. The energy gradient except in the Chrono cell-frame convention.
+<a id="member-elements"></a>
+- `elements: SolidElementResponse[]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -50,6 +50,6 @@ interface SparseSolidResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L208`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L208)
+- Source [`functions/src/continuum/solid.ts#L208`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L208)
 
 <!-- END GENERATED -->

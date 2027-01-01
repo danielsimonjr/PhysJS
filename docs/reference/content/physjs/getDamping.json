@@ -1,0 +1,45 @@
+{
+  "usage": "getDamping(world, body)",
+  "definition": "Read a live body's linear and angular damping coefficients in inverse seconds.",
+  "details": [
+    "The return value has `linear` and `angular` properties read from the corresponding body fields.",
+    "Each read constructs a fresh object.",
+    "Use `setDamping` to change both coefficients. The setter checks both values before writing them."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getDamping, createWorld, addBody, removeBody, setDamping } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the damping of a new body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nconst damping = getDamping(world, body);\nassert.deepEqual(damping, { linear: 0, angular: 0 });\nconsole.log(damping.linear, damping.angular);",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read independently configured linear and angular damping.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic', linearDamping: 2, angularDamping: 3 });\nconst damping = getDamping(world, body);\nassert.deepEqual(damping, { linear: 2, angular: 3 });\nconsole.log(damping.linear, damping.angular);",
+      "output": "2 3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The old read remains unchanged after setting new values.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nconst before = getDamping(world, body);\nsetDamping(world, body, 2, 3);\nconst after = getDamping(world, body);\nassert.deepEqual(before, { linear: 0, angular: 0 });\nassert.deepEqual(after, { linear: 2, angular: 3 });\nconsole.log(before.linear, before.angular, after.linear, after.angular);",
+      "output": "0 0 2 3",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed handle cannot read a later body's damping.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nremoveBody(world, body);\naddBody(world, { type: 'dynamic' });\nassert.throws(() => getDamping(world, body), RangeError);\nconsole.log('removed body rejected');",
+      "output": "removed body rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "setDamping",
+    "addBody",
+    "getGravityScale"
+  ]
+}

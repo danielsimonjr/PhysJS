@@ -1,0 +1,46 @@
+{
+  "usage": "hydraulicHoseProperties(options)",
+  "definition": "`hydraulicHoseProperties(options)` computes the lumped acoustic and section parameters of a uniform hydraulic delivery hose: wave speed, characteristic impedance, one-way transit time, and per-section compliance, inertance, resistance, and inlet compliance.",
+  "details": [
+    "`options` requires strictly positive `length` (m), strictly positive `diameter` (m), and integer `sections` in `[1, 65536]` (`RangeError('expected 1 to 65536 hose sections')`). Optional positive `density` defaults to `850` kg/m^3, non-negative `viscosity` defaults to `0` Pa.s, positive effective `bulk` modulus defaults to `1.5e9` Pa, and non-negative `inletVolume` defaults to `0` m^3. Unknown keys throw `TypeError`.",
+    "With `dx = length / sections` and cross-sectional area `A = pi * (diameter / 2)^2`: `waveSpeed = sqrt(bulk / density)` (m/s), `impedance = density * waveSpeed / A` (Pa.s/m^3), `transitTime = length / waveSpeed` (s), `compliance = A * dx / bulk` (m^3/Pa), `inertance = density * dx / A` (Pa.s^2/m^3), `resistance = 8 * pi * viscosity * dx / A^2` (Pa.s/m^3, Hagen-Poiseuille laminar resistance), and `inletCompliance = inletVolume / bulk + 0.5 * compliance` (m^3/Pa).",
+    "Pure function over plain options; used internally by `stepHydraulicNetwork` and `stepHydraulicWorld` when a `HydraulicRailOptions.hose` is configured."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { hydraulicHoseProperties } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute wave speed, transit time, impedance, and section constants for a 2 m, 10 mm bore hose split into 4 sections with default oil properties.",
+      "input": "const p = hydraulicHoseProperties({ length: 2, diameter: 0.01, sections: 4 });\nconst expectedC = Math.sqrt(1.5e9 / 850);\nassert.ok(Math.abs(p.waveSpeed - expectedC) < 1e-9);\nassert.ok(Math.abs(p.transitTime - 2 / expectedC) < 1e-12);\nassert.equal(p.resistance, 0);\nassert.ok(Math.abs(p.inletCompliance - 0.5 * p.compliance) < 1e-24);\nconsole.log(p.waveSpeed.toFixed(2), (p.transitTime * 1e3).toFixed(4), p.resistance);",
+      "executed": true,
+      "output": "1328.42 1.5055 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Include laminar viscosity and an extra inlet volume to obtain positive section resistance and increased `inletCompliance`.",
+      "input": "const p = hydraulicHoseProperties({\n  length: 1,\n  diameter: 0.01,\n  sections: 2,\n  density: 850,\n  viscosity: 0.03,\n  bulk: 1.0e9,\n  inletVolume: 1e-5,\n});\nconst area = Math.PI * 0.005 ** 2;\nconst expectedR = (8 * Math.PI * 0.03 * 0.5) / (area * area);\nconst expectedInletC = 1e-5 / 1e9 + 0.5 * p.compliance;\nassert.ok(Math.abs(p.resistance - expectedR) < 1e-6);\nassert.ok(Math.abs(p.inletCompliance - expectedInletC) < 1e-20);\nconsole.log(p.resistance.toExponential(3), p.inletCompliance.toExponential(3));",
+      "executed": true,
+      "output": "6.112e+7 2.963e-14"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For any section count `n`, `sqrt(inertance / compliance)` equals `impedance` and `n * sqrt(inertance * compliance)` equals `transitTime`.",
+      "input": "const p = hydraulicHoseProperties({ length: 3, diameter: 0.012, sections: 10, bulk: 1.2e9, density: 840 });\nconst z = Math.sqrt(p.inertance / p.compliance);\nconst t = 10 * Math.sqrt(p.inertance * p.compliance);\nassert.ok(Math.abs(z - p.impedance) / p.impedance < 1e-12);\nassert.ok(Math.abs(t - p.transitTime) / p.transitTime < 1e-12);\nconsole.log(z.toExponential(4), (t * 1e3).toFixed(4));",
+      "executed": true,
+      "output": "8.8772e+9 2.5100"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Section counts outside `[1, 65536]`, non-positive length/diameter, negative viscosity, and unknown option keys throw.",
+      "input": "const errs = [];\nfor (const opts of [\n  { length: 1, diameter: 0.01, sections: 0 },\n  { length: 0, diameter: 0.01, sections: 2 },\n  { length: 1, diameter: 0.01, sections: 2, viscosity: -1 },\n  { length: 1, diameter: 0.01, sections: 2, bogus: 1 },\n]) {\n  try { hydraulicHoseProperties(opts); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepHydraulicNetwork`](stepHydraulicNetwork.md) and [`stepHydraulicWorld`](stepHydraulicWorld.md) for stepping hydraulic rails with distributed hoses.",
+  "seeAlso": [
+    "stepHydraulicNetwork",
+    "stepHydraulicWorld",
+    "hydraulicResponse"
+  ]
+}

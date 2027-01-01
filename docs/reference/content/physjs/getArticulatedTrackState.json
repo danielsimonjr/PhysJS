@@ -1,0 +1,46 @@
+{
+  "usage": "getArticulatedTrackState(world, track)",
+  "definition": "`getArticulatedTrackState(world, track)` reads live sprocket `angularVelocity` (rad/s), `driveTorque` (N m), mean belt `speed` (m/s), per-pin connection/gap/reaction/bushing/bending telemetry (`pins`), `maxPinGap` (m), and `pinPairs` (only for double-pin tracks with `connectorCount: 2`) from an `ArticulatedTrack`.",
+  "details": [
+    "Reads `getJointCoordinate(world, sprocket.axle).speed` and projects the sprocket motor reaction torque onto the chassis world `+X` axis.",
+    "Computes mean tangential belt `speed` across all `track.shoes` relative to `chassis` along each shoe's outgoing `-Z` tangent.",
+    "For each pin in `track.pins`, measures the world anchor gap `length(pointA - pointB)`, checks if the joint is still connected (broken pins report `connected: false` and zero reaction), and includes `bushing`, `bending`, and `tension` (for double-pin or band tracks) when configured."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getArticulatedTrackState, setJointMotor, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect initial resting pin gaps and sprocket speed on a freshly assembled articulated track.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nconst st = getArticulatedTrackState(world, track);\nassert.equal(st.pins.length, 16);\nassert.equal(st.pins.length, track.pins.length);\nassert.equal(st.angularVelocity, 0);\nassert.equal(st.pins.every((p) => p.connected), true);\nassert.ok(st.maxPinGap < 1e-6);\nconsole.log(st.pins.length, st.maxPinGap < 1e-6, st.angularVelocity);",
+      "executed": true,
+      "output": "16 true 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Drive the sprocket with `setJointMotor`, step the world, and observe nonzero `angularVelocity` and `driveTorque`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, articOpts);\nsetJointMotor(world, track.sprocket.axle, 2, 500);\nstep(world, 0.01);\nconst st = getArticulatedTrackState(world, track);\nassert.ok(st.angularVelocity > 0 && st.driveTorque > 0);\nconsole.log(st.angularVelocity > 0, st.driveTorque > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `pinBending` enabled, each pin reports bending `deflection`, `speed`, `torque`, `elasticEnergy`, and `dampingPower`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  pinBending: { stiffness: 10, damping: 0.5 }\n});\nconst st = getArticulatedTrackState(world, track);\nassert.ok(st.pins.every((p) => p.bending !== undefined && p.bending.integration === 'implicit'));\nassert.ok(Number.isFinite(st.pins[0].bending.elasticEnergy));\nconsole.log(st.pins[0].bending.integration, Number.isFinite(st.pins[0].bending.elasticEnergy));",
+      "executed": true,
+      "output": "implicit true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an articulated track against a different world where its bodies do not exist throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 4,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst w1 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(w1, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(w1, chassis, articOpts);\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getArticulatedTrackState(w2, track); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`createArticulatedTrack`](createArticulatedTrack.md) to build the track and [`applyArticulatedTrackSoil`](applyArticulatedTrackSoil.md) for soil forces.",
+  "seeAlso": [
+    "createArticulatedTrack",
+    "applyArticulatedTrackSoil",
+    "getTrackSuspensionState"
+  ]
+}

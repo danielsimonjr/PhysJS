@@ -1,0 +1,45 @@
+{
+  "usage": "setWorldSolverOptions(world, patch)",
+  "definition": "Apply a partial update to world-level solver and sleep settings.",
+  "details": [
+    "The setter merges the patch into the resolved settings and validates the merged result before replacing the settings.",
+    "Turning off warm starting clears the impulse cache. Turning off sleeping wakes sleeping bodies immediately.",
+    "The iteration count must be a positive safe integer. An invalid value fails before the new settings take effect."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { setWorldSolverOptions, createWorld, getWorldSolverOptions, addBody, isSleeping, sleepBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Change the number of solver iterations.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nsetWorldSolverOptions(world, { iterations: 12 });\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.iterations, 12);\nconsole.log(settings.iterations);",
+      "output": "12",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Turn sleeping off after a body has gone to sleep.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nsleepBody(world, body);\nassert.equal(isSleeping(world, body), true);\nsetWorldSolverOptions(world, { sleeping: false });\nconst sleeping = isSleeping(world, body);\nassert.equal(sleeping, false);\nconsole.log(sleeping);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Change the broadphase and preserve the configured iteration count.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nsetWorldSolverOptions(world, { broadphase: 'tree' });\nconst settings = getWorldSolverOptions(world);\nassert.equal(settings.broadphase, 'tree');\nassert.equal(settings.iterations, 8);\nconsole.log(settings.broadphase, settings.iterations);",
+      "output": "tree 8",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Check that a rejected patch leaves both settings intact.",
+      "input": "const world = createWorld({ dims: 2, solver: { iterations: 8, sleeping: false } });\nconst before = getWorldSolverOptions(world);\nassert.throws(() => setWorldSolverOptions(world, { iterations: 0, sleeping: true }), RangeError);\nconst after = getWorldSolverOptions(world);\nassert.deepEqual(after, before);\nassert.equal(after.iterations, 8);\nassert.equal(after.sleeping, false);\nconsole.log(after.iterations, after.sleeping);",
+      "output": "8 false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getWorldSolverOptions",
+    "sleepBody",
+    "createWorld"
+  ]
+}

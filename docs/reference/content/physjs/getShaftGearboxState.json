@@ -1,0 +1,45 @@
+{
+  "usage": "getShaftGearboxState(world, id)",
+  "definition": "`getShaftGearboxState(world, id)` reads `enabled`, the requested `selector`, the current `gear` (which `phase` may show as not yet fully engaged), its `ratio`, `target` gear, shift `phase`, `phaseTime`, `capacity`, `shiftCount`, `slipWork`, `slipSpeed`, port positions/speeds/impulses/torques, and optional per-gear `packs` thermal state.",
+  "details": [
+    "Phases are `\"neutral\"`, `\"engaged\"`, `\"releasing\"`, `\"selecting\"`, `\"synchronizing\"`, and `\"engaging\"`. `slipSpeed = (w_in - w_case) - ratio * (w_out - w_case)` in rad/s (zero when `gear` is `0`).",
+    "Throws `RangeError(\"unknown shaft gearbox <id>\")` if `id` is not registered on `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftGearbox, createWorld, getShaftGearboxState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read initial slip speed and post-step engaged telemetry from a 2-speed gearbox.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 });\nconst before = getShaftGearboxState(world, 'gb');\nstep(world, 0.2);\nconst after = getShaftGearboxState(world, 'gb');\nassert.equal(before.slipSpeed, 10);\nassert.equal(after.phase, 'engaged');\nassert.ok(after.slipWork >= 0 && Math.abs(after.slipSpeed) < 1e-6);\nconsole.log(before.slipSpeed, after.phase, Number(after.slipSpeed.toFixed(6)));",
+      "executed": true,
+      "output": "10 engaged 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Reports 3-element `positions`, `speeds`, `impulses`, and `torques` in `[input, output, case]` order.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 });\nstep(world, 0.1);\nconst st = getShaftGearboxState(world, 'gb');\nfor (const key of ['positions', 'speeds', 'impulses', 'torques']) {\n  assert.equal(st[key].length, 3);\n}\nassert.equal(st.positions[2], 0);\nassert.equal(st.speeds[2], 0);\nassert.ok(Math.abs(st.torques[0] + st.torques[1] + st.torques[2]) < 1e-6);\nconsole.log(st.torques.length, Number((st.torques[0] + st.torques[1] + st.torques[2]).toFixed(6)));",
+      "executed": true,
+      "output": "3 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With a fixed case and a locked ratio of 2, the input speed is twice the output speed.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftGearbox(world, { id: 'gb', ports: [s1, s2, { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 });\nstep(world, 0.2);\nconst st = getShaftGearboxState(world, 'gb');\nassert.equal(st.phase, 'engaged');\nassert.equal(st.ratio, 2);\nassert.ok(Math.abs(st.speeds[0] - 2 * st.speeds[1]) < 1e-6);\nassert.ok(Math.abs(st.speeds[0] - 8) < 1e-6);\nassert.ok(Math.abs(st.speeds[1] - 4) < 1e-6);\nconsole.log(Number(st.speeds[0].toFixed(2)), Number(st.speeds[1].toFixed(2)));",
+      "executed": true,
+      "output": "8 4"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown gearbox ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getShaftGearboxState(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addShaftGearbox`](addShaftGearbox.md), [`setShaftGearbox`](setShaftGearbox.md), and [`removeShaftGearbox`](removeShaftGearbox.md).",
+  "seeAlso": [
+    "addShaftGearbox",
+    "setShaftGearbox",
+    "removeShaftGearbox"
+  ]
+}

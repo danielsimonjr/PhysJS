@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/wasm.ts#L30)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:30`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/wasm.ts#L30)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface WasmOptions
 ## Public Members
 
 <a id="member-simd"></a>
-- `readonly simd?: "auto" | "required" | "off"` — Auto-select SIMD where the runtime validates the embedded kernel.
+- `readonly simd?: "auto" | "off" | "required"` — Auto-select SIMD where the runtime validates the embedded kernel.
 
 ## See Also
 
@@ -44,6 +44,6 @@ interface WasmOptions
 - [Public API index](../../../API.md)
 - [WebAssembly category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/wasm.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/wasm.ts#L30)
+- Source [`functions/src/wasm.ts#L30`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/wasm.ts#L30)
 
 <!-- END GENERATED -->

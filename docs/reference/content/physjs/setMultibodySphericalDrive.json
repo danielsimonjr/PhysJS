@@ -1,0 +1,45 @@
+{
+  "usage": "setMultibodySphericalDrive(model, id, drive?)",
+  "definition": "`setMultibodySphericalDrive(model, id, drive?)` sets or replaces the quaternion PD servo (`{ target, speed?, stiffness, damping, maxEffort }`) on a `spherical` link `id`, or disables it when `drive` is omitted.",
+  "details": [
+    "Requires a `spherical` link (`RangeError(\"expected a spherical joint\")` otherwise).",
+    "`target` is a scalar-first `[w, x, y, z]` quaternion relative to the rest pose (normalized on input), optional `speed` is a 3-component angular velocity in parent axes (rad/s), and `maxEffort` bounds torque per component (N m)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, setMultibodySphericalDrive, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drive a spherical link toward a 90-degree (`pi/2` rad) rotation about `+Z` (`[cos(pi/4), 0, 0, sin(pi/4)]`).",
+      "input": "const s = Math.SQRT1_2;\nconst m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'ball', type: 'spherical', mass: 1, inertia: [1, 1, 1] }]\n});\nsetMultibodySphericalDrive(m, 'ball', { target: [s, 0, 0, s], stiffness: 40, damping: 12, maxEffort: 50 });\nfor (let i = 0; i < 30; i++) stepMultibody(m, 0.02);\nassert.ok(m.position[3] > 0.5);\nconst scalar = Number(m.position[0].toFixed(2));\nassert.equal(scalar, 0.76);\nconsole.log(m.position[3] > 0.5, scalar);",
+      "executed": true,
+      "output": "true 0.76"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `drive` disconnects the spherical servo.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'ball', type: 'spherical', mass: 1, inertia: [1, 1, 1] }]\n});\nsetMultibodySphericalDrive(m, 'ball', { target: [1, 0, 0, 0], stiffness: 20, damping: 4, maxEffort: 20 });\nsetMultibodySphericalDrive(m, 'ball');\nassert.equal(m.links[0].spherical.drive, undefined);\nconsole.log(m.links[0].spherical.drive);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports an optional 3-component `speed` target (rad/s) for velocity tracking.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 'ball', type: 'spherical', mass: 1, inertia: [1, 1, 1] }]\n});\nsetMultibodySphericalDrive(m, 'ball', { target: [1, 0, 0, 0], speed: [0, 2, 0], stiffness: 0, damping: 10, maxEffort: 50 });\nstepMultibody(m, 0.05);\nassert.ok(m.velocity[1] > 0);\nconsole.log(m.velocity[1] > 0);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on a hinge link or with a zero quaternion target throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst m = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'ball', type: 'spherical', mass: 1, inertia: [1, 1, 1] }] });\nconst errs = [];\nfor (const fn of [\n  () => setMultibodySphericalDrive(arm, 'link1', { target: [1, 0, 0, 0], stiffness: 10, damping: 1, maxEffort: 10 }),\n  () => setMultibodySphericalDrive(m, 'ball', { target: [0, 0, 0, 0], stiffness: 10, damping: 1, maxEffort: 10 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setMultibodyDrive`](setMultibodyDrive.md) for 1-DOF joints and [`stepMultibody`](stepMultibody.md) to integrate.",
+  "seeAlso": [
+    "setMultibodyDrive",
+    "stepMultibody",
+    "createMultibody"
+  ]
+}

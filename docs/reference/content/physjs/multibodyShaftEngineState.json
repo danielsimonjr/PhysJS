@@ -1,0 +1,44 @@
+{
+  "usage": "multibodyShaftEngineState(model, id)",
+  "definition": "`multibodyShaftEngineState(model, id)` reads the live `ShaftEngineState` (`enabled`, `command`, `running`, `opening`, `positions`, `speeds`, `relativeSpeed`, `combustionTorque`, `starterTorque`, `lossTorque`, `impulses`, `torques`) of a named shaft engine inside `model`.",
+  "details": [
+    "Looks up `id` in `model.shaftEngines` (`RangeError(\"unknown shaft engine <id>\")` otherwise) and samples live port coordinates from `model.position`/`model.velocity`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyShaftEngineState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read combustion and net torques after stepping a multibody shaft engine.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftEngines: [{\n    id: 'eng', ports: ['s1', { fixed: true }],\n    torqueCurve: [[0, 60], [100, 60]], lossCurve: [[0, 0], [10, -10], [100, -10]], throttle: 1\n  }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyShaftEngineState(m, 'eng');\nassert.equal(st.running, true);\nassert.ok(Math.abs(st.combustionTorque - 60) < 1e-6);\nassert.ok(Math.abs(st.torques[0] - 50) < 1e-6);\nconsole.log(st.running, Number(st.combustionTorque.toFixed(1)), Number(st.torques[0].toFixed(1)));",
+      "executed": true,
+      "output": "true 60 50"
+    },
+    {
+      "section": "Scope",
+      "description": "Reflects live `relativeSpeed` between crank and block before any step is taken.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftEngines: [{ id: 'eng', ports: ['s1', 's2'], torqueCurve: [[0, 40], [100, 40]] }]\n});\nconst st = multibodyShaftEngineState(m, 'eng');\nassert.equal(st.relativeSpeed, 10);\nconsole.log(st.relativeSpeed);",
+      "executed": true,
+      "output": "10"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Crank and block torques are equal and opposite (`torques[0] + torques[1] === 0`).",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftEngines: [{ id: 'eng', ports: ['s2', 's1'], torqueCurve: [[0, 40], [100, 40]], throttle: 1 }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyShaftEngineState(m, 'eng');\nassert.ok(Math.abs(st.torques[0] + st.torques[1]) < 1e-12);\nconsole.log(Number((st.torques[0] + st.torques[1]).toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown engine ID throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nlet errName = '';\ntry { multibodyShaftEngineState(arm, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setMultibodyShaftEngine`](setMultibodyShaftEngine.md) and [`getShaftEngineState`](getShaftEngineState.md).",
+  "seeAlso": [
+    "setMultibodyShaftEngine",
+    "getShaftEngineState",
+    "multibodyShaftNetworkState"
+  ]
+}

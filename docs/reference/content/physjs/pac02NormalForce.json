@@ -1,0 +1,45 @@
+{
+  "usage": "pac02NormalForce(model, radius, deflection)",
+  "definition": "`pac02NormalForce(model, radius, deflection)` evaluates the static vertical force (N) of a `Pac02Model` at radial deflection `deflection` (m) on a wheel of unloaded `radius` (m), incorporating the `LCZ` scaling coefficient, optional quadratic stiffness, and optional `bottoming` stop or `bottomingCurve`.",
+  "details": [
+    "Computes `deflection * (radialStiffness + (radialQuadratic ?? 0) * deflection) * (coefficients.LCZ ?? 1) + rim`, where `rim` comes from `model.bottoming` or from a piecewise-linear `bottomingCurve` (endpoint force held). Supplying both throws `RangeError`.",
+    "Throws `RangeError` if `model.model !== \"pac02\"`, `radius <= 0`, `deflection < 0`, `deflection > radius`, or `bottoming.radius >= radius`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { pac02NormalForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute static vertical load for a PAC02 tire at `0.02 m` deflection.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst fz = pac02NormalForce(pac02, 0.32, 0.02);\nassert.equal(fz, 4000);\nconsole.log(fz);",
+      "executed": true,
+      "output": "4000"
+    },
+    {
+      "section": "Scope",
+      "description": "Scaling coefficient `LCZ` scales the carcass vertical force proportionally.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst stiff = { ...pac02, coefficients: { ...pac02.coefficients, LCZ: 1.25 } };\nconst fBase = pac02NormalForce(pac02, 0.32, 0.02);\nconst fScaled = pac02NormalForce(stiff, 0.32, 0.02);\nassert.equal(fBase, 4000);\nassert.equal(fScaled, 5000);\nassert.equal(fScaled / fBase, 1.25);\nconsole.log(fBase, fScaled);",
+      "executed": true,
+      "output": "4000 5000"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supports an explicit piecewise `bottomingCurve` when `bottoming` is omitted.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst withCurve = { ...pac02, bottomingCurve: [[0.06, 0], [0.08, 4000]] };\nconst fBefore = pac02NormalForce(withCurve, 0.32, 0.05);\nconst fOn = pac02NormalForce(withCurve, 0.32, 0.07);\nassert.equal(fBefore, 10000);\nassert.ok(Math.abs(fOn - 16000) < 1e-9);\nassert.equal(Math.round(fOn), 16000);\nconsole.log(fBefore, Math.round(fOn));",
+      "executed": true,
+      "output": "10000 16000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-PAC02 model or out-of-range deflection throws `RangeError`.",
+      "input": "const pac02 = {\n  model: 'pac02',\n  width: 0.22,\n  nominalLoad: 4000,\n  referenceFriction: 0.8,\n  radialStiffness: 200000,\n  useMode: 4,\n  coefficients: {\n    PCX1: 1.65, PDX1: 1.1, PKX1: 20, PEX1: 0.1,\n    PCY1: 1.3, PDY1: 1.0, PKY1: -15, PKY2: 2.0, PEY1: -0.5,\n    PTX1: 2.0, PTX2: 1.5, PTX3: -0.2,\n    PTY1: 2.2, PTY2: 1.8\n  }\n};\nconst errs = [];\nfor (const fn of [\n  () => pac02NormalForce({ ...pac02, model: 'pac89' }, 0.32, 0.02),\n  () => pac02NormalForce(pac02, 0.32, 0.5)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepPac02Tire`](stepPac02Tire.md), [`loadPac02Tir`](loadPac02Tir.md), and [`pac02RelaxationLengths`](pac02RelaxationLengths.md) for PAC2002 workflows.",
+  "seeAlso": [
+    "stepPac02Tire",
+    "loadPac02Tir",
+    "pac02RelaxationLengths"
+  ]
+}

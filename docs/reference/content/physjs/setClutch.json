@@ -1,0 +1,45 @@
+{
+  "usage": "setClutch(world, id, settings)",
+  "definition": "`setClutch(world, id, settings)` atomically updates a live clutch's `torqueLimit` and/or `modulation` (clamped to `[0, 1]`), clearing warm-start impulses and waking connected shafts whenever settings change.",
+  "details": [
+    "Accepts `settings = { torqueLimit?, modulation? }` (rejecting unknown keys with `TypeError`). Re-engaging a clutch never imposes a phase/angle target.",
+    "Throws `RangeError` for unknown clutch `id`, negative scalar `torqueLimit`, or `[min, max]` bounds excluding zero."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addClutch, addJoint, createWorld, getClutchState, setClutch } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Modulate a clutch down to `0` (released) and then raise its torque limit.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 30 });\nsetClutch(world, 'c1', { modulation: 0 });\nconst sOff = getClutchState(world, 'c1').status;\nsetClutch(world, 'c1', { modulation: 0.75, torqueLimit: 60 });\nconst st = getClutchState(world, 'c1');\nassert.equal(sOff, 'released');\nassert.equal(st.modulation, 0.75);\nassert.deepEqual(st.limits, [-60, 60]);\nconsole.log(sOff, st.modulation, JSON.stringify(st.limits));",
+      "executed": true,
+      "output": "released 0.75 [-60,60]"
+    },
+    {
+      "section": "Scope",
+      "description": "Modulation values outside `[0, 1]` clamp cleanly to `[0, 1]`, and asymmetric one-way limits `[0, cap]` are accepted.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 30 });\nsetClutch(world, 'c1', { modulation: 2.5, torqueLimit: [0, 40] });\nconst st = getClutchState(world, 'c1');\nassert.equal(st.modulation, 1);\nassert.deepEqual(st.limits, [0, 40]);\nsetClutch(world, 'c1', { modulation: -1 });\nassert.equal(getClutchState(world, 'c1').modulation, 0);\nconsole.log(st.modulation, JSON.stringify(st.limits));",
+      "executed": true,
+      "output": "1 [0,40]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Updating only `modulation` keeps the existing `torqueLimit` unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 45 });\nsetClutch(world, 'c1', { modulation: 0.5 });\nconst st = getClutchState(world, 'c1');\nassert.deepEqual(st.limits, [-45, 45]);\nassert.equal(st.modulation, 0.5);\nconsole.log(st.limits[1], st.modulation);",
+      "executed": true,
+      "output": "45 0.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown clutch ID or unknown setting key throws immediately.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddClutch(world, { id: 'c1', ports: [s1, s2], torqueLimit: 30 });\nconst errs = [];\nfor (const fn of [\n  () => setClutch(world, 'nope', { modulation: 0.5 }),\n  () => setClutch(world, 'c1', { pressure: 0.5 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`addClutch`](addClutch.md), [`getClutchState`](getClutchState.md), and [`removeClutch`](removeClutch.md).",
+  "seeAlso": [
+    "addClutch",
+    "getClutchState",
+    "removeClutch"
+  ]
+}

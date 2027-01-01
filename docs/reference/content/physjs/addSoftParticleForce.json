@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addSoftBody, addSoftParticleForce, createWorld, getLinearVelocity, resetSoftForces, stepSoftBodies } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply 8 N along x to particle 1, which has a mass of 2 kg. One step of 0.125 s after adding the force gives an x velocity of 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0]], masses: [1, 2] });\nconst dt = 0.125;\n\naddSoftParticleForce(body, 1, [8, 0]);\nstepSoftBodies(world, [body], dt);\n\nconst speeds = body.particles.map((handle) => getLinearVelocity(world, handle)[0]);\n\nassert.deepEqual(speeds, [0, 0.5]);\nconsole.log(JSON.stringify(speeds));",
+      "executed": true,
+      "output": "[0,0.5]"
+    },
+    {
+      "section": "Scope",
+      "description": "The same force remains active for the next step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0]], masses: [1, 2] });\nconst dt = 0.125;\n\naddSoftParticleForce(body, 1, [8, 0]);\nstepSoftBodies(world, [body], dt);\nstepSoftBodies(world, [body], dt);\n\nconst speeds = body.particles.map((handle) => getLinearVelocity(world, handle)[0]);\n\nassert.deepEqual(speeds, [0, 1]);\nconsole.log(JSON.stringify(speeds));",
+      "executed": true,
+      "output": "[0,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reset the forces after one step. On the next step, particle 1 still has an x velocity of 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addSoftBody(world, { positions: [[0, 0], [2, 0]], masses: [1, 2] });\nconst dt = 0.125;\n\naddSoftParticleForce(body, 1, [8, 0]);\nstepSoftBodies(world, [body], dt);\nresetSoftForces(body);\nstepSoftBodies(world, [body], dt);\n\nconst speeds = body.particles.map((handle) => getLinearVelocity(world, handle)[0]);\n\nassert.deepEqual(speeds, [0, 0.5]);\nconsole.log(JSON.stringify(speeds));",
+      "executed": true,
+      "output": "[0,0.5]"
+    }
+  ]
+}

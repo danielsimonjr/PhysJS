@@ -71,6 +71,12 @@ export interface ConvexPolyhedronShape {
   readonly vertices: readonly NumericInput[];
 }
 
+/** A line segment without thickness (3-D). */
+export interface SegmentShape {
+  readonly type: 'segment';
+  readonly vertices: readonly [NumericInput, NumericInput];
+}
+
 /** A two-sided line segment without thickness (2-D). */
 export interface Segment2dShape {
   readonly type: 'segment2d';
@@ -158,6 +164,7 @@ export type ShapeDescriptor =
   | RoundedConvexPolyhedronShape
   | CylinderShape
   | ConeShape
+  | SegmentShape
   | Segment2dShape
   | TriangleShape
   | ConvexPolyhedronShape

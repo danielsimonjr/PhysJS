@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-friction.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-friction.ts#L13)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-friction.ts:13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-friction.ts#L13)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface ShellContactShear
 ## Public Members
 
 <a id="member-state"></a>
-- `state: "one-step" | "stick" | "slip"` — Elastic memory sticks below the Coulomb cap. One-step shear retains no elastic memory.
+- `state: "one-step" | "slip" | "stick"` — Elastic memory sticks below the Coulomb cap. One-step shear retains no elastic memory.
 <a id="member-force"></a>
 - `force: number[]` — Tangential force in N on the source, included in the point's force.
 <a id="member-sourcemoment"></a>
@@ -56,6 +56,6 @@ interface ShellContactShear
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-friction.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/shell-friction.ts#L13)
+- Source [`functions/src/continuum/shell-friction.ts#L13`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-friction.ts#L13)
 
 <!-- END GENERATED -->

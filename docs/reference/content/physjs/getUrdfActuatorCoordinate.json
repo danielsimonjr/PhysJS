@@ -1,0 +1,47 @@
+{
+  "usage": "getUrdfActuatorCoordinate(robot, actuator)",
+  "definition": "`getUrdfActuatorCoordinate(robot, actuator)` reads the live `{ position, speed }` of a named URDF actuator in actuator units, supporting both `SimpleTransmission` and coupled (`DifferentialTransmission` / `FourBarLinkageTransmission`) actuators.",
+  "details": [
+    "For a `SimpleTransmission` actuator in `robot.transmissions`, reads `getJointCoordinate(robot.world, handle)` on the bound joint and transforms it with `transmissionToActuator` (`position = (q - offset) * reduction`, `speed = qdot * reduction`).",
+    "For an actuator belonging to a paired transmission in `robot.coupledTransmissions`, delegates to `getUrdfTransmissionState(robot, tx.name).actuators[index]` and returns its `{ position, speed }`.",
+    "Throws `RangeError` if `actuator` is not bound to any simple or coupled transmission on `robot`, or if the underlying joint is missing."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { commandUrdfActuator, commandUrdfTransmission, getJointCoordinate, getUrdfActuatorCoordinate, importUrdf, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a `SimpleTransmission` actuator coordinate before and after driving the motor.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst txt = (nodeName, textContent) => ({ ...el(nodeName), textContent });\nconst makeRobot = (reduction = '5', offset = '0.1') => importUrdf({\n  documentElement: el('robot', { name: 'tx-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.2', iyz: '0', izz: '0.2' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { lower: '-3', upper: '3', effort: '50', velocity: '4' })\n    ),\n    el('transmission', { name: 't1' },\n      txt('type', 'transmission_interface/SimpleTransmission'),\n      el('joint', { name: 'j1' }, txt('offset', offset)),\n      el('actuator', { name: 'm1' }, txt('mechanicalReduction', reduction))\n    )\n  )\n}, { gravity: [0, 0, 0] });\nconst robot = makeRobot('5', '0.1');\nconst initial = getUrdfActuatorCoordinate(robot, 'm1');\ncommandUrdfActuator(robot, 'm1', { mode: 'speed', target: 10 });\nstep(robot.world, 0.1);\nconst after = getUrdfActuatorCoordinate(robot, 'm1');\nassert.ok(Math.abs(initial.position - (-0.5)) < 1e-12);\nassert.ok(Math.abs(after.speed - 10) < 1e-6);\nassert.ok(Math.abs(after.position - 0.5) < 1e-6);\nconsole.log(Number(initial.position.toFixed(4)), Number(after.position.toFixed(4)), Number(after.speed.toFixed(4)));",
+      "executed": true,
+      "output": "-0.5 0.5 10"
+    },
+    {
+      "section": "Scope",
+      "description": "Also reads individual actuators that belong to a coupled differential transmission.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst txt = (nodeName, textContent) => ({ ...el(nodeName), textContent });\nconst link = (name) => el('link', { name },\n  el('inertial', {}, el('mass', { value: '1' }), el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.2', iyz: '0', izz: '0.2' }))\n);\nconst jnt = (name, child) => el('joint', { name, type: 'revolute' },\n  el('parent', { link: 'base' }), el('child', { link: child }),\n  el('axis', { xyz: '0 0 1' }), el('limit', { lower: '-3', upper: '3', effort: '50', velocity: '10' })\n);\nconst robot = importUrdf({\n  documentElement: el('robot', { name: 'diff' },\n    el('link', { name: 'base' }), link('l1'), link('l2'),\n    jnt('j1', 'l1'), jnt('j2', 'l2'),\n    el('transmission', { name: 'wrist' },\n      txt('type', 'transmission_interface/DifferentialTransmission'),\n      el('joint', { name: 'j1' }, txt('role', 'joint1'), txt('mechanicalReduction', '2')),\n      el('joint', { name: 'j2' }, txt('role', 'joint2'), txt('mechanicalReduction', '2')),\n      el('actuator', { name: 'a1' }, txt('role', 'actuator1'), txt('mechanicalReduction', '3')),\n      el('actuator', { name: 'a2' }, txt('role', 'actuator2'), txt('mechanicalReduction', '3'))\n    )\n  )\n}, { gravity: [0, 0, 0] });\ncommandUrdfTransmission(robot, 'wrist', { mode: 'speed', target: [6, 6] });\nstep(robot.world, 0.1);\nconst a1 = getUrdfActuatorCoordinate(robot, 'a1');\nconst a2 = getUrdfActuatorCoordinate(robot, 'a2');\nassert.ok(Math.abs(a1.speed - 6) < 1e-6 && Math.abs(a2.speed - 6) < 1e-6);\nconsole.log(Number(a1.speed.toFixed(4)), Number(a2.speed.toFixed(4)));",
+      "executed": true,
+      "output": "6 6"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a `SimpleTransmission` with reduction `n = 5` and offset `0.1`, actuator speed equals `n * jointSpeed` and position equals `(jointPos - offset) * n`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst txt = (nodeName, textContent) => ({ ...el(nodeName), textContent });\nconst makeRobot = (reduction = '5', offset = '0.1') => importUrdf({\n  documentElement: el('robot', { name: 'tx-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.2', iyz: '0', izz: '0.2' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { lower: '-3', upper: '3', effort: '50', velocity: '4' })\n    ),\n    el('transmission', { name: 't1' },\n      txt('type', 'transmission_interface/SimpleTransmission'),\n      el('joint', { name: 'j1' }, txt('offset', offset)),\n      el('actuator', { name: 'm1' }, txt('mechanicalReduction', reduction))\n    )\n  )\n}, { gravity: [0, 0, 0] });\nconst robot = makeRobot('5', '0.1');\ncommandUrdfActuator(robot, 'm1', { mode: 'speed', target: 10 });\nstep(robot.world, 0.1);\nconst joint = getJointCoordinate(robot.world, robot.joints.get('j1'));\nconst act = getUrdfActuatorCoordinate(robot, 'm1');\nassert.ok(Math.abs(act.speed - joint.speed * 5) < 1e-9);\nassert.ok(Math.abs(act.position - (joint.position - 0.1) * 5) < 1e-9);\nassert.ok(Math.abs(joint.position - 0.2) < 1e-6 && Math.abs(act.position - 0.5) < 1e-6);\nconsole.log(Number(joint.position.toFixed(4)), Number(act.position.toFixed(4)));",
+      "executed": true,
+      "output": "0.2 0.5"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown actuator name throws `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst txt = (nodeName, textContent) => ({ ...el(nodeName), textContent });\nconst makeRobot = (reduction = '5', offset = '0.1') => importUrdf({\n  documentElement: el('robot', { name: 'tx-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.2', ixy: '0', ixz: '0', iyy: '0.2', iyz: '0', izz: '0.2' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { lower: '-3', upper: '3', effort: '50', velocity: '4' })\n    ),\n    el('transmission', { name: 't1' },\n      txt('type', 'transmission_interface/SimpleTransmission'),\n      el('joint', { name: 'j1' }, txt('offset', offset)),\n      el('actuator', { name: 'm1' }, txt('mechanicalReduction', reduction))\n    )\n  )\n}, { gravity: [0, 0, 0] });\nconst robot = makeRobot();\nlet errName = '';\ntry {\n  getUrdfActuatorCoordinate(robot, 'unknown_motor');\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`commandUrdfActuator`](commandUrdfActuator.md) to drive a simple actuator, [`getUrdfTransmissionState`](getUrdfTransmissionState.md) for coupled transmission state, and [`transmissionToActuator`](transmissionToActuator.md) for the pure formula.",
+  "seeAlso": [
+    "commandUrdfActuator",
+    "getUrdfTransmissionState",
+    "transmissionToActuator",
+    "getJointCoordinate"
+  ]
+}

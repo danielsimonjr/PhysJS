@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:621`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/finite-plastic.ts#L621)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:621`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L621)
 
 **Usage**
 
 ```ts
-solveSparseFinitePlastic(s, options)
+solveSparseFinitePlastic(s, options?)
 ```
 
 Solve for equilibrium with a sparse plastic tangent matrix.
@@ -39,6 +39,6 @@ function solveSparseFinitePlastic(s: SparseFinitePlastic, options?: SparseFinite
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L621`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/finite-plastic.ts#L621)
+- Source [`functions/src/continuum/finite-plastic.ts#L621`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L621)
 
 <!-- END GENERATED -->

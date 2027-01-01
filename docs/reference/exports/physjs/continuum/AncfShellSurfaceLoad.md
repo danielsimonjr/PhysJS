@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-surface.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell-surface.ts#L28)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-surface.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-surface.ts#L28)
 
 **Usage**
 
@@ -43,9 +43,9 @@ interface AncfShellSurfaceLoad
 <a id="member-couple"></a>
 - `readonly couple?: VectorField` — World couple per area in N m/m², conjugate to local spatial spin.
 <a id="member-area"></a>
-- `readonly area?: "reference" | "current"` — Current or reference integration measure.
+- `readonly area?: "current" | "reference"` — Current or reference integration measure.
 <a id="member-normal"></a>
-- `readonly normal?: "geometric" | "director"` — Geometric surface normal or unit material thickness gradient.
+- `readonly normal?: "director" | "geometric"` — Geometric surface normal or unit material thickness gradient.
 <a id="member-order"></a>
 - `readonly order?: 1 | 2 | 3 | 4 | 5 | 7` — Gauss points along each material direction.
 <a id="member-scale"></a>
@@ -60,6 +60,6 @@ interface AncfShellSurfaceLoad
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-surface.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell-surface.ts#L28)
+- Source [`functions/src/continuum/ancf-shell-surface.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell-surface.ts#L28)
 
 <!-- END GENERATED -->

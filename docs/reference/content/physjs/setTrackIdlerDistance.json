@@ -1,0 +1,46 @@
+{
+  "usage": "setTrackIdlerDistance(world, idler, distance, duration)",
+  "definition": "`setTrackIdlerDistance(world, idler, distance, duration)` commands a constant-rate ramp on a `TrackDistanceIdler` actuator from its current eye separation to `distance` (m) over `duration` (s), then holds the final separation.",
+  "details": [
+    "Requires a live `TrackDistanceIdler` (configured via `distanceIdler` alongside `roadArm`) validated by `linked(world, idler)`.",
+    "Use a finite positive target within `idler.range` and a finite positive duration. The change in length divided by the duration must also be finite.",
+    "Updates the existing tensioner joint. The ramp starts at the measured separation when you call the function."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackDistanceIdlerState, setTrackIdlerDistance, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command a 0.83 m target over 0.2 s. Read the prescribed length and the time remaining after 0.05 s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { iterations: 4 } });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  center: [0, 0, 0],\n  pitch: 0.2338883578120603,\n  teeth: 10,\n  straightShoes: 8,\n  roadWheels: 1,\n  roadArm: {\n    pivot: [0.12, 0.134, 0.288],\n    center: [0.12, 0.067, 0.144],\n    mass: 75.26,\n    inertia: [0.77, 0.77, 0.37],\n    limits: [-0.55, 0.35],\n    stiffness: 25000,\n    damping: 500,\n    preload: -10000\n  },\n  width: 0.32,\n  thickness: 0.04,\n  shoeMass: 6,\n  wheelMass: 35.56,\n  friction: 0.75,\n  distanceIdler: {\n    pivot: [0.12, 0.2, 0],\n    center: [0.12, 0.1, 0],\n    limits: [-0.65, 0.55],\n    mass: 10,\n    inertia: [0.14, 0.14, 0.14],\n    wheelMass: 25.76,\n    wheelInertia: [1.12, 0.618, 0.618],\n    tensioner: {\n      arm: [0.12, 0, -0.82],\n      carrier: [0.12, 0, 0]\n    }\n  }\n});\nconst idler = track.distanceIdler;\nconst target = 0.83;\nsetTrackIdlerDistance(world, idler, target, 0.2);\nstep(world, 0.05);\nconst st = getTrackDistanceIdlerState(world, idler);\nassert.ok(Math.abs(st.tensioner.distance - target) < 1e-12);\nassert.ok(Math.abs(st.tensioner.remaining - 0.15) < 1e-12);\nassert.ok(Math.abs(st.tensioner.prescribed - 0.8225) < 1e-12);\nconsole.log(Number(st.tensioner.prescribed.toFixed(4)), Number(st.tensioner.remaining.toFixed(2)));",
+      "executed": true,
+      "output": "0.8225 0.15"
+    },
+    {
+      "section": "Scope",
+      "description": "Use a positive duration and set the target to the current separation to hold the same length.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { iterations: 4 } });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  center: [0, 0, 0],\n  pitch: 0.2338883578120603,\n  teeth: 10,\n  straightShoes: 8,\n  roadWheels: 1,\n  roadArm: {\n    pivot: [0.12, 0.134, 0.288],\n    center: [0.12, 0.067, 0.144],\n    mass: 75.26,\n    inertia: [0.77, 0.77, 0.37],\n    limits: [-0.55, 0.35],\n    stiffness: 25000,\n    damping: 500,\n    preload: -10000\n  },\n  width: 0.32,\n  thickness: 0.04,\n  shoeMass: 6,\n  wheelMass: 35.56,\n  friction: 0.75,\n  distanceIdler: {\n    pivot: [0.12, 0.2, 0],\n    center: [0.12, 0.1, 0],\n    limits: [-0.65, 0.55],\n    mass: 10,\n    inertia: [0.14, 0.14, 0.14],\n    wheelMass: 25.76,\n    wheelInertia: [1.12, 0.618, 0.618],\n    tensioner: {\n      arm: [0.12, 0, -0.82],\n      carrier: [0.12, 0, 0]\n    }\n  }\n});\nconst idler = track.distanceIdler;\nconst cur = getTrackDistanceIdlerState(world, idler).tensioner.length;\nsetTrackIdlerDistance(world, idler, cur, 0.05);\nconst st = getTrackDistanceIdlerState(world, idler);\nassert.equal(st.tensioner.distance, cur);\nassert.equal(st.tensioner.prescribed, cur);\nassert.equal(st.tensioner.remaining, 0.05);\nconsole.log(st.tensioner.distance === cur, st.tensioner.remaining);",
+      "executed": true,
+      "output": "true 0.05"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "After stepping for the full `duration`, `tensioner.prescribed` reaches `distance` and `remaining` drops to `0`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { iterations: 4 } });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  center: [0, 0, 0],\n  pitch: 0.2338883578120603,\n  teeth: 10,\n  straightShoes: 8,\n  roadWheels: 1,\n  roadArm: {\n    pivot: [0.12, 0.134, 0.288],\n    center: [0.12, 0.067, 0.144],\n    mass: 75.26,\n    inertia: [0.77, 0.77, 0.37],\n    limits: [-0.55, 0.35],\n    stiffness: 25000,\n    damping: 500,\n    preload: -10000\n  },\n  width: 0.32,\n  thickness: 0.04,\n  shoeMass: 6,\n  wheelMass: 35.56,\n  friction: 0.75,\n  distanceIdler: {\n    pivot: [0.12, 0.2, 0],\n    center: [0.12, 0.1, 0],\n    limits: [-0.65, 0.55],\n    mass: 10,\n    inertia: [0.14, 0.14, 0.14],\n    wheelMass: 25.76,\n    wheelInertia: [1.12, 0.618, 0.618],\n    tensioner: {\n      arm: [0.12, 0, -0.82],\n      carrier: [0.12, 0, 0]\n    }\n  }\n});\nconst idler = track.distanceIdler;\nconst cur = getTrackDistanceIdlerState(world, idler).tensioner.length;\nconst target = cur + 0.005;\nsetTrackIdlerDistance(world, idler, target, 0.02);\nstep(world, 0.01);\nstep(world, 0.01);\nconst st = getTrackDistanceIdlerState(world, idler);\nassert.ok(Math.abs(st.tensioner.prescribed - target) < 1e-12);\nassert.ok(Math.abs(st.tensioner.remaining) < 1e-12);\nconsole.log(Math.abs(st.tensioner.prescribed - target) < 1e-12, Number(st.tensioner.remaining.toFixed(4)));",
+      "executed": true,
+      "output": "true 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The target must be within range. A zero or negative duration throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { iterations: 4 } });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  center: [0, 0, 0],\n  pitch: 0.2338883578120603,\n  teeth: 10,\n  straightShoes: 8,\n  roadWheels: 1,\n  roadArm: {\n    pivot: [0.12, 0.134, 0.288],\n    center: [0.12, 0.067, 0.144],\n    mass: 75.26,\n    inertia: [0.77, 0.77, 0.37],\n    limits: [-0.55, 0.35],\n    stiffness: 25000,\n    damping: 500,\n    preload: -10000\n  },\n  width: 0.32,\n  thickness: 0.04,\n  shoeMass: 6,\n  wheelMass: 35.56,\n  friction: 0.75,\n  distanceIdler: {\n    pivot: [0.12, 0.2, 0],\n    center: [0.12, 0.1, 0],\n    limits: [-0.65, 0.55],\n    mass: 10,\n    inertia: [0.14, 0.14, 0.14],\n    wheelMass: 25.76,\n    wheelInertia: [1.12, 0.618, 0.618],\n    tensioner: {\n      arm: [0.12, 0, -0.82],\n      carrier: [0.12, 0, 0]\n    }\n  }\n});\nconst idler = track.distanceIdler;\nconst cur = getTrackDistanceIdlerState(world, idler).tensioner.length;\nconst errs = [];\nfor (const fn of [\n  () => setTrackIdlerDistance(world, idler, idler.range[1] + 1, 0.1),\n  () => setTrackIdlerDistance(world, idler, cur, -0.1),\n  () => setTrackIdlerDistance(world, idler, cur, 0)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getTrackDistanceIdlerState`](getTrackDistanceIdlerState.md) to read actuator progress and forces, and [`setTrackIdlerPreload`](setTrackIdlerPreload.md) for spring-loaded idlers.",
+  "seeAlso": [
+    "getTrackDistanceIdlerState",
+    "setTrackIdlerPreload",
+    "getTrackArmState"
+  ]
+}

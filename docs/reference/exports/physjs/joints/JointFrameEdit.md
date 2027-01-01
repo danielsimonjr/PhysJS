@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:1085`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/joints.ts#L1085)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:1207`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/joints.ts#L1207)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface JointFrameEdit
 ## Public Members
 
 <a id="member-space"></a>
-- `readonly space?: "world" | "local"` — Whether supplied vectors and orientations are in world space or authored body-local space. Default 'world'.
+- `readonly space?: "local" | "world"` — Whether supplied vectors and orientations are in world space or authored body-local space. Default 'world'.
 <a id="member-anchora"></a>
 - `readonly anchorA?: NumericInput` — New anchor on body A, metres.
 <a id="member-anchorb"></a>
@@ -56,6 +56,6 @@ interface JointFrameEdit
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L1085`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/joints.ts#L1085)
+- Source [`functions/src/joints/joints.ts#L1207`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/joints.ts#L1207)
 
 <!-- END GENERATED -->

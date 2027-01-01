@@ -1,0 +1,49 @@
+{
+  "usage": "stepSoil(soil, footprints, dt)",
+  "definition": "`stepSoil(soil, footprints, dt)` advances the deformable `soil` grid by `dt` seconds under a batch of prescribed world-space rectangular `PrescribedFootprint`s, committing updated sinkages, permanent ruts, pressures, shear displacements, and optional bulldozing/mixing, and returning one `SoilContact` per footprint.",
+  "details": [
+    "Each `PrescribedFootprint` specifies world `center` (`[x, y, z]`), positive `width` and `length` (m), optional `yaw` in radians around `+Y` (positive from `+Z` toward `+X`, default `0`), optional `velocity` (m/s), optional `angularVelocity` (rad/s), and optional `shear` (`SoilContactShear`).",
+    "Clips each horizontal rectangle against grid cells and any lower overlapping footprint in the batch so each cell area is supported once, evaluates Bekker normal pressure and Janosi-Hanamoto/Mohr-Coulomb shear traction (`tau = (c + p * tan(phi)) * (1 - exp(-j / K))`), and returns `{ force, torque, point, normal, normalForce, area, pressure, sinkage }` per footprint (torque about `footprint.center`).",
+    "Passing `footprints = []` unloads all previously active cells so their `sinkage` rebounds elastically to `rut` and `pressure`/`shear` reset to `0`, while advancing `soil.time` by `dt`.",
+    "Validates `footprints` array (`TypeError('Expected footprints')`), positive finite `dt`, and all footprint fields before mutating `soil`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, soilHeight, soilSample, stepSoil } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Press a 0.6 m x 0.6 m footprint 0.05 m into flat soil while sliding in `+x` and verify upward support and resisting `-x` traction.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst [c] = stepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6, velocity: [1, 0, 0] }], 0.01);\nassert.ok(Math.abs(c.area - 0.36) < 1e-12);\nassert.ok(c.normalForce > 0);\nassert.ok(c.force[0] < 0);\nassert.equal(soil.time, 0.01);\nconsole.log(c.area.toFixed(2), c.normalForce.toFixed(1), c.force[0].toFixed(1));",
+      "executed": true,
+      "output": "0.36 9030.0 -2011.9"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass an empty footprint list `[]` to unload previously active cells and advance `soil.time`.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nstepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6 }], 0.01);\nconst contacts = stepSoil(soil, [], 0.01);\nconst s = soilSample(soil, 0.1, 0.1);\nassert.equal(contacts.length, 0);\nassert.equal(s.pressure, 0);\nassert.equal(s.sinkage, s.rut);\nassert.equal(soil.time, 0.02);\nconsole.log(contacts.length, s.pressure, soilHeight(soil, 0.1, 0.1).toFixed(4));",
+      "executed": true,
+      "output": "0 0 -0.0450"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two identical overlapping footprints at different depths do not double-count soil support: the deeper footprint masks the shallower one.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst [deep, shallow] = stepSoil(soil, [\n  { center: [0, -0.05, 0], width: 0.6, length: 0.6 },\n  { center: [0, -0.02, 0], width: 0.6, length: 0.6 },\n], 0.01);\nassert.ok(Math.abs(deep.area - 0.36) < 1e-12);\nassert.equal(shallow.area, 0);\nassert.equal(shallow.normalForce, 0);\nconsole.log(deep.area.toFixed(2), shallow.area, shallow.normalForce);",
+      "executed": true,
+      "output": "0.36 0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-array `footprints`, non-positive `dt`, or invalid footprint fields throw without advancing `soil.time`.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst errs = [];\nfor (const fn of [\n  () => stepSoil(soil, null, 0.01),\n  () => stepSoil(soil, [], 0),\n  () => stepSoil(soil, [{ center: [0.5, -0.01, 0.5], width: -1, length: 1 }], 0.01),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'RangeError']);\nassert.equal(soil.time, 0);\nconsole.log(JSON.stringify(errs), soil.time);",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"RangeError\"] 0"
+    }
+  ],
+  "seeAlsoText": "See [`applySoil`](applySoil.md) and [`previewSoil`](previewSoil.md) for 3-D rigid-body footprints, [`stepSoilWheels`](stepSoilWheels.md) for rigid cylinder wheels, and [`createSoil`](createSoil.md) to build the terrain.",
+  "seeAlso": [
+    "applySoil",
+    "previewSoil",
+    "stepSoilWheels",
+    "createSoil",
+    "soilSample"
+  ]
+}

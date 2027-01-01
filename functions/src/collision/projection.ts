@@ -97,6 +97,16 @@ function line(p: Vec, a: Vec, b: Vec, i: number, j: number, feature: ShapeFeatur
   return { q: add(a, scale(e, t)), feature: { ...feature, vertices: [i, j], weights: [1 - t, t] } };
 }
 
+function segment3d(p: Vec, vertices: readonly [NumericInput, NumericInput], hint?: Vec): Closest {
+  const a = Array.from(vertices[0]),
+    b = Array.from(vertices[1]);
+  const e = unit(sub(b, a))!;
+  const hit = line(p, a, b, 0, 1, { type: 'edge', id: 0 });
+  const perp = hint ? unit(sub(hint, scale(e, dot(hint, e)))) : undefined;
+  const fallback = perp ?? unit(cross(e, Math.abs(e[0]!) < 0.8 ? [1, 0, 0] : [0, 1, 0]))!;
+  return witness(p, hit.q, false, fallback, hit.feature);
+}
+
 function polygon(p: Vec, vertices: readonly NumericInput[], hint?: Vec): Closest {
   const points = vertices.map((v) => [v[0]!, v[1]!, 0]);
   const sheet = points.length === 2;
@@ -245,6 +255,8 @@ function corePoint(shape: ShapeDescriptor, p: Vec, hint?: Vec): Closest {
     case 'roundedRectangle':
     case 'roundedBox':
       return box(p, shape.halfExtents);
+    case 'segment':
+      return segment3d(p, shape.vertices, hint);
     case 'segment2d':
     case 'polygon':
     case 'roundedPolygon':

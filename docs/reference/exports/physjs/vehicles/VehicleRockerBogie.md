@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-rocker-bogie.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-rocker-bogie.ts#L80)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-rocker-bogie.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-rocker-bogie.ts#L80)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface VehicleRockerBogie
 ## Public Members
 
 <a id="member-bogieaxles"></a>
-- `readonly bogieAxles: "midRear" | "frontMid"` — *Unverified: no doc comment*
+- `readonly bogieAxles: "frontMid" | "midRear"` — *Unverified: no doc comment*
 <a id="member-left"></a>
 - `readonly left: VehicleRockerBogieSideHandles` — *Unverified: no doc comment*
 <a id="member-right"></a>
@@ -50,6 +50,6 @@ interface VehicleRockerBogie
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-rocker-bogie.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-rocker-bogie.ts#L80)
+- Source [`functions/src/vehicle-rocker-bogie.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-rocker-bogie.ts#L80)
 
 <!-- END GENERATED -->

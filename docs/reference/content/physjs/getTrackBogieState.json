@@ -1,0 +1,46 @@
+{
+  "usage": "getTrackBogieState(world, bogie)",
+  "definition": "`getTrackBogieState(world, bogie)` reads the relative pitch `angle` (rad), pitch `speed` (rad/s), world pivot `force`/`torque`, and optional vertical `suspension` and pitch `torsion` spring telemetry for a walking-beam `TrackBogie`.",
+  "details": [
+    "Works for both rigid-pivot walking beams (`hinge` joint, returning `{ angle, speed, force, torque }`) and sprung/torsion-sprung walking beams (`generic` joint, adding `suspension` heave telemetry along chassis `-Y` and/or `torsion` pitch spring telemetry about chassis `+X`).",
+    "`suspension` reports `{ travel, speed, preload, springForce, stopForce, elasticEnergy, dampingPower }`; `torsion` reports `{ preload, springTorque, stopTorque, elasticEnergy, dampingPower }`.",
+    "Throws `RangeError` if `bogie.pivot` is missing, detached, or modified to non-passive spring controls."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getTrackBogieState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read heave `suspension` and pitch `torsion` telemetry from a sprung walking-beam bogie.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst st = getTrackBogieState(world, track.bogies[0]);\nassert.ok(Math.abs(st.angle) < 1e-12);\nassert.ok(Math.abs(st.suspension.preload - 600) < 1e-9);\nassert.ok(Math.abs(st.torsion.preload - 25) < 1e-9);\nconsole.log(Number(st.suspension.preload.toFixed(1)), Number(st.torsion.preload.toFixed(1)));",
+      "executed": true,
+      "output": "600 25"
+    },
+    {
+      "section": "Scope",
+      "description": "On a plain hinge walking beam without `suspension` or `torsion`, those optional sub-objects are omitted.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: { mass: 15, inertia: [0.5, 0.5, 0.5], limits: [-0.35, 0.35] }\n});\nconst st = getTrackBogieState(world, track.bogies[0]);\nassert.equal(st.suspension, undefined);\nassert.equal(st.torsion, undefined);\nassert.equal(st.force.length, 3);\nconsole.log(st.suspension === undefined, st.torsion === undefined, st.force.length);",
+      "executed": true,
+      "output": "true true 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Initial elastic energy at zero deflection equals `0.5 * preload^2 / stiffness`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst st = getTrackBogieState(world, track.bogies[0]);\nconst expectedE = 0.5 * (600 ** 2) / 18000;\nassert.ok(Math.abs(st.suspension.elasticEnergy - expectedE) < 1e-9);\nconsole.log(Number(st.suspension.elasticEnergy.toFixed(2)));",
+      "executed": true,
+      "output": "10"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying a bogie against a world that does not contain its pivot throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst w1 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(w1, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(w1, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getTrackBogieState(w2, track.bogies[0]); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setTrackBogiePreload`](setTrackBogiePreload.md) to adjust heave/torsion preloads and [`trackBogieHydraulicAttachment`](trackBogieHydraulicAttachment.md) to attach a hydraulic strut.",
+  "seeAlso": [
+    "setTrackBogiePreload",
+    "trackBogieHydraulicAttachment",
+    "createArticulatedTrack"
+  ]
+}

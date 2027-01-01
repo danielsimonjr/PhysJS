@@ -1,0 +1,48 @@
+{
+  "usage": "getScenarioChain(scene, instance, id)",
+  "definition": "`getScenarioChain(scene, instance, id)` resolves the live `ChainHandle` for a named one-sided planar chain `id` declared on `instance` in `scene`, throwing a `RangeError` if the instance, chain name, or live chain binding is missing or stale.",
+  "details": [
+    "Looks up `instance` in `scene.bodies` and then looks up `id` in `scene.chains.get(instance)`. Throws a `RangeError` if the instance is unknown (`unknown instance reference`) or has no chain named `id` (`unknown chain`).",
+    "Verifies that `scene.world.colliders.chains?.byHandle.get(handle)?.body` still equals the instance's `BodyHandle`; if the chain was removed from `scene.world` (for example with `removeChain`), throws a `RangeError` (`stale chain`).",
+    "The returned `ChainHandle` can be passed to chain inspection and editing functions such as `getChain`, `setChainMaterial`, `setChainVertices`, and `removeChain`.",
+    "Named chains are instantiated per instance from `asset.chains` when `createScenario` or `loadScenario` runs, so two instances of the same asset receive distinct `ChainHandle` values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getChain, getScenarioChain, removeChain, setChainMaterial } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Resolve a named chain from a 2-D scenario and inspect its vertex count and material.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{\n    id: 'terrain',\n    body: { type: 'static' },\n    chains: [{ id: 'floor', vertices: [[-5, 0], [0, 0], [5, 1]], friction: 0.4 }],\n  }],\n  instances: [{ id: 'ground', asset: 'terrain', position: [0, 0] }],\n});\nconst handle = getScenarioChain(scene, 'ground', 'floor');\nconst chain = getChain(scene.world, handle);\nassert.equal(chain.vertices.length, 3);\nassert.equal(chain.handles.length, 2);\nconsole.log(chain.vertices.length, chain.handles.length);",
+      "executed": true,
+      "output": "3 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Two instances of the same asset each receive an independent chain handle that can be updated separately.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.81] },\n  assets: [{\n    id: 'ramp',\n    body: { type: 'static' },\n    chains: [{ id: 'deck', vertices: [[0, 0], [4, 1]] }],\n  }],\n  instances: [\n    { id: 'left', asset: 'ramp', position: [-6, 0] },\n    { id: 'right', asset: 'ramp', position: [2, 0] },\n  ],\n});\nconst hLeft = getScenarioChain(scene, 'left', 'deck');\nconst hRight = getScenarioChain(scene, 'right', 'deck');\nassert.notEqual(hLeft, hRight);\nsetChainMaterial(scene.world, hLeft, { friction: 0.9 });\nassert.equal(getChain(scene.world, hLeft).body, scene.bodies.get('left'));\nassert.equal(getChain(scene.world, hRight).body, scene.bodies.get('right'));\nassert.equal(getChain(scene.world, hLeft).vertices.length, 2);\nconsole.log(hLeft !== hRight, getChain(scene.world, hLeft).vertices.length);",
+      "executed": true,
+      "output": "true 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The handle returned by `getScenarioChain` matches `scene.chains.get(instance).get(id)` while the chain remains live.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{\n    id: 'wall',\n    body: { type: 'static' },\n    chains: [{ id: 'edge', vertices: [[0, 0], [1, 0], [2, 0]] }],\n  }],\n  instances: [{ id: 'w1', asset: 'wall' }],\n});\nconst h = getScenarioChain(scene, 'w1', 'edge');\nconst raw = scene.chains.get('w1').get('edge');\nassert.equal(h, raw);\nconsole.log(h === raw);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing a scenario chain from `scene.world` causes `getScenarioChain` to throw a `RangeError` for the stale binding.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{\n    id: 'wall',\n    body: { type: 'static' },\n    chains: [{ id: 'edge', vertices: [[0, 0], [2, 0]] }],\n  }],\n  instances: [{ id: 'w1', asset: 'wall' }],\n});\nconst h = getScenarioChain(scene, 'w1', 'edge');\nremoveChain(scene.world, h);\nlet stale = false;\ntry {\n  getScenarioChain(scene, 'w1', 'edge');\n} catch (err) {\n  stale = err instanceof RangeError;\n}\nassert.equal(stale, true);\nconsole.log(stale);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`createScenario`](createScenario.md), [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md), [`addChain`](../world/addChain.md), and [`getChain`](../world/getChain.md).",
+  "seeAlso": [
+    "createScenario",
+    "getScenarioVoxelGrid",
+    "addChain",
+    "getChain"
+  ]
+}

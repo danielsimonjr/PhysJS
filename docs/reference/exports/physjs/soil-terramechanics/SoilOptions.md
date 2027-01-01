@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L48)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soil.ts#L48)
 
 **Usage**
 
@@ -53,7 +53,7 @@ interface SoilOptions
 <a id="member-layers"></a>
 - `readonly layers?: readonly SoilLayer[]` — Boundaries ordered by increasing depth below each reference elevation.
 <a id="member-layerresponse"></a>
-- `readonly layerResponse?: "local" | "integrated"` — Accumulate material increments, or use the hit material at total depth. Default integrated.
+- `readonly layerResponse?: "integrated" | "local"` — Accumulate material increments, or use the hit material at total depth. Default integrated.
 <a id="member-layermixing"></a>
 - `readonly layerMixing?: SoilMixingOptions` — Optional vertical inter-layer mixing and conservative spoil composition transport.
 <a id="member-bekkerkc"></a>
@@ -82,6 +82,6 @@ interface SoilOptions
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L48)
+- Source [`functions/src/soil.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soil.ts#L48)
 
 <!-- END GENERATED -->

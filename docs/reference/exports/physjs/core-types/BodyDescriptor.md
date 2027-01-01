@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/body.ts#L14)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/body.ts#L14)
 
 **Usage**
 
@@ -35,9 +35,9 @@ interface BodyDescriptor
 <a id="member-enabled"></a>
 - `enabled?: boolean` — Participate in stepping, collision detection and live queries. Default true.
 <a id="member-massframe"></a>
-- `massFrame?: "principal" | "automatic"` — Fit a centre and principal axes automatically when collider masses change. Collider transforms then remain relative to the original authored frame.
+- `massFrame?: "automatic" | "principal"` — Fit a centre and principal axes automatically when collider masses change. Collider transforms then remain relative to the original authored frame.
 <a id="member-type"></a>
-- `type: "static" | "dynamic" | "kinematic-position" | "kinematic-velocity"` — Simulation model of the body.
+- `type: "dynamic" | "kinematic-position" | "kinematic-velocity" | "static"` — Simulation model of the body.
 <a id="member-position"></a>
 - `position?: NumericInput` — World position of the centre of mass, metres.
 <a id="member-rotation"></a>
@@ -70,6 +70,6 @@ interface BodyDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/body.ts#L14)
+- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/body.ts#L14)
 
 <!-- END GENERATED -->

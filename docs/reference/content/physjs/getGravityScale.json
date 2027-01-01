@@ -1,0 +1,45 @@
+{
+  "usage": "getGravityScale(world, body)",
+  "definition": "Read the per-body multiplier applied to world gravity.",
+  "details": [
+    "The function reads the stored gravity scale for a live body handle.",
+    "`addBody` can initialize the gravity scale. `setGravityScale` changes the scale and wakes the body.",
+    "The getter requires a live handle. A handle for a removed body is invalid."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getGravityScale, createWorld, addBody, removeBody, setGravityScale } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default multiplier of a new dynamic body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nconst scale = getGravityScale(world, body);\nassert.equal(scale, 1);\nconsole.log(scale);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a scale supplied when the body was created.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic', gravityScale: 0.25 });\nconst scale = getGravityScale(world, body);\nassert.equal(scale, 0.25);\nconsole.log(scale);",
+      "output": "0.25",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing one body's scale preserves another body's scale.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nconst other = addBody(world, { type: 'dynamic' });\nsetGravityScale(world, body, 0);\nconst a = getGravityScale(world, body);\nconst b = getGravityScale(world, other);\nassert.equal(a, 0);\nassert.equal(b, 1);\nconsole.log(a, b);",
+      "output": "0 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Discard a body handle when you remove the body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -8] });\nconst body = addBody(world, { type: 'dynamic' });\nremoveBody(world, body);\nassert.throws(() => getGravityScale(world, body), RangeError);\nconsole.log('removed body rejected');",
+      "output": "removed body rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "setGravityScale",
+    "getGravity",
+    "addBody"
+  ]
+}

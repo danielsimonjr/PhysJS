@@ -1,0 +1,46 @@
+{
+  "usage": "sampleTireFourPoint(world, options, filter?)",
+  "definition": "`sampleTireFourPoint(world, options, filter?)` queries the four-point disc terrain contact model (`forward`, `backward`, `positiveAxle`, `negativeAxle` probes) at a prescribed 3-D wheel pose `{ center, axle, radius, width }`, returning `TireFourPointContact | undefined` without applying forces.",
+  "details": [
+    "Requires a 3-D world, finite `center`, non-vertical `axle`, positive `radius`, and positive `width` (m).",
+    "Evaluates four sequential probes offset by `+-0.1 * radius` along the wheel heading and `+-0.3 * width` along the spin axis, updating the projection normal after each accepted hit.",
+    "Returns `{ center, forward, lateral, camber, depth, hit, samples }` where `depth` is the mean penetration of accepted probes and `hit` is sampled at their average horizontal projection, or `undefined` when no probe contacts terrain."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, sampleTireFourPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample four-point contact on flat ground and inspect all four accepted probes and mean `depth`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst contact = sampleTireFourPoint(world, { center: [0, 0.33, 0], axle: [1, 0, 0], radius: 0.35, width: 0.22 });\nassert.ok(contact !== undefined);\nassert.equal(contact.samples.length, 4);\nassert.deepEqual(contact.samples.map((s) => s.probe), ['forward', 'backward', 'positiveAxle', 'negativeAxle']);\nassert.ok(contact.depth > 0 && contact.depth < 0.025);\nconsole.log(contact.samples.length, contact.samples.map((s) => s.probe).join(','));",
+      "executed": true,
+      "output": "4 forward,backward,positiveAxle,negativeAxle"
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `undefined` when the disc is above the terrain.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst miss = sampleTireFourPoint(world, { center: [0, 0.6, 0], axle: [1, 0, 0], radius: 0.35, width: 0.22 });\nassert.equal(miss, undefined);\nconsole.log(miss);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Mean `depth` equals the arithmetic mean of `samples[i].depth`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [20, 0.5, 20] }, density: 1 });\nconst contact = sampleTireFourPoint(world, { center: [0, 0.32, 0], axle: [1, 0, 0], radius: 0.35, width: 0.2 });\nconst avg = contact.samples.reduce((s, p) => s + p.depth, 0) / contact.samples.length;\nassert.ok(Math.abs(contact.depth - avg) < 1e-12);\nconst depth = Number(contact.depth.toFixed(5));\nassert.equal(depth, 0.02653);\nconsole.log(depth, Math.abs(contact.depth - avg) < 1e-12);",
+      "executed": true,
+      "output": "0.02653 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-positive `width`, vertical `axle`, or unknown keys throw.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst errs = [];\nfor (const fn of [\n  () => sampleTireFourPoint(world, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0.35, width: 0 }),\n  () => sampleTireFourPoint(world, { center: [0, 0.3, 0], axle: [0, 1, 0], radius: 0.35, width: 0.2 }),\n  () => sampleTireFourPoint(world, { center: [0, 0.3, 0], axle: [1, 0, 0], radius: 0.35, width: 0.2, strips: 3 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`sampleTireSinglePoint`](sampleTireSinglePoint.md), [`sampleTireEnvelope`](sampleTireEnvelope.md), and [`sampleTireTread`](sampleTireTread.md) for alternative tire contact samplers.",
+  "seeAlso": [
+    "sampleTireSinglePoint",
+    "sampleTireEnvelope",
+    "sampleTireTread"
+  ]
+}

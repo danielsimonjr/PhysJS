@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:172`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L172)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:172`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L172)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface AncfShell
 <a id="member-bricks"></a>
 - `readonly bricks?: readonly AncfBrickCell[]` — For 3843 the elements array contains only the exterior faces.
 <a id="member-dofspernode"></a>
-- `readonly dofsPerNode: 12 | 6 | 9` — *Unverified: no doc comment*
+- `readonly dofsPerNode: 6 | 9 | 12` — *Unverified: no doc comment*
 <a id="member-elements"></a>
 - `readonly elements: readonly AncfShellPanel[]` — *Unverified: no doc comment*
 <a id="member-shellnodes"></a>
@@ -47,7 +47,7 @@ interface AncfShell
 <a id="member-spherecontact"></a>
 - `readonly sphereContact?: ShellSphereState` — *Unverified: no doc comment*
 <a id="member-massmatrix"></a>
-- `readonly massMatrix: CsrMatrix` — Full generalized inertia when massModel is consistent, including constrained rows and curvature coupling.
+- `readonly massMatrix: CsrMatrix` — *Unverified: no doc comment*
 <a id="member-mass"></a>
 - `readonly mass: Float64Array<ArrayBufferLike>` — Diagonal of the consistent inertia, including gradients.
 <a id="member-totalmass"></a>
@@ -65,27 +65,27 @@ interface AncfShell
 <a id="member-previoussurfacescale"></a>
 - `readonly previousSurfaceScale: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-loadassembly"></a>
-- `readonly loadAssembly: "consistent" | "chrono-10"` — *Unverified: no doc comment*
+- `readonly loadAssembly: "chrono-10" | "consistent"` — *Unverified: no doc comment*
 <a id="member-surfaces"></a>
 - `readonly surfaces: readonly Field[]` — *Unverified: no doc comment*
 <a id="member-surfacerows"></a>
 - `readonly surfaceRows: readonly (readonly number[])[]` — *Unverified: no doc comment*
-<a id="member-velocity"></a>
-- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-free"></a>
 - `readonly free: readonly number[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping: number` — *Unverified: no doc comment*
-<a id="member-time"></a>
-- `time: number` — *Unverified: no doc comment*
 <a id="member-rest"></a>
 - `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-load"></a>
 - `readonly load: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-displacement"></a>
 - `readonly displacement: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-velocity"></a>
+- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-reaction"></a>
 - `readonly reaction: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-time"></a>
+- `time: number` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -96,6 +96,6 @@ interface AncfShell
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L172`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L172)
+- Source [`functions/src/continuum/ancf-shell.ts#L172`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L172)
 
 <!-- END GENERATED -->

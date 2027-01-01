@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-solver.ts#L39)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:39`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/sparse-solver.ts#L39)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface SparseSolverOptions
 ## Public Members
 
 <a id="member-preconditioner"></a>
-- `readonly preconditioner?: "none" | "jacobi"` — Diagonal scaling is enabled by default.
+- `readonly preconditioner?: "jacobi" | "none"` — Diagonal scaling is enabled by default.
 <a id="member-relativetolerance"></a>
 - `readonly relativeTolerance?: number` — Defaults to 1e-9, relative to the norm of the free right hand side.
 <a id="member-absolutetolerance"></a>
@@ -50,6 +50,6 @@ interface SparseSolverOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-solver.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/sparse-solver.ts#L39)
+- Source [`functions/src/continuum/sparse-solver.ts#L39`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/sparse-solver.ts#L39)
 
 <!-- END GENERATED -->

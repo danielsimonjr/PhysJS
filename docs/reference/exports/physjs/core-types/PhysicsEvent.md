@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/events.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/events.ts#L54)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/events.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/events.ts#L69)
 
 **Usage**
 
@@ -27,18 +27,18 @@ import type { PhysicsEvent } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-type PhysicsEvent = PairEvent | BodyEvent;
+type PhysicsEvent = PairEvent | BodyEvent | JointThresholdEvent;
 ```
 
 ## See Also
 
-[`BodyEvent`](BodyEvent.md) · [`ContactForceEvent`](ContactForceEvent.md) · [`HitEvent`](HitEvent.md) · [`PairEvent`](PairEvent.md)
+[`BodyEvent`](BodyEvent.md) · [`ContactForceEvent`](ContactForceEvent.md) · [`HitEvent`](HitEvent.md) · [`JointThresholdEvent`](JointThresholdEvent.md) · [`PairEvent`](PairEvent.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/events.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/events.ts#L54)
+- Source [`core/src/types/events.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/events.ts#L69)
 
 <!-- END GENERATED -->

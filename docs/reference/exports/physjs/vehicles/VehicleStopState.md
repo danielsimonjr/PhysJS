@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-stops.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-stops.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-stops.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-stops.ts#L11)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface VehicleStopState
 ## Public Members
 
 <a id="member-engaged"></a>
-- `readonly engaged: "bump" | "rebound" | "none"` — Engaged buffer at the current position.
+- `readonly engaged: "bump" | "none" | "rebound"` — Engaged buffer at the current position.
 <a id="member-depth"></a>
 - `readonly depth: number` — Current penetration into the buffer (m).
 <a id="member-force"></a>
@@ -52,6 +52,6 @@ interface VehicleStopState
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-stops.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-stops.ts#L11)
+- Source [`functions/src/vehicle-stops.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-stops.ts#L11)
 
 <!-- END GENERATED -->

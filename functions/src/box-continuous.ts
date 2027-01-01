@@ -99,7 +99,7 @@ function boxImpact(
     const start = dot(n, sub(extent.center, a!));
     const end = dot(n, sub(endCenter, a!));
     if (start < 0 || ((!sensor || compound) && start - end < fallback && end > fallback)) return;
-  } else if (target.oneSided && other.shape.type === 'segment2d') {
+  } else if (target.oneSided && other.shape.type === 'segment2d' && !sensor) {
     // Box2D chain culling uses the minimum extent of the entire body.
     // The retry below always uses the extent of the individual shape.
     const [p, q] = other.shape.vertices;
@@ -379,11 +379,11 @@ export function deferredSweeps(
               ) ||
               (!chain &&
                 !acceptSurfaceContact(
-                  contactFaces(world, cb, undefined, undefined, undefined, edgePass),
+                  contactFaces(world, cb, ca, undefined, undefined, edgePass),
                   hit.proxyB,
                   hit.near,
                   false,
-                  undefined,
+                  ca,
                   hit.proxyA
                 ))
             )

@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBeamModes, createAncfBeam } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the undamped mode of a beam with only the tip X translation free.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst axialNodes = nodes.map((node, i) => ({\n  ...node, fixed: Array.from({ length: 12 }, (_, j) => i === 0 || j !== 0),\n}));\nconst beam = createAncfBeam({ nodes: axialNodes, elements: [element] });\n\nconst modes = ancfBeamModes(beam);\nassert.equal(modes.length, 1);\nconst hz = modes[0]!.frequency;\n// The tip Hermite shape has squared derivative integral 6/5\n// and squared shape integral 13/35 over this unit-length element.\nconst expected = Math.sqrt((1024 / 512) * ((6 / 5) / (13 / 35))) / (2 * Math.PI);\nassert.ok(Math.abs(hz - expected) < 1e-9);\nconsole.log(hz.toFixed(6));",
+      "executed": true,
+      "output": "0.404565"
+    },
+    {
+      "section": "Scope",
+      "description": "Fix every degree of freedom. The model has no modes.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst fixed = nodes.map((node) => ({ ...node, fixed: Array<boolean>(12).fill(true) }));\nconst beam = createAncfBeam({ nodes: fixed, elements: [element] });\nconst modes = ancfBeamModes(beam);\nassert.equal(modes.length, 0);\nconsole.log(modes.length);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Multiply the density by four with the same constraints and stiffness. The frequency falls by a factor of two.",
+      "input": "const nodes = [0, 1].map((x) => ({\n  position: [x, 0, 0], slope: [1, 0, 0],\n  directorY: [0, 1, 0], directorZ: [0, 0, 1],\n}));\nconst element = { nodes: [0, 1], width: 0.25, height: 0.25, density: 512, young: 1024, poisson: 0 };\n\nconst axialNodes = nodes.map((node, i) => ({\n  ...node, fixed: Array.from({ length: 12 }, (_, j) => i === 0 || j !== 0),\n}));\nconst beam = createAncfBeam({ nodes: axialNodes, elements: [element] });\n\nconst heavier = createAncfBeam({\n  nodes: axialNodes, elements: [{ ...element, density: 4 * element.density }],\n});\nconst ratio = ancfBeamModes(beam)[0]!.frequency / ancfBeamModes(heavier)[0]!.frequency;\nassert.ok(Math.abs(ratio - 2) < 1e-10);\nconsole.log(ratio.toFixed(6));",
+      "executed": true,
+      "output": "2.000000"
+    }
+  ]
+}

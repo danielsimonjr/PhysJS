@@ -1,0 +1,46 @@
+{
+  "usage": "fmi3IntermediateReferences(model, names)",
+  "definition": "`fmi3IntermediateReferences(model, names)` validates and returns the `Uint32Array` of FMI 3 value references for the named intermediate-update variables, in the caller's order, ready for `fmi3InstantiateCoSimulation`.",
+  "details": [
+    "`model.providesIntermediateUpdate` must be `true`; otherwise `TypeError('FMU does not provide intermediate updates')` is thrown.",
+    "Every entry in `names` must resolve in `model.variables` to a variable with `intermediateUpdate: true`, `variability: 'continuous'`, type `'Float32'` or `'Float64'`, and causality `'input'` or `'output'`; otherwise `TypeError('expected an intermediate FMI input or output')` is thrown.",
+    "Array variables that satisfy those rules qualify and contribute one value reference regardless of their element count. An empty `names` list returns an empty `Uint32Array`.",
+    "Duplicate names (or distinct names sharing a value reference) throw `TypeError('duplicate intermediate FMI reference')`. `startFmi3` applies the same validator to `binding.references` when starting an intermediate-update session."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { fmi3IntermediateReferences, parseFmi3Description } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Collect intermediate value references in the caller's requested order.",
+      "input": "const node = (nodeName, attrs, childNodes = []) => ({ nodeType: 1, nodeName, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst model = parseFmi3Description(\n  node('fmiModelDescription', { modelName: 'control', instantiationToken: 'mid', fmiVersion: '3.0' }, [\n    node('CoSimulation', { modelIdentifier: 'control', providesIntermediateUpdate: 'true' }),\n    node('ModelVariables', {}, [\n      node('Float64', { name: 'h', valueReference: '1', causality: 'output', intermediateUpdate: 'true' }),\n      node('Float64', { name: 'u', valueReference: '4', causality: 'input', intermediateUpdate: 'true' }),\n      node('Float32', { name: 'a', valueReference: '6', causality: 'input', intermediateUpdate: 'true' }),\n    ]),\n  ])\n);\nconst refs = fmi3IntermediateReferences(model, ['a', 'h', 'u']);\nassert.equal(refs instanceof Uint32Array, true);\nassert.deepEqual(Array.from(refs), [6, 1, 4]);\nconsole.log(refs.constructor.name, JSON.stringify(Array.from(refs)));",
+      "executed": true,
+      "output": "Uint32Array [6,1,4]"
+    },
+    {
+      "section": "Scope",
+      "description": "Array variables contribute a single reference regardless of width, and an empty name list returns an empty `Uint32Array`.",
+      "input": "const node = (nodeName, attrs, childNodes = []) => ({ nodeType: 1, nodeName, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst model = parseFmi3Description(\n  node('fmiModelDescription', { modelName: 'control', instantiationToken: 'mid', fmiVersion: '3.0' }, [\n    node('CoSimulation', { modelIdentifier: 'control', providesIntermediateUpdate: 'true' }),\n    node('ModelVariables', {}, [\n      node('Float32', { name: 'vec', valueReference: '7', causality: 'output', intermediateUpdate: 'true' }, [node('Dimension', { start: '3' })]),\n    ]),\n  ])\n);\nconst one = fmi3IntermediateReferences(model, ['vec']);\nconst empty = fmi3IntermediateReferences(model, []);\nassert.deepEqual(Array.from(one), [7]);\nassert.equal(empty.length, 0);\nconsole.log(JSON.stringify(Array.from(one)), empty.length);",
+      "executed": true,
+      "output": "[7] 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each entry matches `model.variables.find((v) => v.name === name).reference` in a fresh 4-byte-per-element `Uint32Array`.",
+      "input": "const node = (nodeName, attrs, childNodes = []) => ({ nodeType: 1, nodeName, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst model = parseFmi3Description(\n  node('fmiModelDescription', { modelName: 'control', instantiationToken: 'mid', fmiVersion: '3.0' }, [\n    node('CoSimulation', { modelIdentifier: 'control', providesIntermediateUpdate: 'true' }),\n    node('ModelVariables', {}, [\n      node('Float64', { name: 'h', valueReference: '1', causality: 'output', intermediateUpdate: 'true' }),\n      node('Float64', { name: 'u', valueReference: '4', causality: 'input', intermediateUpdate: 'true' }),\n    ]),\n  ])\n);\nconst names = ['u', 'h'];\nconst refs = fmi3IntermediateReferences(model, names);\nconst expected = names.map((n) => model.variables.find((v) => v.name === n).reference);\nassert.deepEqual(Array.from(refs), expected);\nassert.equal(refs.byteLength, 8);\nconsole.log(JSON.stringify(Array.from(refs)), refs.byteLength);",
+      "executed": true,
+      "output": "[4,1] 8"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-intermediate variables, duplicates, or a model with `providesIntermediateUpdate: false` throw `TypeError`.",
+      "input": "const node = (nodeName, attrs, childNodes = []) => ({ nodeType: 1, nodeName, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst withInt = parseFmi3Description(\n  node('fmiModelDescription', { modelName: 'c', instantiationToken: 't', fmiVersion: '3.0' }, [\n    node('CoSimulation', { modelIdentifier: 'c', providesIntermediateUpdate: 'true' }),\n    node('ModelVariables', {}, [\n      node('Float64', { name: 'u', valueReference: '1', causality: 'input', intermediateUpdate: 'true' }),\n      node('Float64', { name: 'plain', valueReference: '2', causality: 'input' }),\n    ]),\n  ])\n);\nconst noInt = parseFmi3Description(\n  node('fmiModelDescription', { modelName: 'c', instantiationToken: 't', fmiVersion: '3.0' }, [\n    node('CoSimulation', { modelIdentifier: 'c', providesIntermediateUpdate: 'false' }),\n    node('ModelVariables', {}, [\n      node('Float64', { name: 'u', valueReference: '1', causality: 'input', intermediateUpdate: 'true' }),\n    ]),\n  ])\n);\nconst errs = [];\nfor (const fn of [\n  () => fmi3IntermediateReferences(withInt, ['plain']),\n  () => fmi3IntermediateReferences(withInt, ['u', 'u']),\n  () => fmi3IntermediateReferences(noInt, ['u']),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'TypeError: expected an intermediate FMI input or output',\n  'TypeError: duplicate intermediate FMI reference',\n  'TypeError: FMU does not provide intermediate updates',\n]);\nconsole.log(errs.length, errs[2]);",
+      "executed": true,
+      "output": "3 TypeError: FMU does not provide intermediate updates"
+    }
+  ],
+  "seeAlsoText": "See [`parseFmi3Description`](parseFmi3Description.md) for parsing the model description and [`startFmi3`](startFmi3.md) for running an FMI 3 co-simulation session with intermediate updates.",
+  "seeAlso": [
+    "parseFmi3Description",
+    "startFmi3"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/observations.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/observations.ts#L186)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/observations.ts:186`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/observations.ts#L186)
 
 **Usage**
 
@@ -37,7 +37,7 @@ import { querySensorOverlaps } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function querySensorOverlaps(world: World, sensor: ColliderHandle, filter?: StepHooks["filter"], options?: { readonly includeJointExcluded?: boolean; }): ColliderHandle[]
+function querySensorOverlaps(world: World, sensor: ColliderHandle, filter?: StepHooks['filter'], options?: { readonly includeJointExcluded?: boolean; }): ColliderHandle[]
 ```
 
 ## Examples
@@ -198,6 +198,6 @@ See [`getSensorOverlaps`](getSensorOverlaps.md) for the overlaps of the last ste
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/observations.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/observations.ts#L186)
+- Source [`functions/src/world/observations.ts#L186`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/observations.ts#L186)
 
 <!-- END GENERATED -->

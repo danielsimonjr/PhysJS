@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scenario.ts#L142)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scenario.ts:142`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scenario.ts#L142)
 
 **Usage**
 
@@ -34,10 +34,10 @@ interface ScenarioReducedStepOptions
 
 <a id="member-efforts"></a>
 - `readonly efforts?: Readonly<Record<string, NumericInput>>` — Generalized forces by mechanism ID. Unspecified mechanisms have zero user effort.
-<a id="member-continuous"></a>
-- `readonly continuous?: boolean | MultibodyContinuousOptions` — Split at swept link impacts. Defaults to discrete detection.
 <a id="member-rigidstepper"></a>
 - `readonly rigidStepper?: (world: World, dt: number, hooks?: StepHooks) => void` — Use step (default) or createWasmStepper() for the rigid phases and independent constraint pairs.
+<a id="member-continuous"></a>
+- `readonly continuous?: boolean | MultibodyContinuousOptions` — Split at swept link impacts. Defaults to discrete detection.
 <a id="member-couplerigidbodies"></a>
 - `readonly coupleRigidBodies?: boolean` — Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false.
 <a id="member-iterations"></a>
@@ -52,6 +52,6 @@ interface ScenarioReducedStepOptions
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scenario.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scenario.ts#L142)
+- Source [`functions/src/multibody/scenario.ts#L142`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scenario.ts#L142)
 
 <!-- END GENERATED -->

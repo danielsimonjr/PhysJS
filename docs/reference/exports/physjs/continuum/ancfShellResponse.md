@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:435`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L435)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:435`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L435)
 
 **Usage**
 
 ```ts
-ancfShellResponse(s, u, velocity)
+ancfShellResponse(s, u?, velocity?)
 ```
 
 Generalized resistance, position and velocity tangents and energies.
@@ -27,7 +27,7 @@ import { ancfShellResponse } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function ancfShellResponse(s: AncfShell, u?: Float64Array<ArrayBufferLike>, velocity?: Float64Array<ArrayBufferLike>): { tangent: number[][]; dampingMatrix: number[][]; kinetic: number; internal: Float64Array<ArrayBufferLike>; strainEnergy: number; materialPower: number; }
+function ancfShellResponse(s: AncfShell, u?: Float64Array<ArrayBufferLike>, velocity?: Float64Array<ArrayBufferLike>): { internal: Float64Array<ArrayBufferLike>; strainEnergy: number; materialPower: number; kinetic: number; tangent: number[][]; dampingMatrix: number[][]; }
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function ancfShellResponse(s: AncfShell, u?: Float64Array<ArrayBufferLike>, velo
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L435`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/ancf-shell.ts#L435)
+- Source [`functions/src/continuum/ancf-shell.ts#L435`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L435)
 
 <!-- END GENERATED -->

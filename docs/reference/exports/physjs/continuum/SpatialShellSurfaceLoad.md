@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L48)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-surface.ts#L48)
 
 **Usage**
 
@@ -45,11 +45,11 @@ interface SpatialShellSurfaceLoad
 <a id="member-couple"></a>
 - `readonly couple?: VectorField` — World couple density in N m/m².
 <a id="member-area"></a>
-- `readonly area?: "reference" | "current"` — *Unverified: no doc comment*
+- `readonly area?: "current" | "reference"` — *Unverified: no doc comment*
 <a id="member-order"></a>
 - `readonly order?: 1 | 2 | 3 | 4 | 5 | 7` — *Unverified: no doc comment*
 <a id="member-convention"></a>
-- `readonly convention?: "consistent" | "chrono-10"` — Chrono 10 Reissner4 nominal area, node-axis moments and active blocks. Applies only to midsurface fields.
+- `readonly convention?: "chrono-10" | "consistent"` — Chrono 10 Reissner4 nominal area, node-axis moments and active blocks. Applies only to midsurface fields.
 <a id="member-scale"></a>
 - `readonly scale?: number` — Multiplier on all components, initially one.
 
@@ -62,6 +62,6 @@ interface SpatialShellSurfaceLoad
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-surface.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L48)
+- Source [`functions/src/continuum/spatial-surface.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-surface.ts#L48)
 
 <!-- END GENERATED -->

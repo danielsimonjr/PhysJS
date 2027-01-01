@@ -1,0 +1,45 @@
+{
+  "usage": "addTorqueConverter(world, spec)",
+  "definition": "`addTorqueConverter(world, spec)` attaches a hydrodynamic torque converter (`capacityFactor` and `torqueRatio` curves, optional oil `thermal` model) to three continuous-angle rotary joints `[pump, turbine, stator]` (at most one `{ fixed: true }`, typically the stator).",
+  "details": [
+    "Accepts `spec = { id, ports: [pump, turbine, stator], capacityFactor, torqueRatio, speedReference?, thermal? }`.",
+    "Registers the converter on `world.joints.torqueConverters` (throwing `RangeError(\"duplicate torque converter id\")` on duplicates) and wakes connected shafts."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addTorqueConverter, createWorld, getTorqueConverterState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a torque converter between a spinning pump and stationary turbine on a fixed stator, and step once.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nstep(world, 0.1);\nconst st = getTorqueConverterState(world, 'tc');\nassert.ok(st.speeds[1] > 0 && st.speeds[0] < 10);\nassert.ok(st.torques[1] > 0);\nconsole.log(st.speeds[1] > 0, st.speeds[0] < 10);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports a live third shaft for a rotating stator, which receives the reaction torque.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, s3], ...tcMap });\nstep(world, 0.1);\nconst st = getTorqueConverterState(world, 'tc');\nassert.equal(st.speeds.length, 3);\nassert.ok(st.speeds[1] > 0);\nassert.ok(st.speeds[2] < 0 && st.torques[2] < 0);\nconsole.log(st.speeds.length, st.speeds[1] > 0);",
+      "executed": true,
+      "output": "3 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Applied converter torques on pump, turbine, and stator sum to zero.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nstep(world, 0.1);\nconst st = getTorqueConverterState(world, 'tc');\nconst sum = st.torques[0] + st.torques[1] + st.torques[2];\nassert.ok(Math.abs(sum) < 1e-9);\nconsole.log(Number(sum.toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Duplicate converter IDs or unknown keys throw immediately.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst tcMap = {\n  capacityFactor: [[0, 0.1], [0.9, 0.1], [1.0, 0.05]],\n  torqueRatio: [[0, 2.0], [0.85, 1.0], [1.0, 1.0]]\n};\naddTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap });\nconst errs = [];\nfor (const fn of [\n  () => addTorqueConverter(world, { id: 'tc', ports: [s1, s2, { fixed: true }], ...tcMap }),\n  () => addTorqueConverter(world, { id: 'tc2', ports: [s1, s2, { fixed: true }], ...tcMap, extra: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`evaluateTorqueConverter`](evaluateTorqueConverter.md), [`getTorqueConverterState`](getTorqueConverterState.md), and [`removeTorqueConverter`](removeTorqueConverter.md).",
+  "seeAlso": [
+    "evaluateTorqueConverter",
+    "getTorqueConverterState",
+    "removeTorqueConverter"
+  ]
+}

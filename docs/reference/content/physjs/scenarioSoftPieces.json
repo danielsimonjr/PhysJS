@@ -1,0 +1,47 @@
+{
+  "usage": "scenarioSoftPieces(scene, id)",
+  "definition": "`scenarioSoftPieces(scene, id)` returns an array of all direct child soft-body IDs separated from `id` in `scene`, in creation order.",
+  "details": [
+    "Throws a `RangeError` (`'unknown soft body'`) if `id` is not present in `scene.softBodies`.",
+    "Flattens `entry.names` across all separation history entries whose `entry.parent === id`, preserving creation order across multiple successive separations.",
+    "Returns an empty array `[]` for any live soft body that has not been separated into child pieces.",
+    "Includes only direct children of `id`; grandchildren separated from a child body appear under `scenarioSoftPieces(scene, child)`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, scenarioSoftOrigin, scenarioSoftPieces, separateScenarioSoftBody, tearSoftEdges } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List direct child soft-body names created when a rope is cut and separated.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\nassert.deepEqual(scenarioSoftPieces(scene, 'rope'), []);\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nseparateScenarioSoftBody(scene, 'rope', ['tail']);\nconst children = scenarioSoftPieces(scene, 'rope');\nassert.deepEqual(children, ['tail']);\nconsole.log(children);",
+      "executed": true,
+      "output": "[\"tail\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Repeated separations of the same parent append new child IDs in creation order, while grandchildren belong to their immediate parent.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('rope'), [3]);\nseparateScenarioSoftBody(scene, 'rope', ['pieceA']);\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nseparateScenarioSoftBody(scene, 'rope', ['pieceB']);\ntearSoftEdges(scene.softBodies.get('pieceA'), [0]);\nseparateScenarioSoftBody(scene, 'pieceA', ['subA']);\nconst ropeKids = scenarioSoftPieces(scene, 'rope');\nconst pieceAKids = scenarioSoftPieces(scene, 'pieceA');\nassert.deepEqual(ropeKids, ['pieceA', 'pieceB']);\nassert.deepEqual(pieceAKids, ['subA']);\nconsole.log(ropeKids, pieceAKids);",
+      "executed": true,
+      "output": "[\"pieceA\",\"pieceB\"] [\"subA\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`scenarioSoftPieces` returns a fresh array whose elements each point back to `id` via `scenarioSoftOrigin`, and mutating the returned array does not alter scenario history.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [3, 0], particles: 4 },\n    mass: 4,\n  }],\n});\ntearSoftEdges(scene.softBodies.get('rope'), [1]);\nseparateScenarioSoftBody(scene, 'rope', ['child1']);\nconst list = scenarioSoftPieces(scene, 'rope');\nlist.push('mutated');\nconst fresh = scenarioSoftPieces(scene, 'rope');\nassert.deepEqual(fresh, ['child1']);\nassert.equal(scenarioSoftOrigin(scene, fresh[0]), 'rope');\nconsole.log(fresh);",
+      "executed": true,
+      "output": "[\"child1\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown soft-body ID throws a `RangeError`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n});\nlet threw = false;\ntry {\n  scenarioSoftPieces(scene, 'nonexistent');\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`scenarioSoftOrigin`](scenarioSoftOrigin.md), [`separateScenarioSoftBody`](separateScenarioSoftBody.md), and [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md).",
+  "seeAlso": [
+    "scenarioSoftOrigin",
+    "separateScenarioSoftBody",
+    "stepScenarioSoftBodies"
+  ]
+}

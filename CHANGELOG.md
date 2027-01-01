@@ -20,7 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
-- The GNSS and magnetic interference sources and tests pass `bun run typecheck`.
+- The GNSS and magnetic interference sources and tests pass `bun run typecheck`. `compensateMagnetometer` accepts a complete `MagneticInterference` object by type, as it does at run time.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.

@@ -251,7 +251,7 @@ export function applyMagneticInterference(
  * interference object is accepted, but its anomalies and current fields stay in the result. */
 export function compensateMagnetometer(
   measuredField: NumericInput,
-  calibration: MagneticCalibration
+  calibration: MagneticInterference
 ): number[] {
   fields('magnetic calibration', calibration, [
     'hardIron',

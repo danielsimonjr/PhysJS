@@ -220,6 +220,10 @@ describe('Local magnetic interference and magnetometer calibration', () => {
     };
     const { hardIron, softIron } = interference;
     const measured = [2e-5, -4e-5, 1e-5];
+    // The type also accepts a complete object that is written in place.
+    expect(compensateMagnetometer(measured, { hardIron, softIron, worldAnomalies: [] })).toEqual(
+      compensateMagnetometer(measured, { hardIron, softIron })
+    );
     expect(compensateMagnetometer(measured, interference)).toEqual(
       compensateMagnetometer(measured, { hardIron, softIron })
     );

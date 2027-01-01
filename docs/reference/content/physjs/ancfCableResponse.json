@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfCableResponse, createAncfCable, createSparseAncfCable, sparseAncfCableResponse } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate an unstretched cable and inspect its strain energy and internal force vector.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\nconst response = ancfCableResponse(cable);\nconst internalNorm = Math.hypot(...response.internal);\nassert.equal(response.internal.length, 12);\nassert.ok(Math.abs(response.strainEnergy) < 1e-12);\nassert.ok(internalNorm < 1e-12);\nconsole.log(response.strainEnergy, internalNorm);",
+      "executed": true,
+      "output": "2.0589583276881078e-29 6.198461723676518e-14"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass a trial velocity for uniform translation. The model keeps its stored velocity.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\nconst trial = cable.velocity.slice();\ntrial[1] = trial[7] = 3;\nconst response = ancfCableResponse(cable, cable.displacement, trial);\nassert.ok(Math.abs(response.kinetic - 45) < 1e-10);\nassert.ok(cable.velocity.every((entry) => entry === 0));\nconsole.log(response.kinetic.toFixed(3), Math.hypot(...cable.velocity));",
+      "executed": true,
+      "output": "45.000 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare dense and sparse strain energy for the same uniform stretch.",
+      "input": "const options = {\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n};\nconst cable = createAncfCable(options);\nconst sparse = createSparseAncfCable(options);\n\nconst trial = cable.displacement.slice();\ntrial[3] = trial[9] = 0.125;\ntrial[6] = 0.25;\nconst dense = ancfCableResponse(cable, trial);\nconst compressed = sparseAncfCableResponse(sparse, trial);\nconst expectedEnergy = 0.5 * 1000 * 2 * (0.5 * (1.125 ** 2 - 1)) ** 2;\nassert.ok(Math.abs(dense.strainEnergy - expectedEnergy) < 1e-10);\nassert.ok(Math.abs(compressed.strainEnergy - expectedEnergy) < 1e-10);\nassert.ok(Math.abs(compressed.tangent.get(6, 6) - dense.tangent[6]![6]!) < 1e-10);\nconsole.log(dense.strainEnergy.toFixed(6), compressed.strainEnergy.toFixed(6));",
+      "executed": true,
+      "output": "17.639160 17.639160"
+    }
+  ]
+}

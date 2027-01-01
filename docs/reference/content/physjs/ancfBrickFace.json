@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBrickFace, createSparseAncfBrick, ancfShellPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Get the surface element index for face 1, the positive X face of the right brick.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst extra = [1, 2, 5, 6].map((i) => ({\n  ...nodes[i]!, position: [2, ...nodes[i]!.position.slice(1)],\n}));\nconst right = { ...cell, nodes: [1, 8, 9, 2, 5, 10, 11, 6] };\nconst model = createSparseAncfBrick({ family: '3843', nodes: [...nodes, ...extra], bricks: [cell, right] });\n\nconst face = ancfBrickFace(model, 1, 1);\nassert.equal(face, 5);\nconsole.log(face);",
+      "executed": true,
+      "output": "5"
+    },
+    {
+      "section": "Scope",
+      "description": "Look up both sides of the shared interface. Neither side is an exposed face.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst extra = [1, 2, 5, 6].map((i) => ({\n  ...nodes[i]!, position: [2, ...nodes[i]!.position.slice(1)],\n}));\nconst right = { ...cell, nodes: [1, 8, 9, 2, 5, 10, 11, 6] };\nconst model = createSparseAncfBrick({ family: '3843', nodes: [...nodes, ...extra], bricks: [cell, right] });\n\nconst left = ancfBrickFace(model, 0, 1);\nconst rightInterface = ancfBrickFace(model, 1, 0);\nassert.equal(left, undefined);\nassert.equal(rightInterface, undefined);\nconsole.log(left, rightInterface);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use the exposed face index with ancfShellPoint. The queried point lies on the plane x = 2.",
+      "input": "const sites = [\n  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],\n  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],\n];\nconst nodes = sites.map((position) => ({\n  position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n}));\nconst cell = {\n  nodes: [0, 1, 2, 3, 4, 5, 6, 7], lengthX: 1, lengthY: 1, lengthZ: 1,\n  density: 7, young: 1024, poisson: 0,\n};\n\nconst extra = [1, 2, 5, 6].map((i) => ({\n  ...nodes[i]!, position: [2, ...nodes[i]!.position.slice(1)],\n}));\nconst right = { ...cell, nodes: [1, 8, 9, 2, 5, 10, 11, 6] };\nconst model = createSparseAncfBrick({ family: '3843', nodes: [...nodes, ...extra], bricks: [cell, right] });\n\nconst face = ancfBrickFace(model, 1, 1);\nassert.equal(face, 5);\nconst point = ancfShellPoint(model, face, 0.2, -0.6);\nassert.ok(Math.abs(point.position[0]! - 2) < 1e-12);\nassert.ok(Math.abs(point.position[1]! - 0.6) < 1e-12);\nassert.ok(Math.abs(point.position[2]! - 0.2) < 1e-12);\nconsole.log(point.position.map((value) => value.toFixed(1)).join(' '));",
+      "executed": true,
+      "output": "2.0 0.6 0.2"
+    }
+  ]
+}

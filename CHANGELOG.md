@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `moveCharacter` applies `maxSlope` and `minSlideSlope` to motion along several touching planes, in any hit order.
+- `moveCharacter` applies `maxSlope` and `minSlideSlope` to motion along several touching planes, in any hit order. A wall that turns an uphill push no longer starts a downhill step.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 - The `ci-gate` status ignores GitHub dynamic agent runs, such as Copilot code review.

@@ -319,6 +319,20 @@ describe('Character controller multi-plane crease sliding, normal-noise guards, 
       expect(move.translation[0]!).toBeLessThan(1e-6);
     }
 
+    // Two walls turn an uphill push along the slope. It must not become a downhill step.
+    const turned = touching(
+      unitVec([-0.72967, 0.49952, 0.46698]),
+      unitVec([-0.84663, -0.29766, 0.44116]),
+      unitVec([-0.09686, 0.99316, 0.06514])
+    );
+    for (const order of both(turned)) {
+      const move = moveCharacter(halfSpaces(3, ...order), ball, [0, 0, 0], [0.67015, 0, 0.42401], {
+        skin: 0.01,
+        minSlideSlope: Math.PI / 4,
+      });
+      expect(move.translation[1]!).toBeGreaterThan(-1e-6);
+    }
+
     // A push along a 30 degree slope under an overhang must not slide down.
     const gentle = touching([0.5, Math.sqrt(0.75), 0], [0, -0.6, -0.8]);
     for (const order of both(gentle)) {

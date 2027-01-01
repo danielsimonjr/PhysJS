@@ -491,12 +491,14 @@ function proposeCharacter(
     const repeatedZeroHit = existing >= 0 && appliedLen <= 1e-12;
     // Suppress only downhill drift caused by pushing into a gentle slope.
     // A requested downhill step and the independent cross-slope component survive.
-    const push = activePlanes.length > (existing >= 0 ? 1 : 0) ? intent : rest;
+    // On several planes, a wall can turn an uphill push downhill. That is not a request.
+    const several = activePlanes.length > (existing >= 0 ? 1 : 0);
+    const pushes = several ? [intent, initialDelta] : [rest];
     const uphill =
       slideSlope > 0 &&
       alignment > Math.cos(slideSlope) &&
       length(horizontal) > FLAT_NORMAL_EPS &&
-      dot(push, horizontal) <= 0
+      pushes.some((push) => dot(push, horizontal) <= 0)
         ? unit(sub(up, scale(hit.normal, alignment)), FLAT_NORMAL_EPS)
         : undefined;
     const plane = { normal: planeNormal, anchor: p, collider: hit.collider, wall, uphill };

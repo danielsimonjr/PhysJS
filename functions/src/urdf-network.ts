@@ -57,6 +57,8 @@ interface CompiledNetwork {
   /** Orthonormal basis of the column space of R (M x N). */
   readonly q: number[][];
   readonly pinv: number[][];
+  /** Smallest residual of a unit column after removing the preceding columns. */
+  readonly pivot: number;
   readonly offsets: number[];
 }
 
@@ -91,6 +93,7 @@ function factor(r: readonly (readonly number[])[], m: number, n: number) {
   const residual = columns.map((column) => [...column]);
   const order = Array.from({ length: n }, (_, j) => j);
   const basis: number[][] = [];
+  let smallest = 1;
   for (let k = 0; k < n; k++) {
     let pick = k;
     for (let j = k + 1; j < n; j++)
@@ -100,6 +103,7 @@ function factor(r: readonly (readonly number[])[], m: number, n: number) {
     for (const u of basis) project(v, u);
     const norm = Math.hypot(...v);
     if (!(norm > RANK_TOLERANCE)) throw fail();
+    smallest = Math.min(smallest, norm);
     const unit = v.map((x) => x / norm);
     basis.push(unit);
     for (let j = k + 1; j < n; j++) project(residual[order[j]!]!, unit);
@@ -119,6 +123,7 @@ function factor(r: readonly (readonly number[])[], m: number, n: number) {
     pinv[order[k]!] = row.map((x) => x / pivot);
   }
   return {
+    pivot: smallest,
     q: r.map((_, i) => basis.map((u) => u[i]!)),
     pinv: pinv.map((row, j) =>
       row.map((x) => checkedFinite('transmission pseudoinverse', x / scales[j]!))
@@ -279,15 +284,16 @@ export function composeTransmissionNetworks(
     // Composed Jacobian: R_comp = R_next * R_prevAligned (cNext.m x cPrev.n).
     const rComp = Array.from({ length: cNext.m }, (_, i) =>
       Array.from({ length: cPrev.n }, (_, j) => {
+        // Terms that cancel leave rounding noise, which would couple independent ports.
+        // Scale each term first: the plain sum of the magnitudes can overflow.
+        const rounding = (cNext.n + 2) * Number.EPSILON;
         let sum = 0,
-          gross = 0;
+          noise = 0;
         for (let k = 0; k < cNext.n; k++) {
           const term = cNext.r[i]![k]! * rPrevAligned[k]![j]!;
           sum += term;
-          gross += Math.abs(term);
+          noise += rounding * Math.abs(term);
         }
-        // Terms that cancel leave rounding noise, which would couple independent ports.
-        const noise = (cNext.n + 2) * Number.EPSILON * gross;
         return Math.abs(sum) <= noise ? 0 : checkedFinite('composed matrix entry', sum);
       })
     );
@@ -300,7 +306,9 @@ export function composeTransmissionNetworks(
     const reconstructed =
       cPrev.m > cPrev.n ? mulMatVec(cPrev.q, mulMatTVec(cPrev.q, alignedOffsetsInPrevOrder)) : [];
     const error = reconstructed.map((x, k) => x - alignedOffsetsInPrevOrder[k]!);
-    if (Math.hypot(...error) > 1e-9 * Math.hypot(...alignedOffsetsInPrevOrder))
+    // Rounding turns the basis by about epsilon over the smallest pivot. More is a real residual.
+    const rounding = (64 * (cPrev.m + cPrev.n) * Number.EPSILON) / cPrev.pivot;
+    if (Math.hypot(...error) > rounding * Math.hypot(...alignedOffsetsInPrevOrder))
       throw new RangeError('inconsistent intermediate stage offset');
     const offsets = cPrev.offsets.map((q, i) => checkedFinite('composed offset', q + deltaQ[i]!));
     current = createTransmissionNetwork({
@@ -521,9 +529,9 @@ export function commandUrdfTransmissionNetwork(
       );
       // Opposing actuators can leave rounding noise in place of zero. It must not saturate a
       // cap. Only the terms of this joint set the scale: another channel can be far larger.
-      const gross = c.r.reduce((sum, row, k) => sum + Math.abs(row[i]! * requested[k]!), 0);
-      if (Math.abs(eff) > 1e-12 * gross)
-        effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
+      // Scale each term first, because the plain sum of the magnitudes can overflow.
+      const noise = c.r.reduce((sum, row, k) => sum + 1e-12 * Math.abs(row[i]! * requested[k]!), 0);
+      if (Math.abs(eff) > noise) effortScale = Math.min(effortScale, jointLimit / Math.abs(eff));
     }
     if (actuatorCaps) {
       for (let i = 0; i < c.m; i++) {

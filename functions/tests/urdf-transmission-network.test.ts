@@ -460,6 +460,47 @@ describe('General N x M URDF transmission networks', () => {
     ).toEqual([3, 0]);
   });
 
+  it('refuses an intermediate offset with a small part that no joint motion produces', () => {
+    const split = createTransmissionNetwork({
+      name: 'split',
+      joints: ['j'],
+      actuators: ['p1', 'p2'],
+      matrix: [[1], [1]],
+    });
+    const stage = (offsets: number[]) =>
+      composeTransmissionNetworks('chain', [
+        split,
+        createTransmissionNetwork({
+          name: 'direct',
+          joints: ['p1', 'p2'],
+          actuators: ['a1', 'a2'],
+          matrix: [
+            [1, 0],
+            [0, 1],
+          ],
+          offsets,
+        }),
+      ]);
+    for (const gap of [5e-10, 1e-12])
+      expect(() => stage([1, 1 + gap])).toThrow('inconsistent intermediate stage offset');
+    expect(stage([0.1 + 0.2, 0.3]).offsets![0]).toBeCloseTo(0.3, 15);
+  });
+
+  it('applies a joint cap when the sum of the effort magnitudes overflows', () => {
+    const net = createTransmissionNetwork({
+      name: 'huge',
+      joints: ['j1'],
+      actuators: ['a1', 'a2', 'a3'],
+      matrix: [[1], [1], [1]],
+    });
+    const efforts = commandUrdfTransmissionNetwork(load(), net, {
+      mode: 'effort',
+      target: [1.5e308, -1e308, 1e308],
+      maxJointEffort: [15],
+    })!;
+    for (const [i, x] of [15, -10, 10].entries()) expect(efforts[i]!).toBeCloseTo(x, 9);
+  });
+
   it('scales by a saturated joint when another channel is many orders larger', () => {
     const net = createTransmissionNetwork({
       name: 'mixed',

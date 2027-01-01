@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L89)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/b2e319433355f49e50df10341d2b8ff78dccc329/functions/src/continuum/soft-cluster.ts#L89)
 
 **Usage**
 
@@ -30,6 +30,73 @@ import { addSoftCluster } from '@danielsimonjr/physjs';
 function addSoftCluster(body: SoftBody, selection: NumericInput, frame?: "fit" | "cell"): SoftCluster
 ```
 
+## Examples
+
+Additional imports for these examples
+
+```ts
+import assert from 'node:assert/strict';
+import { addSoftBody, addSoftCluster, createWorld } from '@danielsimonjr/physjs';
+```
+
+### Basic Examples
+
+Group two particles and read the cluster mass and its mass-weighted rest origin.
+
+**In[1]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addSoftBody(world, { positions: [[0, 0], [4, 0]], masses: [1, 3] });
+
+const cluster = addSoftCluster(body, [0, 1]);
+const result = { mass: cluster.mass, origin: Array.from(cluster.origin) };
+assert.deepEqual(result, { mass: 4, origin: [3, 0] });
+console.log(JSON.stringify(result));
+```
+**Out[1]=**
+```text
+{"mass":4,"origin":[3,0]}
+```
+
+### Scope
+
+Repeat a particle index in the selection. The cluster counts its mass once.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addSoftBody(world, { positions: [[0, 0], [4, 0]], masses: [1, 3] });
+
+const cluster = addSoftCluster(body, [0, 1, 0]);
+const result = { particles: Array.from(cluster.particles), mass: cluster.mass };
+assert.deepEqual(result, { particles: [0, 1], mass: 4 });
+console.log(JSON.stringify(result));
+```
+**Out[2]=**
+```text
+{"particles":[0,1],"mass":4}
+```
+
+### Properties and Relations
+
+Two clusters can share a particle. Each cluster uses its own selection for the mass calculation.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addSoftBody(world, { positions: [[0, 0], [4, 0]], masses: [1, 3] });
+
+const pair = addSoftCluster(body, [0, 1]);
+const subset = addSoftCluster(body, [1]);
+const masses = [pair.mass, subset.mass];
+assert.deepEqual(masses, [4, 3]);
+console.log(JSON.stringify(masses));
+```
+**Out[3]=**
+```text
+[4,3]
+```
+
 ## See Also
 
 [`addSoftClusterMesh`](addSoftClusterMesh.md) · [`getSoftClusterShapeMatching`](getSoftClusterShapeMatching.md) · [`isSoftClusterLive`](isSoftClusterLive.md) · [`removeSoftCluster`](removeSoftCluster.md) · [`removeSoftClusterMesh`](removeSoftClusterMesh.md) · [`setSoftClusterMaterial`](setSoftClusterMaterial.md)
@@ -39,6 +106,6 @@ function addSoftCluster(body: SoftBody, selection: NumericInput, frame?: "fit" |
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster.ts#L89)
+- Source [`functions/src/continuum/soft-cluster.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/b2e319433355f49e50df10341d2b8ff78dccc329/functions/src/continuum/soft-cluster.ts#L89)
 
 <!-- END GENERATED -->

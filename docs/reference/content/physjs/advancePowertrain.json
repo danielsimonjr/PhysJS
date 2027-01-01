@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { advancePowertrain, createMappedPowertrain, previewPowertrain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance the mapped drive in first gear and read the new engine torque.",
+      "input": "const drive = createMappedPowertrain({\n  torqueCurve: [[0, 100], [1000, 100]],\n  gears: [4],\n  reverseRatio: 3,\n  finalDrive: 1,\n  efficiency: 1,\n  automatic: { closedThrottle: [[0, 0], [1000, 0]], shiftBands: [[0, 800]], maxRpm: 1000 },\n});\n\nconst before = drive.state;\nconst report = advancePowertrain(drive, { speed: 0, throttle: 1, gear: 1 }, 0.01);\nassert.notEqual(drive.state, before);\nassert.equal(drive.state, report.state);\nconst result = { gear: report.gear, engineTorque: report.engineTorque };\nassert.deepEqual(result, { gear: 1, engineTorque: 100 });\nconsole.log(JSON.stringify(result));",
+      "executed": true,
+      "output": "{\"gear\":1,\"engineTorque\":100}"
+    },
+    {
+      "section": "Scope",
+      "description": "Select neutral and check the output torque.",
+      "input": "const drive = createMappedPowertrain({\n  torqueCurve: [[0, 100], [1000, 100]],\n  gears: [4],\n  reverseRatio: 3,\n  finalDrive: 1,\n  efficiency: 1,\n  automatic: { closedThrottle: [[0, 0], [1000, 0]], shiftBands: [[0, 800]], maxRpm: 1000 },\n});\n\nadvancePowertrain(drive, { speed: 0, throttle: 1, gear: 1 }, 0.01);\nconst neutral = advancePowertrain(drive, { speed: 0, throttle: 1, gear: 0 }, 0.01);\nconst result = { gear: neutral.gear, outputTorque: neutral.outputTorque };\nassert.deepEqual(result, { gear: 0, outputTorque: 0 });\nconsole.log(JSON.stringify(result));",
+      "executed": true,
+      "output": "{\"gear\":0,\"outputTorque\":0}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reduce the throttle by half and preview the advance. The output torque still uses the preceding engine torque and the gear ratio of 4.",
+      "input": "const drive = createMappedPowertrain({\n  torqueCurve: [[0, 100], [1000, 100]],\n  gears: [4],\n  reverseRatio: 3,\n  finalDrive: 1,\n  efficiency: 1,\n  automatic: { closedThrottle: [[0, 0], [1000, 0]], shiftBands: [[0, 800]], maxRpm: 1000 },\n});\n\nadvancePowertrain(drive, { speed: 0, throttle: 1, gear: 1 }, 0.01);\nconst before = drive.state;\nassert.equal(before.engineTorque, 100);\nconst input = { speed: 0, throttle: 0.5, gear: 1 };\nconst preview = previewPowertrain(drive, input, 0.01);\nassert.equal(drive.state, before);\nconst actual = advancePowertrain(drive, input, 0.01);\nassert.deepEqual(actual, preview);\nassert.equal(drive.state, actual.state);\nconst torques = { engine: actual.engineTorque, output: actual.outputTorque };\nassert.deepEqual(torques, { engine: 50, output: 400 });\nconsole.log(JSON.stringify(torques));",
+      "executed": true,
+      "output": "{\"engine\":50,\"output\":400}"
+    }
+  ]
+}

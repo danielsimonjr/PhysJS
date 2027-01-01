@@ -428,18 +428,28 @@ describe('V-HACD limits and fill rules', () => {
       decomposeMesh(vertices, indices, { resolution: 12 })
     );
   });
-  it('keeps a rotated box with single-precision vertices whole', () => {
+  it('keeps rotated convex meshes with single-precision vertices whole', () => {
     const cube = addBox(soup(), [0, 0, 0], [1, 1, 1]);
-    for (let i = 1; i <= 20; i++) {
+    const n = 48;
+    const cylinder = prism(
+      Array.from({ length: n }, (_, i) => [
+        Math.cos((2 * Math.PI * i) / n),
+        Math.sin((2 * Math.PI * i) / n),
+      ]),
+      Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2])
+    );
+    const area = (n / 2) * Math.sin((2 * Math.PI) / n);
+    for (let i = 1; i <= 40; i++) {
+      const [mesh, volume] = i % 2 ? [cube, 1] : [cylinder, area];
       const [a, b] = [0.37 * i, 0.61 * i];
-      const vertices = cube.vertices.flatMap(([x, y, z]) => {
+      const vertices = mesh.vertices.flatMap(([x, y, z]) => {
         const u = Math.cos(a) * x! - Math.sin(a) * y!,
           v = Math.sin(a) * x! + Math.cos(a) * y!;
         return [u, Math.cos(b) * v - Math.sin(b) * z!, Math.sin(b) * v + Math.cos(b) * z!];
       });
-      const parts = decomposeMesh(Float32Array.from(vertices), cube.indices, { mode: 'vhacd' });
+      const parts = decomposeMesh(Float32Array.from(vertices), mesh.indices, { mode: 'vhacd' });
       expect(parts).toHaveLength(1);
-      expect(massOf(parts)).toBeCloseTo(1, 5);
+      expect(massOf(parts)).toBeCloseTo(volume, 5);
     }
   });
 

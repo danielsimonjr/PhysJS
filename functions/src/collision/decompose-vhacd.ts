@@ -18,8 +18,8 @@ type ClosedMesh = Pick<ReturnType<typeof closedMesh>, 'faces' | 'stars' | 'measu
  * once per candidate plane, so the grid size bounds both time and memory. */
 const MAX_CELLS = 1 << 18;
 
-/** Convexity tolerance relative to the longest extent. Single-precision vertices
- * bend a flat face by about 1e-7. */
+/** Largest volume between a convex mesh and its hull, relative to the hull. It covers the
+ * rounding of single-precision vertices, which makes flat faces slightly concave. */
 const CONVEX_TOLERANCE = 1e-6;
 
 /** Voxel fill strategy for V-HACD decomposition. `'flood'` fills every enclosed
@@ -503,8 +503,13 @@ export function vhacdMesh(
     }
   }
   // Voxel stair-steps on oblique faces read as concavity, so a convex solid must not reach them.
-  const corners = mesh && convexCorners(mesh, CONVEX_TOLERANCE);
-  if (corners) return { parts: [capped(corners)], measure: mesh!.measure };
+  if (mesh) {
+    const corners = convexCorners(mesh);
+    if (corners) return { parts: [capped(corners)], measure: mesh.measure };
+    const hull = hullFromPoints([...mesh.stars.keys()]);
+    if (hull.volume - mesh.measure <= CONVEX_TOLERANCE * hull.volume)
+      return { parts: [capped(hull.vertices)], measure: mesh.measure };
+  }
   const {
     voxels: allVoxels,
     counts,

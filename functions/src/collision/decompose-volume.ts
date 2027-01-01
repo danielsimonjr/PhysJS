@@ -278,25 +278,21 @@ function split({ walls, fragments }: Cell, vertices: Polygon): Cell[] | undefine
 }
 
 /** A convex input needs no cuts. Keep only corners, removing redundant
- * vertices from the interior of a triangulated planar face or a straight edge.
- * Raise `tolerance` to accept the rounding of single-precision vertices. */
-export function convexCorners(
-  mesh: Pick<ReturnType<typeof closedMesh>, 'faces' | 'stars'>,
-  tolerance = EPS
-) {
+ * vertices from the interior of a triangulated planar face or a straight edge. */
+export function convexCorners(mesh: Pick<ReturnType<typeof closedMesh>, 'faces' | 'stars'>) {
   const vertices = [...mesh.stars.keys()];
   for (const plane of mesh.faces) {
     if (
-      vertices.some((p) => distance(plane, p) > tolerance) &&
-      vertices.some((p) => distance(plane, p) < -tolerance)
+      vertices.some((p) => distance(plane, p) > EPS) &&
+      vertices.some((p) => distance(plane, p) < -EPS)
     )
       return;
   }
   return vertices.filter((p) => {
     const faces = mesh.stars.get(p)!;
     const a = faces[0]!.n;
-    const b = faces.find((f) => length(cross(a, f.n)) > tolerance);
-    return b && faces.some((f) => Math.abs(triple(a, b.n, f.n)) > tolerance);
+    const b = faces.find((f) => length(cross(a, f.n)) > EPS);
+    return b && faces.some((f) => Math.abs(triple(a, b.n, f.n)) > EPS);
   });
 }
 

@@ -492,6 +492,20 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     expect(changed).toEqual([[0xff, 0]]);
   });
 
+  it('rejects orbital altitudes that round to the Earth radius', () => {
+    expect(() =>
+      createWalkerConstellation({ altitudeM: Number.EPSILON, planes: 1, satsPerPlane: 1 })
+    ).toThrow('semiMajorAxis must exceed Earth radius');
+
+    const [satellite] = createWalkerConstellation({
+      altitudeM: 0.001,
+      planes: 1,
+      satsPerPlane: 1,
+    });
+    expect(satellite!.semiMajorAxis).toBeGreaterThan(EARTH_RADIUS);
+    expect(() => propagateSatelliteEcef(satellite!, 0)).not.toThrow();
+  });
+
   it('rejects invalid ephemeris and signal options', () => {
     expect(createWalkerConstellation({ planes: 1 })).toHaveLength(4);
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });

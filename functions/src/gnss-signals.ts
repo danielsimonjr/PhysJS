@@ -183,6 +183,11 @@ function validateInteger(name: string, value: number, min = 0): number {
   return value;
 }
 
+function validateSemiMajorAxis(value: number): void {
+  if (scalar('semiMajorAxis', value) <= EARTH_RADIUS)
+    throw new RangeError('semiMajorAxis must exceed Earth radius');
+}
+
 function validateSatellite(sv: SatelliteEphemeris): void {
   fields('satellite ephemeris', sv, [
     'prn',
@@ -197,8 +202,7 @@ function validateSatellite(sv: SatelliteEphemeris): void {
     'clockDriftMps',
   ]);
   validateInteger('prn', sv.prn, 1);
-  const a = scalar('semiMajorAxis', sv.semiMajorAxis);
-  if (a <= EARTH_RADIUS) throw new RangeError('semiMajorAxis must exceed Earth radius');
+  validateSemiMajorAxis(sv.semiMajorAxis);
   if (sv.eccentricity !== undefined) {
     const e = scalar('eccentricity', sv.eccentricity, 'nonNegative');
     if (e >= 0.99) throw new RangeError('eccentricity must be < 0.99');
@@ -334,6 +338,7 @@ export function createWalkerConstellation(
     options.epochSec === undefined ? 0 : scalar('epochSec', options.epochSec, 'finite');
   const total = planes * satsPerPlane;
   const semiMajorAxis = EARTH_RADIUS + altitudeM;
+  validateSemiMajorAxis(semiMajorAxis);
   const inclinationRad = inclinationDeg * RAD;
   const result: SatelliteEphemeris[] = [];
   let prn = 1;

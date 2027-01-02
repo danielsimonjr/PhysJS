@@ -192,6 +192,20 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     expect(returnInside?.fraction).toBeCloseTo((2 + Math.sqrt(2.05)) / 3.9, 6);
     expect(returnInside?.initialOverlap).toBe(false);
 
+    const grazingReturn = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+      tangents: {
+        linear: [
+          [0.0001, 0.5, 0],
+          [-0.0001, 0.5, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(grazingReturn?.collider).toBe(leftCollider);
+    // The gap is -1e-6 + 1e-4 * t * (1 - t). Check the later root.
+    expect(grazingReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.96)) / 2, 4);
+    expect(grazingReturn?.initialOverlap).toBe(false);
+
     const acceleratesInward = shapeCast(world, sphere, [1.25, 0, 0], [-1, 0, 0], {
       tangents: {
         linear: [

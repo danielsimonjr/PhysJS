@@ -453,7 +453,17 @@ function sweepInterval(
         // surface, allow a step across the contact tolerance to make progress.
         const travel = Math.max(-gap, 4 * tolerance);
         const rate = speed + Math.hypot(speed, Math.sqrt(2 * acceleration * travel));
-        const next = Math.min(limit, fraction + (2 * travel) / rate);
+        // The gap is the maximum of fixed-direction support gaps. Each can
+        // lose separating speed only as fast as the relative acceleration.
+        // A rotating point core only translates, so its orbit adds to that bound.
+        const normalAcceleration =
+          acceleration +
+          a.angle * (a.angle * a.radius) +
+          b.angle * (b.angle * b.radius) +
+          (a.curve?.angularAcceleration ?? 0) * a.radius +
+          (b.curve?.angularAcceleration ?? 0) * b.radius;
+        const separatingStep = normalAcceleration > 0 ? -closing / normalAcceleration : remaining;
+        const next = Math.min(limit, fraction + Math.max((2 * travel) / rate, separatingStep));
         if (next === fraction) return undefined;
         if (fraction === 0 && translationSpeed === 0 && !a.angle && !b.angle) {
           // A curve can close immediately from rest even if its initial rate is zero.

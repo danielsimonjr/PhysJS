@@ -16,6 +16,62 @@ import {
 } from '../src/index';
 
 describe('CastOptions.stopAtPenetration on scene shape casts', () => {
+  function curvedOverlapCasts(world: ReturnType<typeof createWorld>) {
+    const sphere = { type: 'sphere' as const, radius: 0.5 };
+    return {
+      grazingReturn: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0.0001, 0.5, 0],
+              [-0.0001, 0.5, 0],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      tangentialOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0, 0.25, 0],
+              [0, 0.75, 0],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      curvedTangentialOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0, 0.5, 0.25],
+              [0, 0.5, -0.25],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      edgeReturn: () =>
+        shapeCast(world, sphere, [1.4, 0.9, 0], [0, 0, 0], {
+          tangents: {
+            linear: [
+              [0, 2, 0.25],
+              [0, -2, -0.25],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      finiteFaceOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0.8, 0], [0, 0, 0.5], {
+          tangents: {
+            linear: [
+              [0, 0.7, 0.5],
+              [0, -0.7, 0.5],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+    };
+  }
+
   test('ignores separating or stationary initial overlap in 2D and 3D while catching deepening overlaps and later hits', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const leftWall = addBody(world, { type: 'static', position: [0, 0, 0] });
@@ -175,8 +231,138 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
       stopAtPenetration: false,
     });
     expect(boomerang?.collider).toBe(leftCollider);
-    expect(boomerang?.fraction).toBeGreaterThan(0.5);
+    // The sphere centre reaches x = 1.5 on return when 2t(1 - t) = 0.25.
+    expect(boomerang?.fraction).toBeCloseTo((1 + Math.SQRT1_2) / 2, 6);
     expect(boomerang?.initialOverlap).toBe(false);
+
+    const returnInside = shapeCast(world, sphere, [1.25, 0, 0], [0.05, 0, 0], {
+      tangents: {
+        linear: [
+          [2, 0, 0],
+          [-1.9, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(returnInside?.collider).toBe(leftCollider);
+    expect(returnInside?.fraction).toBeCloseTo((2 + Math.sqrt(2.05)) / 3.9, 6);
+    expect(returnInside?.initialOverlap).toBe(false);
+
+    const curvedOverlap = curvedOverlapCasts(world);
+    const grazingReturn = curvedOverlap.grazingReturn();
+    expect(grazingReturn?.collider).toBe(leftCollider);
+    // The gap is -1e-6 + 1e-4 * t * (1 - t). Check the later root.
+    expect(grazingReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.96)) / 2, 4);
+    expect(grazingReturn?.initialOverlap).toBe(false);
+
+    const tangentialOverlap = curvedOverlap.tangentialOverlap();
+    expect(tangentialOverlap).toBeUndefined();
+
+    const curvedTangentialOverlap = curvedOverlap.curvedTangentialOverlap();
+    expect(curvedTangentialOverlap).toBeUndefined();
+
+    const edgeReturn = curvedOverlap.edgeReturn();
+    expect(edgeReturn?.collider).toBe(leftCollider);
+    // The sphere clears the edge at y = 1.3. Check the return crossing.
+    expect(edgeReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.2)) / 2, 5);
+    expect(edgeReturn?.initialOverlap).toBe(false);
+
+    const acceleratesInward = shapeCast(world, sphere, [1.25, 0, 0], [-1, 0, 0], {
+      tangents: {
+        linear: [
+          [0, 0, 0],
+          [-2, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(acceleratesInward?.collider).toBe(leftCollider);
+    expect(acceleratesInward?.fraction).toBe(0);
+    expect(acceleratesInward?.initialOverlap).toBe(true);
+
+    const orbitalReturn = shapeCast(world, sphere, [1.25, 0, 0], [0, 0, 0], {
+      angularDisplacement: [0, 0, 2 * Math.PI],
+      pivot: [1.75, 0, 0],
+      stopAtPenetration: false,
+    });
+    expect(orbitalReturn?.collider).toBe(leftCollider);
+    // The orbit crosses x = 1.5 at pi/3 and again at 5pi/3.
+    expect(orbitalReturn?.fraction).toBeCloseTo(5 / 6, 6);
+    expect(orbitalReturn?.initialOverlap).toBe(false);
+  });
+
+  test('ignores a curved overlap that stays tangent near a finite face edge', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });
+
+    expect(curvedOverlapCasts(world).finiteFaceOverlap()).toBeUndefined();
+  });
+
+  test('samples the curved overlap cases without throwing', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });
+
+    for (const [name, cast] of Object.entries(curvedOverlapCasts(world)))
+      expect(cast, name).not.toThrow();
+  });
+
+  test('ignores a tangential overlap with a small positive rate along an oblique normal', () => {
+    const angle = Math.PI / 6;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rotate = (x: number, y: number, z: number) =>
+      [x * cos - y * sin, x * sin + y * cos, z] as const;
+    // Give the projected rate a small positive value at roundoff scale.
+    const inward = -32 * Number.EPSILON;
+
+    expect(
+      timeOfImpact(
+        {
+          shape: { type: 'sphere', radius: 0.5 },
+          position: rotate(1.499999, 0.8, 0),
+          displacement: rotate(inward, 0, 0.5),
+          tangents: { linear: [rotate(inward, 0.7, 0.5), rotate(inward, -0.7, 0.5)] },
+        },
+        {
+          shape: { type: 'box', halfExtents: [1, 1, 1] },
+          position: [0, 0, 0],
+          rotation: [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)],
+        },
+        { stopAtPenetration: false }
+      )
+    ).toBeUndefined();
+  });
+
+  test('ignores a tangential overlap under two curved translations', () => {
+    expect(
+      timeOfImpact(
+        {
+          shape: { type: 'sphere', radius: 0.5 },
+          position: [1.499999, 0.8, 0],
+          displacement: [0.6, 0.1, 0.7],
+          tangents: {
+            linear: [
+              [0.4, 0.9, 0.6],
+              [0.8, -0.8, 0.8],
+            ],
+          },
+        },
+        {
+          shape: { type: 'box', halfExtents: [1, 1, 1] },
+          position: [0, 0, 0],
+          displacement: [0.6, 0.1, 0.2],
+          tangents: {
+            linear: [
+              [0.4, 0.2, 0.1],
+              [0.8, -0.1, 0.3],
+            ],
+          },
+        },
+        { stopAtPenetration: false }
+      )
+    ).toBeUndefined();
   });
 
   test('does not throw when a separating rotating overlap turns back to closing while still overlapped', () => {

@@ -83,7 +83,10 @@ export interface ShapeDistanceOptions {
 
 /** Bounds and tolerances for a search for first contact. */
 export interface ImpactOptions {
-  /** Return an initial touch or penetration even when stationary or separating. Default true. */
+  /** Return an initial touch or penetration even when stationary or separating. Default true.
+   * When false, overlap sampling can miss a separation and return within 1/64 of a
+   * sweep interval. For relative translation the gap is at most acceleration * step^2 / 8.
+   */
   readonly stopAtPenetration?: boolean;
   /** Reuse a separating simplex across samples and successive queries. */
   readonly cache?: SimplexCache;
@@ -123,6 +126,7 @@ function rotation(dims: number, value?: NumericInput, label = 'rotation') {
   return q.map((x) => x / size);
 }
 
+/** Hit on an independently placed shape with the ray parameter at contact. */
 export interface ShapeRayHit extends SurfaceRayHit {
   /** Parameter t of origin + direction * t. */
   readonly timeOfImpact: number;
@@ -272,6 +276,7 @@ export interface TranslatingShape extends ShapePose {
   readonly velocity?: NumericInput;
 }
 
+/** Controls a cast between two shapes with constant velocities. */
 export interface PairCastOptions extends Pick<
   ImpactOptions,
   'cache' | 'targetDistance' | 'stopAtPenetration'

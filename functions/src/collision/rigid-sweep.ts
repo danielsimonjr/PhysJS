@@ -417,8 +417,9 @@ function sweepInterval(
 ) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   let leaving = false;
-  let prevDepartingLo = 0;
-  let departingSteps = 0;
+  const maxOverlapSteps = 64;
+  const overlapStep = (limit - fraction) / maxOverlapSteps;
+  let overlapSteps = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
     const A = sample(a, fraction),
       B = sample(b, fraction);
@@ -427,7 +428,7 @@ function sweepInterval(
     const gap = near.separation - skin;
     const v = sub(A.move, B.move);
     const speed = dot(v, n);
-    let departing = false;
+    let nextOverlap: number | undefined;
     if (gap <= (fraction === 0 ? initialTolerance : tolerance)) {
       const wa = cross(A.spin, sub(near.pointA, A.center));
       const wb = cross(B.spin, sub(near.pointB, B.center));
@@ -435,9 +436,52 @@ function sweepInterval(
       // A tangential or penetrating initial overlap may persist through
       // multiple iterations and waypoints while separating. Keep ignoring it
       // until the shapes separate (gap > tolerance) or begin closing again.
-      departing = slide && (i === 0 || leaving) && closing <= tolerance;
+      const departing = slide && (i === 0 || leaving) && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
       leaving = true;
+      const acceleration = (a.curve?.acceleration ?? 0) + (b.curve?.acceleration ?? 0);
+      // A constant linear segment can cross each boundary of a convex pair only once.
+      if (fraction === limit || !(a.angle || b.angle || acceleration)) return undefined;
+      // Use a fixed minimum step while the initial overlap persists. The floor can
+      // miss a separation and return within 1/64 of the interval. For relative
+      // translation, the intervening gap is at most acceleration * step^2 / 8.
+      // Use the endpoint on the last step to avoid accumulating roundoff.
+      nextOverlap =
+        ++overlapSteps === maxOverlapSteps ? limit : Math.min(limit, fraction + overlapStep);
+      if ((!a.angle || A.proxy.core === 'point') && (!b.angle || B.proxy.core === 'point')) {
+        const remaining = limit - fraction;
+        const translationSpeed = length(v);
+        const speed = translationSpeed + a.angle * a.radius + b.angle * b.radius;
+        // Bound the relative travel before the next overlap sample. Near the
+        // surface, allow a step across the contact tolerance to make progress.
+        const travel = Math.max(-gap, 4 * tolerance);
+        const rate = speed + Math.hypot(speed, Math.sqrt(2 * acceleration * travel));
+        // The gap is the maximum of fixed-direction support gaps. Each can
+        // lose separating speed only as fast as the relative acceleration.
+        // A rotating point core only translates, so its orbit adds to that bound.
+        const normalAcceleration =
+          acceleration +
+          a.angle * (a.angle * a.radius) +
+          b.angle * (b.angle * b.radius) +
+          (a.curve?.angularAcceleration ?? 0) * a.radius +
+          (b.curve?.angularAcceleration ?? 0) * b.radius;
+        const separatingStep = normalAcceleration > 0 ? -closing / normalAcceleration : remaining;
+        const next = Math.min(limit, fraction + Math.max((2 * travel) / rate, separatingStep));
+        if (fraction === 0 && translationSpeed === 0 && !a.angle && !b.angle) {
+          // A curve can close immediately from rest even if its initial rate is zero.
+          const probe = Math.min(next, 1e-4 * remaining);
+          const probeA = sample(a, probe);
+          const probeB = sample(b, probe);
+          if (
+            dot(sub(probeA.move, probeB.move), n) > tolerance &&
+            proximity(probeA.proxy, probeB.proxy, work).separation < near.separation
+          ) {
+            return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
+          }
+        }
+        fraction = Math.max(nextOverlap, next);
+        continue;
+      }
     } else {
       leaving = false;
     }
@@ -510,7 +554,11 @@ function sweepInterval(
     const target = Math.max(0, gap) * factor;
     // Bisect the safe interval, which starts at dt = 0.
     let hi = limit - fraction;
-    if (advance(hi) < target - tolerance * factor) return undefined;
+    if (advance(hi) < target - tolerance * factor) {
+      if (nextOverlap === undefined) return undefined;
+      fraction = nextOverlap;
+      continue;
+    }
     let lo = 0;
     for (let k = 0; k < maxIterations; k++) {
       const mid = (lo + hi) / 2;
@@ -518,38 +566,9 @@ function sweepInterval(
       else hi = mid;
       if (hi - lo <= 0.001 * lo) break;
     }
-    if (departing) {
-      if (lo === 0 || fraction + lo <= fraction) return undefined;
-      departingSteps++;
-      if (gap < -tolerance && !A.proxy.halfSpace && !B.proxy.halfSpace) {
-        const maxRate =
-          (a.curve?.speed ?? length(a.move)) +
-          (b.curve?.speed ?? length(b.move)) +
-          a.angle * a.radius +
-          b.angle * b.radius;
-        const safe = maxRate > 0 ? (-gap - tolerance) / (2 * maxRate) : limit - fraction;
-        const ratio = prevDepartingLo > 0 && lo < prevDepartingLo ? lo / prevDepartingLo : 0;
-        if (ratio > 0.5 && ratio < 1) {
-          // Zeno approach to a turning point while still overlapped: step
-          // directly past the geometric limit when overlap cannot clear first.
-          const jump = Math.min(limit - fraction, safe, lo / (1 - ratio) + tolerance);
-          if (jump > lo) {
-            fraction += jump;
-            prevDepartingLo = 0;
-            continue;
-          }
-        } else if (departingSteps >= 8 && safe > lo) {
-          // Slow pinch valley while deep in overlap: accelerate within the
-          // guaranteed-overlapped window so the sweep clears the pinch.
-          fraction += Math.min(limit - fraction, safe, 4 * lo);
-          prevDepartingLo = lo;
-          continue;
-        }
-      }
-      prevDepartingLo = lo;
-    } else {
-      prevDepartingLo = 0;
-      departingSteps = 0;
+    if (nextOverlap !== undefined) {
+      fraction = Math.max(nextOverlap, fraction + lo);
+      continue;
     }
     if (lo === 0 || fraction + lo <= fraction) break;
     fraction += lo;

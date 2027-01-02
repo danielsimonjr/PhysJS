@@ -564,6 +564,36 @@ describe('convexPolygon and convexHull unrounded helpers', () => {
     ).toThrow(RangeError);
   });
 
+  test.each([1, 5e-5])('convexHull centres a tetrahedron with axis edges of length %s', (size) => {
+    const shape = convexHull([
+      [0, 0, 0],
+      [size, 0, 0],
+      [0, size, 0],
+      [0, 0, size],
+    ]);
+    expect(shape.vertices).toHaveLength(4);
+    expect(shape.indices).toHaveLength(4);
+    for (const axis of [0, 1, 2]) {
+      const coordinates = shape.vertices.map((vertex) => vertex[axis]! / size);
+      expect(Math.min(...coordinates)).toBeCloseTo(-0.25, 12);
+      expect(Math.max(...coordinates)).toBeCloseTo(0.75, 12);
+    }
+
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+    addCollider(world, body, { shape, density: 1 });
+    expect(getMass(world, body) / size ** 3).toBeCloseTo(1 / 6, 12);
+
+    expect(() =>
+      convexHull([
+        [0, 0, 0],
+        [size, 0, 0],
+        [0, size, 0],
+        [size, size, 0],
+      ])
+    ).toThrow(RangeError);
+  });
+
   test('convexPolygon handles rotated collinear grids without failing strict convexity checks', () => {
     const rotate2d = (x: number, y: number, a: number): [number, number] => [
       x * Math.cos(a) - y * Math.sin(a),

@@ -1,5 +1,26 @@
 # @danielsimonjr/physjs-core
 
+## 0.27.0
+
+### Minor Changes
+
+- 5e7d02d: Add `setJointEnabled` / `isJointEnabled` (and `enabled` in `JointDescriptor`) to toggle joints without losing handles, add implicit backward-Euler `springModel: 'force' | 'acceleration'` support to `spring` joints, and allow `setJointSpring` to retune `type: 'spring'` joints at runtime.
+- 48c1319: Preserve raw symmetrized 3x3 inertia tensors for readback via `getBodyMassProperties(world, body).rawInertiaTensor` (even when `singular: 'zero'` collapses solver inverse inertia) and add opt-in `preserveLocks` on `setBodyType` and `allowPrescribed` on `setAxisLocks`.
+- 7a49ef0: Add per-collider Chrono Smooth Contact (SMC) material properties (`youngModulus`, `poissonRatio`, `adhesion`) and world SMC options (`contactForceModel: 'hertz' | 'hooke' | 'flores'`, `tangentialDisplacementModel: 'none' | 'oneStep' | 'multiStep'`, `adhesionModel: 'constant' | 'dmt'`, `characteristicImpactVelocity`, `characteristicRadius`) with Hertz/Hooke/Flores normal laws, Tsuji/Flores viscoelastic damping, constant/DMT adhesion, and persistent Mindlin tangential elastic stick-slip history.
+- b2e3194: Add live per-joint force/torque threshold events (`jointThreshold` in `EVENT_TYPES`, `drainEvents`, and `stepWithReports`) and stored soft constraint tuning (`constraintHertz`, `constraintDampingRatio`) with `setJointEventThresholds`, `setJointForceThreshold`, `setJointTorqueThreshold`, and `setJointConstraintTuning` across ordinary, WASM, parallel, island-substep and ordered Box2D/Box3D steps.
+- 4e83218: Add live support for full symmetric positive-semidefinite 3x3 inertia tensors (`BodyDescriptor.inertiaTensor` and 9-element `setMassProperties`), rank-deficient/singular inertia (`singular: 'pseudoinverse' | 'zero'`), manual `centerOfMass` reframing, and zero-mass spin-only dynamic bodies with gravity gated on `inverseMass === 0` in both TS and WASM steppers.
+- 0573621: Add first-class Chrono mechanical joints (`screw`, `rackPinion`, `planar`, `pointOnLine`, `pointOnPlane`) and dual-actuated linear + rotary controls (`angularLimits`, `angularMotorSpeed`, `angularMotorTarget`, `angularHertz`, `setCylindricalAngularMotor`, `setCylindricalAngularLimits`, `setCylindricalAngularServo`, `setCylindricalAngularSpring`, `getCylindricalState`, `getScrewState`) on `cylindrical` joints.
+- b5aa909: Support native 64-bit `bigint` bitmasks and signed 32-bit `groupIndex` overrides on `InteractionGroups` (`collisionGroups`, `solverGroups`, and scene query filters), with folded BVH masking and format-1 snapshot `bigint` serialization.
+- f826c90: Add opaque `userData` storage on bodies, colliders, and joints (`getBodyUserData`/`setBodyUserData`, `getColliderUserData`/`setColliderUserData`, `getJointUserData`/`setJointUserData`), live handle enumeration helpers (`colliderHandles`, `getBodyColliders`, `jointHandles`, `getBodyJoints`), and runtime gravity, damping, gravity-scale, and accumulated load inspection/reset helpers (`getGravity`, `getDamping`, `getGravityScale`, `getForce`, `getTorque`, `resetForces`, `resetTorques`).
+- efb14c2: Add runtime `getWorldSolverOptions` / `setWorldSolverOptions`, world-level `maxLinearSpeed` and `hitSpeedThreshold` defaults, `maxLinearSpeed` in `box2DContactHooks` / `box3DContactHooks`, and export `resetBroadphaseTree`.
+- d3710d8: Add live `userMaterialId` on colliders (`addCollider` and `setColliderMaterial`), custom `frictionCallback` and `restitutionCallback` mixers on `box3DContactHooks`, and full patch clipping/recycling support for `roundedBox` and `roundedConvexPolyhedron` shapes.
+- 2622674: Add 2D `heightfield2d`, `NaN` and boolean-masked heightfield holes, per-cell material palettes (`materials` / `materialIds`), and live editable heightfields (`addHeightfield`, `setHeightfieldHeights`, `setHeightfieldHoles`, `setHeightfieldMaterial`, `getHeightfield`, `hasHeightfield`, `getHeightfieldColliders`, `getParentHeightfield`, `getBodyHeightfields`, `removeHeightfield`) with handle stability and snapshot compatibility.
+- f02a989: Add the 3-D zero-thickness `segment` shape and `polyline3d` collider builder with full narrowphase, raycast, point projection, shape cast, CCD, debug rendering, snapshot and scenario support, and fix off-origin segment proxy midpoints for analytic contacts.
+
+### Patch Changes
+
+- facdf96: Support `fixInternalEdges` ghost-normal filtering and `oneSided` front-face filtering on 3D `triangle`, `triangleMesh`, and `heightfield` colliders across discrete steps, continuous sweeps, character movement, rays, and parallel workers. Live 3D heightfields from `addHeightfield` also accept `fixInternalEdges`, and seams follow later height, hole and collision filter edits. Sensor pairs ignore internal edges, and a `oneSided` triangle reports only sensors on its front side.
+
 ## 0.26.0
 
 ### Minor Changes

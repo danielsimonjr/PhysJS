@@ -411,9 +411,7 @@ function followsDepartingLine(a: Motion, b: Motion, moveA: Vec, moveB: Vec, norm
   const ratesA = a.curve?.linearVelocityControls;
   const ratesB = b.curve?.linearVelocityControls;
   if ((!ratesA && a.curve?.acceleration) || (!ratesB && b.curve?.acceleration)) return false;
-  const rates = (ratesA ?? [moveA, moveA, moveA]).map((rate, i) =>
-    sub(rate, ratesB?.[i] ?? moveB)
-  );
+  const rates = (ratesA ?? [moveA, moveA, moveA]).map((rate, i) => sub(rate, ratesB?.[i] ?? moveB));
   const direction = rates.find((rate) => rate.some((component) => component !== 0));
   if (!direction) return true;
   // The relative velocity is a convex combination of these control vectors.

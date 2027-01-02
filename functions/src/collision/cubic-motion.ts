@@ -126,11 +126,14 @@ export function curvedMotion(
           dims === 2 ? 1 : 3,
           'angularWaypoints'
         );
+  const hermite =
+    trajectory === undefined ? segment(base.move, tangents?.linear, dims, 'linear') : undefined;
   const linear =
+    hermite ??
     linearPath ??
     (trajectory?.linear !== undefined
       ? prescribedSegment(base.move, trajectory.linear, dims, 'linear')
-      : segment(base.move, tangents?.linear, dims, 'linear'));
+      : segment(base.move, undefined, dims, 'linear'));
   const rotation =
     angularPath ??
     (trajectory?.angular !== undefined
@@ -162,9 +165,7 @@ export function curvedMotion(
       speed: linear.speed,
       acceleration: linear.acceleration,
       angularAcceleration,
-      ...('velocityControls' in linear && linear.velocityControls
-        ? { linearVelocityControls: linear.velocityControls }
-        : {}),
+      ...(hermite?.velocityControls ? { linearVelocityControls: hermite.velocityControls } : {}),
       distance: linearPath?.distance ?? ((t) => travel(linear.rate, t, linear.speed)),
       ...(linearPath || angularPath
         ? {

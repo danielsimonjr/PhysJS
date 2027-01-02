@@ -50,7 +50,6 @@ function segment(delta: Vec, input: MotionTangents['linear'], components: number
   return {
     speed,
     acceleration,
-    velocityControls: [u, mid, v] as const,
     at(t: number) {
       const s = 1 - t;
       return add(scale(delta, t * t * (1 + 2 * s)), scale(sub(scale(u, s), scale(v, t)), t * s));
@@ -127,14 +126,11 @@ export function curvedMotion(
           dims === 2 ? 1 : 3,
           'angularWaypoints'
         );
-  const hermite =
-    trajectory === undefined ? segment(base.move, tangents?.linear, dims, 'linear') : undefined;
   const linear =
-    hermite ??
     linearPath ??
     (trajectory?.linear !== undefined
       ? prescribedSegment(base.move, trajectory.linear, dims, 'linear')
-      : segment(base.move, undefined, dims, 'linear'));
+      : segment(base.move, tangents?.linear, dims, 'linear'));
   const rotation =
     angularPath ??
     (trajectory?.angular !== undefined
@@ -166,7 +162,6 @@ export function curvedMotion(
       speed: linear.speed,
       acceleration: linear.acceleration,
       angularAcceleration,
-      ...(hermite?.velocityControls ? { linearVelocityControls: hermite.velocityControls } : {}),
       distance: linearPath?.distance ?? ((t) => travel(linear.rate, t, linear.speed)),
       ...(linearPath || angularPath
         ? {

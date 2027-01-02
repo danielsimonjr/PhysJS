@@ -16,6 +16,62 @@ import {
 } from '../src/index';
 
 describe('CastOptions.stopAtPenetration on scene shape casts', () => {
+  function curvedOverlapCasts(world: ReturnType<typeof createWorld>) {
+    const sphere = { type: 'sphere' as const, radius: 0.5 };
+    return {
+      grazingReturn: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0.0001, 0.5, 0],
+              [-0.0001, 0.5, 0],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      tangentialOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0, 0.25, 0],
+              [0, 0.75, 0],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      curvedTangentialOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+          tangents: {
+            linear: [
+              [0, 0.5, 0.25],
+              [0, 0.5, -0.25],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      edgeReturn: () =>
+        shapeCast(world, sphere, [1.4, 0.9, 0], [0, 0, 0], {
+          tangents: {
+            linear: [
+              [0, 2, 0.25],
+              [0, -2, -0.25],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+      finiteFaceOverlap: () =>
+        shapeCast(world, sphere, [1.499999, 0.8, 0], [0, 0, 0.5], {
+          tangents: {
+            linear: [
+              [0, 0.7, 0.5],
+              [0, -0.7, 0.5],
+            ],
+          },
+          stopAtPenetration: false,
+        }),
+    };
+  }
+
   test('ignores separating or stationary initial overlap in 2D and 3D while catching deepening overlaps and later hits', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const leftWall = addBody(world, { type: 'static', position: [0, 0, 0] });
@@ -192,51 +248,20 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     expect(returnInside?.fraction).toBeCloseTo((2 + Math.sqrt(2.05)) / 3.9, 6);
     expect(returnInside?.initialOverlap).toBe(false);
 
-    const grazingReturn = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
-      tangents: {
-        linear: [
-          [0.0001, 0.5, 0],
-          [-0.0001, 0.5, 0],
-        ],
-      },
-      stopAtPenetration: false,
-    });
+    const curvedOverlap = curvedOverlapCasts(world);
+    const grazingReturn = curvedOverlap.grazingReturn();
     expect(grazingReturn?.collider).toBe(leftCollider);
     // The gap is -1e-6 + 1e-4 * t * (1 - t). Check the later root.
     expect(grazingReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.96)) / 2, 4);
     expect(grazingReturn?.initialOverlap).toBe(false);
 
-    const tangentialOverlap = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
-      tangents: {
-        linear: [
-          [0, 0.25, 0],
-          [0, 0.75, 0],
-        ],
-      },
-      stopAtPenetration: false,
-    });
+    const tangentialOverlap = curvedOverlap.tangentialOverlap();
     expect(tangentialOverlap).toBeUndefined();
 
-    const curvedTangentialOverlap = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
-      tangents: {
-        linear: [
-          [0, 0.5, 0.25],
-          [0, 0.5, -0.25],
-        ],
-      },
-      stopAtPenetration: false,
-    });
+    const curvedTangentialOverlap = curvedOverlap.curvedTangentialOverlap();
     expect(curvedTangentialOverlap).toBeUndefined();
 
-    const edgeReturn = shapeCast(world, sphere, [1.4, 0.9, 0], [0, 0, 0], {
-      tangents: {
-        linear: [
-          [0, 2, 0.25],
-          [0, -2, -0.25],
-        ],
-      },
-      stopAtPenetration: false,
-    });
+    const edgeReturn = curvedOverlap.edgeReturn();
     expect(edgeReturn?.collider).toBe(leftCollider);
     // The sphere clears the edge at y = 1.3. Check the return crossing.
     expect(edgeReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.2)) / 2, 5);
@@ -271,17 +296,16 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     const body = addBody(world, { type: 'static', position: [0, 0, 0] });
     addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });
 
-    expect(
-      shapeCast(world, { type: 'sphere', radius: 0.5 }, [1.499999, 0.8, 0], [0, 0, 0.5], {
-        tangents: {
-          linear: [
-            [0, 0.7, 0.5],
-            [0, -0.7, 0.5],
-          ],
-        },
-        stopAtPenetration: false,
-      })
-    ).toBeUndefined();
+    expect(curvedOverlapCasts(world).finiteFaceOverlap()).toBeUndefined();
+  });
+
+  test('samples the curved overlap cases without throwing', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });
+
+    for (const [name, cast] of Object.entries(curvedOverlapCasts(world)))
+      expect(cast, name).not.toThrow();
   });
 
   test('ignores a tangential overlap with a small positive rate along an oblique normal', () => {

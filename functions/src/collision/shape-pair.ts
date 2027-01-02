@@ -83,7 +83,10 @@ export interface ShapeDistanceOptions {
 
 /** Bounds and tolerances for a search for first contact. */
 export interface ImpactOptions {
-  /** Return an initial touch or penetration even when stationary or separating. Default true. */
+  /** Return an initial touch or penetration even when stationary or separating. Default true.
+   * When false, overlap sampling can miss a separation and return within 1/64 of a
+   * sweep interval. For relative translation the gap is at most acceleration * step^2 / 8.
+   */
   readonly stopAtPenetration?: boolean;
   /** Reuse a separating simplex across samples and successive queries. */
   readonly cache?: SimplexCache;

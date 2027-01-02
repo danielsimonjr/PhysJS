@@ -1029,7 +1029,10 @@ export interface ShapeCastHit extends ShapeHit {
 export interface CastOptions extends QueryFilter {
   /** Skip time-zero hits, including touches and penetrations. */
   readonly skipInitial?: boolean;
-  /** Return an initial touch or penetration even when stationary or separating. Default true. */
+  /** Return an initial touch or penetration even when stationary or separating. Default true.
+   * When false, overlap sampling can miss a separation and return within 1/64 of a
+   * sweep interval. For relative translation the gap is at most acceleration * step^2 / 8.
+   */
   readonly stopAtPenetration?: boolean;
   /** Prescribed offsets from the constant-rate path. Exclusive with tangents and endRotation. */
   readonly trajectory?: import('./prescribed-motion').MotionTrajectory;

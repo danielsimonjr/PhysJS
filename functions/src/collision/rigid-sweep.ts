@@ -434,15 +434,11 @@ function followsDepartingPath(
 
   if (rates.some((rate) => dot(rate, normal) !== 0)) return false;
   if (A.proxy.halfSpace || B.proxy.halfSpace) return true;
-  const coreGap = dot(sub(B.proxy.support(neg(normal)), A.proxy.support(normal)), normal);
+  const supportSpan = sub(B.proxy.support(neg(normal)), A.proxy.support(normal));
+  const coreGap = dot(supportSpan, normal) / length(normal);
   if (coreGap <= COLLISION_DEFAULTS.tolerance) return false;
   const end = sub(a.move, b.move);
-  const controls = [
-    [0, 0, 0],
-    scale(rates[0]!, 1 / 3),
-    sub(end, scale(rates[2]!, 1 / 3)),
-    end,
-  ];
+  const controls = [[0, 0, 0], scale(rates[0]!, 1 / 3), sub(end, scale(rates[2]!, 1 / 3)), end];
   const pose = A.proxy.pose!;
   // The fixed support plane bounds the core distance from below. If the
   // distance at every position control equals that bound, convexity keeps

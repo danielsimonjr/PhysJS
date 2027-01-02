@@ -1662,6 +1662,7 @@ export function getColliderPose(world: World, handle: ColliderHandle) {
   };
 }
 
+/** Position or rotation update for one collider in a batch. */
 export interface ColliderPoseEdit {
   readonly handle: ColliderHandle;
   /** World coordinates by default. Body coordinates use the authored origin. */

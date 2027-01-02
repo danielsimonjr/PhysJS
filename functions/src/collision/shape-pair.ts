@@ -126,6 +126,7 @@ function rotation(dims: number, value?: NumericInput, label = 'rotation') {
   return q.map((x) => x / size);
 }
 
+/** Hit on an independently placed shape with the ray parameter at contact. */
 export interface ShapeRayHit extends SurfaceRayHit {
   /** Parameter t of origin + direction * t. */
   readonly timeOfImpact: number;
@@ -275,6 +276,7 @@ export interface TranslatingShape extends ShapePose {
   readonly velocity?: NumericInput;
 }
 
+/** Controls a cast between two shapes with constant velocities. */
 export interface PairCastOptions extends Pick<
   ImpactOptions,
   'cache' | 'targetDistance' | 'stopAtPenetration'

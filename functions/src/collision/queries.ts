@@ -1153,6 +1153,7 @@ export function visitShapeHits(
   return stats;
 }
 
+/** Find the closest scene cast hit or pass hits to a visitor. */
 export function scanShapes(
   world: World,
   shape: ShapeDescriptor,

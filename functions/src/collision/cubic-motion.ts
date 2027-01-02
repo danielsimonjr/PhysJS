@@ -96,6 +96,7 @@ function travel(rate: (t: number) => number[], limit: number, bound: number) {
   return refine(0, limit, speed(0), speed(limit / 2), speed(limit), 20);
 }
 
+/** Build a sweep motion from Hermite tangents or a prescribed trajectory. */
 export function curvedMotion(
   base: Motion,
   dims: number,

@@ -40,7 +40,7 @@ import { hasVoxelLinks } from './voxel-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { acceptTriangleRay, resolveTriangleContact, type TriangleEdgePass } from './triangle-edges';
 import { sweep } from './sweep';
-import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
+import { castMotion, ignoreSeparatingOverlap, rigidMotion, rigidSweep } from './rigid-sweep';
 import { sweepTarget } from './sweep-target';
 import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
@@ -1164,9 +1164,7 @@ export function scanShapes(
   maxFraction = 1
 ) {
   checkSkipInitial(options.skipInitial);
-  if (options.stopAtPenetration !== undefined && typeof options.stopAtPenetration !== 'boolean')
-    throw new TypeError('stopAtPenetration must be boolean');
-  const ignoreSeparating = Boolean(options.slide || options.stopAtPenetration === false);
+  const ignoreSeparating = ignoreSeparatingOverlap(options);
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
   const nonlinear =
     !!motion.angle || options.tangents !== undefined || options.trajectory !== undefined;

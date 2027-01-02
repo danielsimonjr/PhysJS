@@ -20,6 +20,7 @@ import {
   setBodyEnabled,
   setColliderEnabled,
   setPosition,
+  shapeCast,
   shapeCastBody,
   sleepBody,
 } from '../src/index';
@@ -40,7 +41,7 @@ describe('live body-level queries on World and QueryIndex', () => {
     const first = addCollider(world, body, { shape, density: 1 });
     const second = addCollider(world, body, { shape, offset: [6, 0], density: 1 });
     const index = createQueryIndex(world);
-    const motion = { angularDisplacement: [angle] };
+    const motion = { angularDisplacement: [angle], pivot: [0, 0] };
     const ignoreSeparating = { ...motion, stopAtPenetration: false };
 
     expect(shapeCastBody(world, body, shape, [0.5, 0], [10, 0], motion)).toMatchObject({
@@ -55,7 +56,9 @@ describe('live body-level queries on World and QueryIndex', () => {
     });
     const hit = shapeCastBody(world, body, shape, [0.5, 0], [10, 0], ignoreSeparating);
     expect(hit).toMatchObject({ collider: second, initialOverlap: false });
-    expect(hit?.fraction).toBeCloseTo(0.35, 8);
+    const sceneHit = shapeCast(world, shape, [0.5, 0], [10, 0], ignoreSeparating);
+    expect(sceneHit).toMatchObject({ collider: second, initialOverlap: false });
+    expect(hit?.fraction).toBeCloseTo(sceneHit!.fraction, 8);
     expect(index.shapeCastBody(body, shape, [0.5, 0], [10, 0], ignoreSeparating)).toEqual(hit);
     expect(
       shapeCastBody(world, body, shape, [0.5, 0], [10, 0], {

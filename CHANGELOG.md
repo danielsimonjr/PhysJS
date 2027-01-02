@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `shapeCastBody` honors `stopAtPenetration: false` for straight and curved casts and rejects non-boolean values.
 - `convexHull` accepts small noncoplanar point clouds and keeps their original scale.
 - Curved casts detect return impacts after clearing an initial overlap, including shallow grazing overlaps and casts of orbiting point shapes. Casts that stay in their initial overlap use bounded sampling, including tangential paths and pairs where both shapes move.
 - Walker constellation generation rejects altitudes that round the orbit radius down to the mean Earth radius.

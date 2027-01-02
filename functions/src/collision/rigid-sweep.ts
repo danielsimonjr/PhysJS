@@ -108,6 +108,13 @@ export function blendMotion(m: ReturnType<typeof rigidMotion>, rotation: Rotatio
   };
 }
 
+/** Validate the penetration option and select whether a cast skips separating overlap. */
+export function ignoreSeparatingOverlap(options: CastOptions): boolean {
+  if (options.stopAtPenetration !== undefined && typeof options.stopAtPenetration !== 'boolean')
+    throw new TypeError('stopAtPenetration must be boolean');
+  return Boolean(options.slide || options.stopAtPenetration === false);
+}
+
 /** Shared validation and swept bounds for direct and indexed scene queries. */
 export function castMotion(
   world: World,

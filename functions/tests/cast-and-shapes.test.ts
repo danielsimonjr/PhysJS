@@ -217,6 +217,31 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     });
     expect(tangentialOverlap).toBeUndefined();
 
+    const curvedTangentialOverlap = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+      tangents: {
+        linear: [
+          [0, 0.5, 0.25],
+          [0, 0.5, -0.25],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(curvedTangentialOverlap).toBeUndefined();
+
+    const edgeReturn = shapeCast(world, sphere, [1.4, 0.9, 0], [0, 0, 0], {
+      tangents: {
+        linear: [
+          [0, 2, 0.25],
+          [0, -2, -0.25],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(edgeReturn?.collider).toBe(leftCollider);
+    // The sphere clears the edge at y = 1.3. Check the return crossing.
+    expect(edgeReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.2)) / 2, 5);
+    expect(edgeReturn?.initialOverlap).toBe(false);
+
     const acceleratesInward = shapeCast(world, sphere, [1.25, 0, 0], [-1, 0, 0], {
       tangents: {
         linear: [

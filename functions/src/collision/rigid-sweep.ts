@@ -407,46 +407,68 @@ export function rigidSweep(
   }
 }
 
-function followsDepartingPath(
+function staysOnSeparatingPlane(
   a: Motion,
   b: Motion,
   A: ReturnType<typeof sample>,
   B: ReturnType<typeof sample>,
-  normal: Vec
+  normal: Vec,
+  remaining: number
 ) {
   const ratesA = a.curve?.linearVelocityControls;
   const ratesB = b.curve?.linearVelocityControls;
   if ((!ratesA && a.curve?.acceleration) || (!ratesB && b.curve?.acceleration)) return false;
-  const rates = (ratesA ?? [A.move, A.move, A.move]).map((rate, i) =>
-    sub(rate, ratesB?.[i] ?? B.move)
+  const startRate = sub(ratesA?.[0] ?? A.move, ratesB?.[0] ?? B.move);
+  const midRate = sub(ratesA?.[1] ?? A.move, ratesB?.[1] ?? B.move);
+  const endRate = sub(ratesA?.[2] ?? A.move, ratesB?.[2] ?? B.move);
+  const unitNormal = scale(normal, 1 / length(normal));
+  // The normal points from A to B. Positive relative speed reduces the support gap.
+  // The Bezier derivative bounds that speed by its largest projected control.
+  const closing = Math.max(
+    dot(startRate, unitNormal),
+    dot(midRate, unitNormal),
+    dot(endRate, unitNormal)
   );
-  const direction = rates.find((rate) => rate.some((component) => component !== 0));
-  if (!direction) return true;
-  // The relative velocity is a convex combination of these control vectors.
-  // A straight path that only moves away or tangentially cannot re-enter a convex pair.
-  if (
-    dot(direction, normal) <= 0 &&
-    rates.every(
-      (rate) => dot(direction, rate) >= 0 && cross(direction, rate).every((value) => value === 0)
-    )
-  )
-    return true;
-
-  if (rates.some((rate) => dot(rate, normal) !== 0)) return false;
+  const { tolerance } = COLLISION_DEFAULTS;
+  if (!(closing * remaining <= tolerance)) return false;
   if (A.proxy.halfSpace || B.proxy.halfSpace) return true;
-  const supportSpan = sub(B.proxy.support(neg(normal)), A.proxy.support(normal));
-  const coreGap = dot(supportSpan, normal) / length(normal);
-  if (coreGap <= COLLISION_DEFAULTS.tolerance) return false;
-  const end = sub(a.move, b.move);
-  const controls = [[0, 0, 0], scale(rates[0]!, 1 / 3), sub(end, scale(rates[2]!, 1 / 3)), end];
+
+  const supportSpan = sub(B.proxy.support(neg(unitNormal)), A.proxy.support(unitNormal));
+  const coreGap = dot(supportSpan, unitNormal);
   const pose = A.proxy.pose!;
-  // The fixed support plane bounds the core distance from below. If the
-  // distance at every position control equals that bound, convexity keeps
-  // the distance constant along the whole path, including across its bend.
-  return controls.every((offset) => {
+  // A finite face can lose contact at an edge and recover it with zero normal speed.
+  // Check that the affine support gap equals the convex core distance at the controls.
+  const onPlane = (offset: Vec) => {
+    const gap = coreGap - dot(offset, unitNormal);
+    if (gap <= tolerance) return false;
     const proxy = shapeProxy(a.shape, { ...pose, position: add(pose.position, offset) });
-    return proximity(proxy, B.proxy).coreGap <= coreGap;
-  });
+    return proximity(proxy, B.proxy).coreGap <= gap + 8 * Number.EPSILON * Math.max(1, gap);
+  };
+  const midpoint = (left: Vec, right: Vec) => scale(add(left, right), 0.5);
+  function checkControls(p0: Vec, p1: Vec, p2: Vec, p3: Vec, depth: number): boolean {
+    if (onPlane(p1) && onPlane(p2)) return true;
+    if (depth === 0) return false;
+    // Subdivide to tighten the hull when a position control extends beyond the face.
+    const ab = midpoint(p0, p1);
+    const bc = midpoint(p1, p2);
+    const cd = midpoint(p2, p3);
+    const left = midpoint(ab, bc);
+    const right = midpoint(bc, cd);
+    const center = midpoint(left, right);
+    return (
+      onPlane(center) &&
+      checkControls(p0, ab, left, center, depth - 1) &&
+      checkControls(center, right, cd, p3, depth - 1)
+    );
+  }
+
+  const start = [0, 0, 0];
+  const end = sub(a.move, b.move);
+  return (
+    onPlane(start) &&
+    onPlane(end) &&
+    checkControls(start, scale(startRate, 1 / 3), sub(end, scale(endRate, 1 / 3)), end, 4)
+  );
 }
 
 function sweepInterval(
@@ -491,7 +513,12 @@ function sweepInterval(
       ) {
         const remaining = limit - fraction;
         if (remaining === 0) return undefined;
-        if (fraction === 0 && !a.angle && !b.angle && followsDepartingPath(a, b, A, B, n))
+        if (
+          fraction === 0 &&
+          !a.angle &&
+          !b.angle &&
+          staysOnSeparatingPlane(a, b, A, B, n, remaining)
+        )
           return undefined;
         const translationSpeed = length(v);
         const speed = translationSpeed + a.angle * a.radius + b.angle * b.radius;

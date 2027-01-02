@@ -266,6 +266,81 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     expect(orbitalReturn?.initialOverlap).toBe(false);
   });
 
+  test('ignores a curved overlap that stays tangent near a finite face edge', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 1 });
+
+    expect(
+      shapeCast(world, { type: 'sphere', radius: 0.5 }, [1.499999, 0.8, 0], [0, 0, 0.5], {
+        tangents: {
+          linear: [
+            [0, 0.7, 0.5],
+            [0, -0.7, 0.5],
+          ],
+        },
+        stopAtPenetration: false,
+      })
+    ).toBeUndefined();
+  });
+
+  test('ignores a tangential overlap with a small positive rate along an oblique normal', () => {
+    const angle = Math.PI / 6;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rotate = (x: number, y: number, z: number) =>
+      [x * cos - y * sin, x * sin + y * cos, z] as const;
+    // Give the projected rate a small positive value at roundoff scale.
+    const inward = -32 * Number.EPSILON;
+
+    expect(
+      timeOfImpact(
+        {
+          shape: { type: 'sphere', radius: 0.5 },
+          position: rotate(1.499999, 0.8, 0),
+          displacement: rotate(inward, 0, 0.5),
+          tangents: { linear: [rotate(inward, 0.7, 0.5), rotate(inward, -0.7, 0.5)] },
+        },
+        {
+          shape: { type: 'box', halfExtents: [1, 1, 1] },
+          position: [0, 0, 0],
+          rotation: [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)],
+        },
+        { stopAtPenetration: false }
+      )
+    ).toBeUndefined();
+  });
+
+  test('ignores a tangential overlap under two curved translations', () => {
+    expect(
+      timeOfImpact(
+        {
+          shape: { type: 'sphere', radius: 0.5 },
+          position: [1.499999, 0.8, 0],
+          displacement: [0.6, 0.1, 0.7],
+          tangents: {
+            linear: [
+              [0.4, 0.9, 0.6],
+              [0.8, -0.8, 0.8],
+            ],
+          },
+        },
+        {
+          shape: { type: 'box', halfExtents: [1, 1, 1] },
+          position: [0, 0, 0],
+          displacement: [0.6, 0.1, 0.2],
+          tangents: {
+            linear: [
+              [0.4, 0.2, 0.1],
+              [0.8, -0.1, 0.3],
+            ],
+          },
+        },
+        { stopAtPenetration: false }
+      )
+    ).toBeUndefined();
+  });
+
   test('does not throw when a separating rotating overlap turns back to closing while still overlapped', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const wall = addBody(world, { type: 'static', position: [0, 0, 0] });

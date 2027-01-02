@@ -227,7 +227,9 @@ const hit = castShapePair(
 console.log(hit?.timeOfImpact, hit?.localPointB); // 3.5 seconds, [-0.5, 0]
 ```
 
-For both `castShapePair` and `timeOfImpact` (as well as scene `shapeCast`, `shapeCastAll`, `visitShapeHits` and `QueryIndex` casts), set `stopAtPenetration: false` (or `slide: true` on scene casts) to ignore initial contact at rest or moving apart. An initial approach still reports zero. On rotating and curved paths, an initially separating overlap continues to be ignored across iterations until the shapes clear or turn back to closing; a waypoint reversal or turning point can produce a later hit. The rotational search uses the closing velocity at the current witnesses. While the pair still overlaps and does not approach, the search advances by at least 1/64 of the current sweep interval. A separation and return within that step can go undetected. For relative translation, the gap between the samples is at most `acceleration * step² / 8`. Use an upper bound on relative acceleration and measure the step in normalized sweep time.
+For `castShapePair` and `timeOfImpact`, set `stopAtPenetration: false` to skip initial contact at rest or moving apart. Scene and body casts accept the same option, including `shapeCastBody` on the world and the index. An initial approach still reports zero. On rotating and curved paths, the search skips a separating overlap until the shapes clear or start to approach again. A waypoint reversal or turning point can cause a later hit.
+
+The rotational search uses the closing velocity at the current witnesses. While the pair still overlaps and does not approach, the search advances by at least 1/64 of the current sweep interval. A separation and return within that step can go undetected. For relative translation, the gap between the samples is at most `acceleration * step² / 8`. Use an upper bound on relative acceleration and measure the step in normalized sweep time.
 
 #### Rapier velocity cast comparison
 

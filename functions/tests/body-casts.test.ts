@@ -20,6 +20,7 @@ import {
   setBodyEnabled,
   setColliderEnabled,
   setPosition,
+  shapeCast,
   shapeCastBody,
   sleepBody,
 } from '../src/index';
@@ -33,6 +34,50 @@ const rows = (name: string) =>
     .map((s) => s.split(' '));
 
 describe('live body-level queries on World and QueryIndex', () => {
+  it.each([0, 0.5])('honors stopAtPenetration for a probe turning by %s radians', (angle) => {
+    const world = createWorld({ dims: 2, gravity: [0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const shape = { type: 'circle', radius: 1 } as const;
+    const first = addCollider(world, body, { shape, density: 1 });
+    const second = addCollider(world, body, { shape, offset: [6, 0], density: 1 });
+    const index = createQueryIndex(world);
+    const motion = { angularDisplacement: [angle], pivot: [0, 0] };
+    const ignoreSeparating = { ...motion, stopAtPenetration: false };
+
+    expect(shapeCastBody(world, body, shape, [0.5, 0], [10, 0], motion)).toMatchObject({
+      collider: first,
+      fraction: 0,
+      initialOverlap: true,
+    });
+    expect(shapeCastBody(world, body, shape, [0.5, 0], [-10, 0], ignoreSeparating)).toMatchObject({
+      collider: first,
+      fraction: 0,
+      initialOverlap: true,
+    });
+    const hit = shapeCastBody(world, body, shape, [0.5, 0], [10, 0], ignoreSeparating);
+    expect(hit).toMatchObject({ collider: second, initialOverlap: false });
+    const sceneHit = shapeCast(world, shape, [0.5, 0], [10, 0], ignoreSeparating);
+    expect(sceneHit).toMatchObject({ collider: second, initialOverlap: false });
+    expect(hit?.fraction).toBeCloseTo(sceneHit!.fraction, 8);
+    expect(index.shapeCastBody(body, shape, [0.5, 0], [10, 0], ignoreSeparating)).toEqual(hit);
+    expect(
+      shapeCastBody(world, body, shape, [0.5, 0], [10, 0], {
+        ...ignoreSeparating,
+        maxFraction: 0.3,
+      })
+    ).toBeUndefined();
+  });
+
+  it('rejects a non-boolean stopAtPenetration on an empty target body', () => {
+    const world = createWorld({ dims: 2 });
+    const body = addBody(world, { type: 'static' });
+    expect(() =>
+      shapeCastBody(world, body, { type: 'circle', radius: 1 }, [0, 0], [1, 0], {
+        stopAtPenetration: 'invalid' as unknown as boolean,
+      })
+    ).toThrow(new TypeError('stopAtPenetration must be boolean'));
+  });
+
   it('sweeps compound bodies with castBody and castBodyAll in 2D and 3D without mutating or waking them', () => {
     for (const dims of [2, 3] as const) {
       const w = createWorld({ dims, gravity: dims === 2 ? [0, 0] : [0, 0, 0] });

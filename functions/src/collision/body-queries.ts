@@ -45,7 +45,7 @@ import {
 import { boundaryProjection } from './projection';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { passesFilter, prepareFilter, type QueryFilter } from './query-filter';
-import { castMotion, rigidMotion, rigidSweep } from './rigid-sweep';
+import { castMotion, ignoreSeparatingOverlap, rigidMotion, rigidSweep } from './rigid-sweep';
 import { validateShape } from './shapes';
 import { acceptSurfaceContact, contactFaces } from './surface-contact';
 import { sweep } from './sweep';
@@ -373,6 +373,7 @@ export function raycastBody(
  * Cast a probe `shape` directly against a single body's enabled colliders at its current
  * pose or a hypothetical `bodyPosition`/`bodyRotation`. Works on disabled bodies without
  * scanning the rest of the scene.
+ * Set `stopAtPenetration` to `false` to skip an initial contact at rest or moving apart.
  */
 export function shapeCastBody(
   world: World,
@@ -383,6 +384,7 @@ export function shapeCastBody(
   options: BodyShapeCastOptions = {}
 ): ShapeCastHit | undefined {
   checkSkipInitial(options.skipInitial);
+  const ignoreSeparating = ignoreSeparatingOverlap(options);
   const maxFraction = options.maxFraction ?? 1;
   if (!Number.isFinite(maxFraction) || maxFraction <= 0 || maxFraction > 1)
     throw new RangeError('maxFraction must lie in (0, 1]');
@@ -420,7 +422,7 @@ export function shapeCastBody(
           rigidMotion(c.shape, partPose, [0, 0, 0]),
           target,
           limit,
-          options.slide,
+          ignoreSeparating,
           slop === undefined ? undefined : slop * 0.25
         );
     if (!hit) continue;
@@ -433,7 +435,7 @@ export function shapeCastBody(
     const { near, fraction, closing } = hit;
     if (
       fraction === 0 &&
-      (options.skipInitial || (linearOnly && options.slide && closing <= tolerance))
+      (options.skipInitial || (linearOnly && ignoreSeparating && closing <= tolerance))
     )
       continue;
     if (

@@ -282,6 +282,9 @@ function buildRecord(
   if (surface && !carrier && massOverride !== undefined)
     throw new RangeError('massOverride requires a solid collider');
   const density = massOverride === undefined ? inputDensity : 1;
+  // Use the validated faces when the hull already has a triangulation.
+  const massShape =
+    shape.type === 'convexPolyhedron' && shape.indices ? { ...shape, faces: shape.indices } : shape;
   const props = firstVertex
     ? firstVertexMass(shape, density)
     : surface
@@ -292,7 +295,7 @@ function buildRecord(
           : roundedMass(shape, density)
         : shape.type === 'cylinder' || shape.type === 'cone'
           ? roundMass(shape, density)
-          : massProperties(shape as MassPropertyShape, density);
+          : massProperties(massShape as MassPropertyShape, density);
   const fixed = typeof massOverride === 'object' ? massOverride : undefined;
   const mass = typeof massOverride === 'number' ? massOverride : (fixed?.mass ?? props.mass);
   const effectiveDensity = massOverride === undefined || carrier ? density : mass / props.mass;
@@ -1659,6 +1662,7 @@ export function getColliderPose(world: World, handle: ColliderHandle) {
   };
 }
 
+/** Position or rotation update for one collider in a batch. */
 export interface ColliderPoseEdit {
   readonly handle: ColliderHandle;
   /** World coordinates by default. Body coordinates use the authored origin. */

@@ -164,9 +164,14 @@ export function convexHull(points: readonly NumericInput[]): ConvexPolyhedronSha
   const raw = readPointCloud('points', points, 3, 4);
   const origin = raw[0]!;
   const local = raw.map((p) => [p[0]! - origin[0]!, p[1]! - origin[1]!, p[2]! - origin[2]!]);
+  const size = local.reduce((max, point) => Math.max(max, Math.hypot(...point)), 0);
+  if (!(size > 0 && Number.isFinite(size)))
+    throw new RangeError('convexHull requires at least four noncoplanar points');
+  // Find faces at unit scale. Keep the original scale for geometry and mass.
+  const normalized = local.map((point) => point.map((coordinate) => coordinate / size));
   let faces: [number, number, number][];
   try {
-    faces = convexHull3D(local);
+    faces = convexHull3D(normalized);
   } catch {
     throw new RangeError('convexHull requires at least four noncoplanar points');
   }

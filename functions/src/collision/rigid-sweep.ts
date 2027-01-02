@@ -53,8 +53,6 @@ export type Motion = ReturnType<typeof rigidMotion> & {
     speed: number;
     acceleration: number;
     angularAcceleration: number;
-    /** Quadratic Bézier control velocities for a Hermite translation. */
-    linearVelocityControls?: readonly [Vec, Vec, Vec];
     rotation?: RotationCurve;
     /** Bounds until the next velocity discontinuity, in global sweep units. */
     interval?(t: number): {

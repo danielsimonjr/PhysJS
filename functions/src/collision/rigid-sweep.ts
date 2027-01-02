@@ -53,6 +53,8 @@ export type Motion = ReturnType<typeof rigidMotion> & {
     speed: number;
     acceleration: number;
     angularAcceleration: number;
+    /** Quadratic Bézier control velocities for a Hermite translation. */
+    linearVelocityControls?: readonly [Vec, Vec, Vec];
     rotation?: RotationCurve;
     /** Bounds until the next velocity discontinuity, in global sweep units. */
     interval?(t: number): {
@@ -405,6 +407,25 @@ export function rigidSweep(
   }
 }
 
+function followsDepartingLine(a: Motion, b: Motion, moveA: Vec, moveB: Vec, normal: Vec) {
+  const ratesA = a.curve?.linearVelocityControls;
+  const ratesB = b.curve?.linearVelocityControls;
+  if ((!ratesA && a.curve?.acceleration) || (!ratesB && b.curve?.acceleration)) return false;
+  const rates = (ratesA ?? [moveA, moveA, moveA]).map((rate, i) =>
+    sub(rate, ratesB?.[i] ?? moveB)
+  );
+  const direction = rates.find((rate) => rate.some((component) => component !== 0));
+  if (!direction) return true;
+  // The relative velocity is a convex combination of these control vectors.
+  // A straight path that only moves away or tangentially cannot re-enter a convex pair.
+  return (
+    dot(direction, normal) <= 0 &&
+    rates.every(
+      (rate) => dot(direction, rate) >= 0 && cross(direction, rate).every((value) => value === 0)
+    )
+  );
+}
+
 function sweepInterval(
   a: Motion,
   b: Motion,
@@ -447,6 +468,8 @@ function sweepInterval(
       ) {
         const remaining = limit - fraction;
         if (remaining === 0) return undefined;
+        if (i === 0 && !a.angle && !b.angle && followsDepartingLine(a, b, A.move, B.move, n))
+          return undefined;
         const translationSpeed = length(v);
         const speed = translationSpeed + a.angle * a.radius + b.angle * b.radius;
         // Bound the relative travel before the next overlap sample. Near the

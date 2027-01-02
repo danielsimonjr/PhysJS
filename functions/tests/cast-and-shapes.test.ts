@@ -206,6 +206,17 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     expect(grazingReturn?.fraction).toBeCloseTo((1 + Math.sqrt(0.96)) / 2, 4);
     expect(grazingReturn?.initialOverlap).toBe(false);
 
+    const tangentialOverlap = shapeCast(world, sphere, [1.499999, 0, 0], [0, 0.5, 0], {
+      tangents: {
+        linear: [
+          [0, 0.25, 0],
+          [0, 0.75, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(tangentialOverlap).toBeUndefined();
+
     const acceleratesInward = shapeCast(world, sphere, [1.25, 0, 0], [-1, 0, 0], {
       tangents: {
         linear: [

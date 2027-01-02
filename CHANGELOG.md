@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Curved casts detect return impacts after clearing an initial overlap, including shallow grazing overlaps and casts of orbiting point shapes.
+- Curved casts detect return impacts after clearing an initial overlap, including shallow grazing overlaps and casts of orbiting point shapes. They also handle changes in speed along a straight path tangent to the initial overlap.
 - Walker constellation generation rejects altitudes that round the orbit radius down to the mean Earth radius.
 - FMI 3 Model Exchange: position corrections of stops, ropes and contacts keep joints together, zero-length ropes hold in all directions, impact friction opposes the slip for unequal inertia, and contacts of different `dominanceGroup` are refused. The export refuses `'compression'` for all contact pairs and `'cone'` for pairs with friction.
 - FMI 3.0 Model Exchange export measures joint angles like the solver, ignores joints and colliders of disabled bodies, holds zero-length distance joints and joints with equal limits, and refuses a bilateral joint whose anchors or axes start apart. Contacts follow a turning half-space or box face, a ball with spin rolls straight, and friction limits the moment of a box that turns on a surface.

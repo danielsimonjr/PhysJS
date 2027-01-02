@@ -50,6 +50,7 @@ function segment(delta: Vec, input: MotionTangents['linear'], components: number
   return {
     speed,
     acceleration,
+    velocityControls: [u, mid, v] as const,
     at(t: number) {
       const s = 1 - t;
       return add(scale(delta, t * t * (1 + 2 * s)), scale(sub(scale(u, s), scale(v, t)), t * s));
@@ -161,6 +162,9 @@ export function curvedMotion(
       speed: linear.speed,
       acceleration: linear.acceleration,
       angularAcceleration,
+      ...('velocityControls' in linear && linear.velocityControls
+        ? { linearVelocityControls: linear.velocityControls }
+        : {}),
       distance: linearPath?.distance ?? ((t) => travel(linear.rate, t, linear.speed)),
       ...(linearPath || angularPath
         ? {
